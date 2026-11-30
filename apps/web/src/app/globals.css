@@ -204,14 +204,9 @@
 body {
   background: var(--scene) fixed;
   color: var(--foreground);
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
+  /* Inter is shipped with the application (SIL Open Font License), so every
+     employee sees the same typeface on any computer. */
+  font-family: "Inter Variable", Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 /*
