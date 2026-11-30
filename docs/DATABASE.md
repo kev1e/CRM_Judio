@@ -173,6 +173,7 @@ Concrete tables created by migrations so far. Everything above remains the logic
 
 | Table | Columns | Constraints |
 |---|---|---|
+| `tasks_status_period` | `id`, `task_id` (cascade), `status_id`, `category` (kind of the status at that moment), `assignee_id`, `started_at`, `ended_at` (null while open). At most one open period per task; ends not before it starts; index (assignee, category). Written only by `crm.tasks.timeline` |
 | `projects_zone` | `id`, `project_id` (cascade), `name` (≤150, unique in the project ignoring case, not empty), `created_at`. An area of responsibility inside a project; descriptive only |
 | `projects_zone_member` | `id`, `zone_id` (cascade), `member_id` → `projects_member` (cascade), `is_responsible`; one row per (zone, member), at most one responsible per zone |
 | `organization_company_head` | One row (`id` = 1, check constraint): `title` (caption at the top of the company structure, ≤150), `user_id` (nullable; the account shown there). Descriptive only |

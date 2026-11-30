@@ -7,6 +7,11 @@ urlpatterns = [
     path("task-departments", views.TaskDepartmentsView.as_view(), name="task-departments"),
     path("task-projects", views.TaskProjectsView.as_view(), name="task-projects"),
     path("task-assignees", views.TaskAssigneesView.as_view(), name="task-assignees"),
+    path(
+        "statistics/employees",
+        views.EmployeeStatisticsView.as_view(),
+        name="statistics-employees",
+    ),
     path("tasks", views.TaskCollectionView.as_view(), name="tasks"),
     path("tasks/<uuid:task_id>", views.TaskView.as_view(), name="task"),
     path(

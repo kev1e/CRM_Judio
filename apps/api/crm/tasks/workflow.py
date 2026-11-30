@@ -29,6 +29,7 @@ from crm.access.permissions import Scope
 from crm.audit import services as audit
 from crm.common.actors import Actor
 from crm.common.exceptions import DomainError
+from crm.tasks import timeline
 from crm.tasks.models import StatusCategory, StatusTransition, Task, TaskStatus
 
 _MANAGE = "workflow.manage"
@@ -295,6 +296,12 @@ def retire_status(*, actor: Actor, status_id: UUID, replacement_id: UUID | None 
         if replacement is not None:
             affected.update(status=replacement, row_version=F("row_version") + 1)
             remembered.update(status_before_completion=replacement)
+            # The tasks changed status without going through the task services.
+            moved = Task.objects.select_related("status").filter(
+                pk__in=[task_id for task_id, _ in task_ids]
+            )
+            for task in moved:
+                timeline.sync(task)
             for task_id, department_id in task_ids:
                 audit.record(
                     actor=actor,

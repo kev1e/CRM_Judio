@@ -174,6 +174,47 @@ class Task(models.Model):
         return f"task:{self.pk}"
 
 
+class StatusPeriod(models.Model):
+    """A stretch of time a task spent in one status with one assignee.
+
+    A task has at most one open period: while it is on the board (neither
+    archived nor in the trash). A change of status or of assignee closes it and
+    opens the next one, so the time of a task can be told per kind of status and
+    per person. Kept by `crm.tasks.timeline`; nothing else writes it.
+    """
+
+    id = models.UUIDField(primary_key=True, default=new_id, editable=False)
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="periods")
+    status = models.ForeignKey(TaskStatus, on_delete=models.PROTECT, related_name="+")
+    # The kind of the status at that moment: a later change of the board does
+    # not rewrite how the time was spent.
+    category = models.CharField(max_length=16, choices=StatusCategory.choices)
+    assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "tasks_status_period"
+        ordering = ["started_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["task"],
+                condition=Q(ended_at__isnull=True),
+                name="tasks_status_period_one_open_per_task",
+            ),
+            models.CheckConstraint(
+                condition=Q(ended_at__isnull=True) | Q(ended_at__gte=models.F("started_at")),
+                name="tasks_status_period_ends_after_start",
+            ),
+        ]
+        indexes = [models.Index(fields=["assignee", "category"], name="tasks_period_person_kind")]
+
+    def __str__(self) -> str:
+        return f"{self.task_id}:{self.status_id}"
+
+
 class Checkpoint(models.Model):
     """A checklist item. Ticking all of them never changes the task's status (D015)."""
 

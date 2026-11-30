@@ -83,6 +83,9 @@ These are technical parameters or choices that the approved decisions leave open
 | `/request` in a group | Ignored silently: the allowlist and the private hand-off of Q22 are not built | With Q22 |
 | `/task` in the bot: a deadline typed without a time | The end of that day (23:59) in `NOTIFICATION_TIME_ZONE` | Production |
 | `/task` in the bot: what it does not ask | Project and type (always an ordinary task without a project); both can be changed in the CRM | Production |
+| Statistics: period | All time; no choice of week/month yet | Owner's confirmation |
+| Statistics: what a manager sees of an employee who also works in another department | Only the work in the departments that manager runs | Owner's confirmation |
+| Statistics: how time is measured | Calendar time (nights and weekends included), only while the task is on the board; history before 2026-11-30 is not known | Owner's confirmation |
 | Project zones: who edits them | Whoever runs the project: the manager of its department, and the administrator (D042) | Closed by D042 |
 | D042: the emergency administrator account (REC-02) | Uses the same built-in role and therefore also reaches every task; whether it should be narrower is not decided | Production |
 | D042: number of administrators | Not limited by the system; every holder reads everything | Production |

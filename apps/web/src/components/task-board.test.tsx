@@ -73,6 +73,7 @@ function detail(overrides: Partial<TaskDetail> = {}): TaskDetail {
     history: [
       { occurred_at: "2026-11-25T10:00:00Z", action: "task.created", actor_name: "Ольга Смирнова" },
     ],
+    time: { waiting_seconds: 7200, in_work_seconds: 0 },
     actions: {
       edit: true,
       status: true,

@@ -400,6 +400,18 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-11-30 — Time counter of a task and statistics of employees (owner's request)
+
+The owner asked for statistics per employee — how many tasks are done and cancelled — and for a time counter on every task: how long it stays "not started" and "in work", shown in the employee's statistics too. Seen by the employee and by the manager of their department; a manager sees all employees of the department.
+
+- New table `tasks_status_period`: a stretch of time a task spent in one status with one assignee. Kept by `crm.tasks.timeline.sync`, called from the one place every task change goes through (and after the bulk move when a status is retired). A change of status or of assignee closes the period and opens the next; archive and trash stop the counter, return starts it again.
+- A task shows its counter in its window: time in statuses of the kind *new* ("не начато") and of the kind *active* ("в работе"), whoever held the task.
+- Screen «Статистика» (`GET /api/v1/statistics/employees`), a card per person: done, cancelled, not started now, in work now; total and average time of the person's tasks before work and in work. After a reassignment the time is split between the people, and the finished task counts for whoever holds it.
+- **Who sees whom.** Everybody — their own card. Whoever may list accounts (`user.read`) — those people as well: a manager the employees of managed departments, the administrator everybody (D042). No new permission.
+- **Over which tasks.** Only tasks the viewer may read (`policy.readable`), so a statistic tells no more than the board: a manager sees an employee's work in the departments that manager runs; the employee sees all of their own. Tasks in the trash are not counted; archived completed and cancelled ones are.
+- **History before this change is unknown.** Nothing recorded when a task entered its status, so for tasks already on the board the counter starts at the moment of the update; the screen says from which date it counts.
+- Provisional, to be confirmed: no choice of period (figures are for all time); "cancelled" is counted for the person holding the task when it was cancelled; time is calendar time, not working hours.
+
 ### 2026-11-30 — Participation map (owner's mock-up)
 
 The owner sent a mock-up of a screen "Карта участия" and asked to build it as drawn, in the CRM's own style, with every button present.

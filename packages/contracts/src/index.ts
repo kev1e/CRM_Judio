@@ -21,6 +21,7 @@ export const API_PATHS = {
   requestForms: "/api/v1/request-forms",
   requests: "/api/v1/requests",
   tasks: "/api/v1/tasks",
+  employeeStatistics: "/api/v1/statistics/employees",
   taskStatuses: "/api/v1/task-statuses",
   taskDepartments: "/api/v1/task-departments",
   workflowStatuses: "/api/v1/workflow/statuses",
