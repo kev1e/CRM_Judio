@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 
 /**
- * A modal window on the native <dialog>: the browser traps focus inside it,
+ * A modal panel on the right side of the screen, on the native <dialog>: the browser traps focus inside it,
  * closes it on Escape and returns focus to where it was.
  */
 export function Modal({
@@ -48,7 +48,8 @@ export function Modal({
           onClose();
         }
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-border bg-background p-0 text-foreground backdrop:bg-black/50"
+      // A panel sliding over the right side, as wide as it needs and no wider than the screen.
+      className="theme my-0 mr-0 ml-auto h-dvh max-h-dvh w-[min(46rem,100vw)] max-w-none overflow-y-auto border-0 border-l border-border bg-background p-0 text-foreground shadow-2xl backdrop:bg-black/35"
     >
       <div className="flex flex-col gap-5 p-5">{children}</div>
     </dialog>

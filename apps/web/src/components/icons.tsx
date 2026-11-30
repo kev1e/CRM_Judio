@@ -1,0 +1,127 @@
+import type { ReactNode } from "react";
+
+// Small line icons drawn here, so the interface carries no icon font or image.
+const PATHS = {
+  mine: (
+    <>
+      <rect x="4" y="3.5" width="16" height="17" rx="3" />
+      <path d="m8.5 12 2.5 2.5 4.5-5" />
+    </>
+  ),
+  all: <path d="M5 6.5h14M5 12h14M5 17.5h14" />,
+  archive: (
+    <>
+      <rect x="3.5" y="4" width="17" height="5" rx="1.5" />
+      <path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4" />
+    </>
+  ),
+  trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />,
+  projects: (
+    <>
+      <rect x="3.5" y="7" width="17" height="13" rx="2.5" />
+      <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17" />
+    </>
+  ),
+  users: (
+    <>
+      <circle cx="9" cy="8.5" r="3.5" />
+      <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14.3c2.1.8 3.5 2.8 3.5 5.7" />
+    </>
+  ),
+  departments: (
+    <>
+      <rect x="4" y="3.5" width="11" height="17" rx="1.5" />
+      <path d="M15 9.5h4a1 1 0 0 1 1 1v10h-5M7.5 7.5h4M7.5 11.5h4M7.5 15.5h4" />
+    </>
+  ),
+  structure: (
+    <>
+      <rect x="9" y="3" width="6" height="5" rx="1.2" />
+      <rect x="3" y="16" width="6" height="5" rx="1.2" />
+      <rect x="15" y="16" width="6" height="5" rx="1.2" />
+      <path d="M12 8v4M6 16v-4h12v4" />
+    </>
+  ),
+  workflow: (
+    <>
+      <rect x="3.5" y="4" width="5" height="16" rx="1.5" />
+      <rect x="9.5" y="4" width="5" height="11" rx="1.5" />
+      <rect x="15.5" y="4" width="5" height="7" rx="1.5" />
+    </>
+  ),
+  templates: (
+    <>
+      <path d="M6.5 3.5h8l4 4v11a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z" />
+      <path d="M14 3.5V8h4.5M8.5 12.5h7M8.5 16h5" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+    </>
+  ),
+  priority: <path d="M6 19v-6M12 19V5M18 19v-9" strokeWidth="2.6" />,
+  request: (
+    <>
+      <path d="M5 4.5h14v12H10l-5 4v-16Z" />
+      <path d="M8.5 9h7M8.5 12.5h4" />
+    </>
+  ),
+  circle: <circle cx="12" cy="12" r="8.5" />,
+  check: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m8.3 12.3 2.6 2.6 4.9-5.4" />
+    </>
+  ),
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof PATHS;
+
+/** A decorative icon: the text next to it carries the meaning. */
+export function Icon({ name, className = "size-4" }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className}`}
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}
+
+/** A round badge with a person's initials, coloured by their name. */
+export function Avatar({
+  name,
+  className = "size-6 text-[10px]",
+}: {
+  name: string;
+  className?: string;
+}) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+  let hash = 0;
+  for (const char of name) {
+    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360;
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${className}`}
+      style={{ backgroundColor: `hsl(${hash} 45% 45%)` }}
+    >
+      {initials}
+    </span>
+  );
+}

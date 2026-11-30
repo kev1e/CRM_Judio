@@ -3,13 +3,14 @@
 import type { TaskCard as Card } from "@crm/contracts";
 import { useFormatter, useTranslations } from "next-intl";
 
+import { Avatar, Icon } from "@/components/icons";
 import { isOverdue } from "@/lib/tasks";
 
-const priorityClass: Record<Card["priority"], string> = {
-  low: "border-border text-muted-foreground",
-  normal: "border-border text-foreground",
-  high: "border-warning text-warning",
-  urgent: "border-danger text-danger",
+const priorityTone: Record<Card["priority"], string> = {
+  low: "green",
+  normal: "",
+  high: "orange",
+  urgent: "red",
 };
 
 /**
@@ -35,36 +36,46 @@ export function TaskCardView({
   const due = card.due_at
     ? format.dateTime(new Date(card.due_at), { day: "numeric", month: "short" })
     : null;
+  const done = card.is_completed;
 
   return (
     <button
       type="button"
       onClick={() => onOpen(card.id)}
-      className="flex w-full flex-col gap-2 rounded-md border border-border bg-card p-3 text-left text-sm shadow-xs hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="theme flex w-full flex-col gap-2.5 rounded-xl bg-card p-3 text-left text-sm shadow-(--shadow-card) transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <span className="font-medium break-words">{card.title}</span>
-      <span className="flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="flex items-start gap-2">
+        <Icon
+          name={done ? "check" : "circle"}
+          className={`mt-0.5 size-[18px] ${done ? "text-success" : "text-muted-foreground"}`}
+        />
+        <span className={`font-medium break-words ${done ? "text-muted-foreground" : ""}`}>
+          {card.title}
+        </span>
+      </span>
+      <span className="flex flex-wrap items-center gap-1.5 empty:hidden">
         {card.task_type === "request" ? (
-          <span className="rounded border border-border px-1.5 py-0.5 text-muted-foreground">
+          <span className="chip" data-tone="blue">
+            <Icon name="request" className="size-3.5" />
             {t("request")}
           </span>
         ) : null}
         {card.priority === "normal" ? null : (
-          <span className={`rounded border px-1.5 py-0.5 ${priorityClass[card.priority]}`}>
+          <span className="chip" data-tone={priorityTone[card.priority]}>
+            <Icon name="priority" className="size-3.5" />
             {t(`priority.${card.priority}`)}
           </span>
         )}
         {due ? (
-          <span
-            className={`rounded border px-1.5 py-0.5 ${overdue ? "border-danger text-danger" : "border-border text-muted-foreground"}`}
-          >
+          <span className="chip" data-tone={overdue ? "red" : undefined}>
+            <Icon name="calendar" className="size-3.5" />
             {overdue ? t("overdue", { date: due }) : t("due", { date: due })}
           </span>
         ) : null}
         {card.is_deleted ? (
-          <span className="text-muted-foreground">{t("deleted")}</span>
+          <span className="chip">{t("deleted")}</span>
         ) : card.is_archived ? (
-          <span className="text-muted-foreground">
+          <span className="chip">
             {card.is_completed ? t("archivedCompleted") : t("archivedManual")}
           </span>
         ) : null}
@@ -83,7 +94,7 @@ export function TaskCardView({
             className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
           >
             <span
-              className="block h-full rounded-full bg-success"
+              className={`block h-full rounded-full ${card.checkpoints_done === card.checkpoints_total ? "bg-success" : "bg-muted-foreground/60"}`}
               style={{ width: `${(card.checkpoints_done / card.checkpoints_total) * 100}%` }}
             />
           </span>
@@ -96,7 +107,10 @@ export function TaskCardView({
             ? `${card.project.name} · ${card.department.name}`
             : card.department.name}
         </span>
-        <span className="truncate">{card.assignee.name}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{card.assignee.name}</span>
+          <Avatar name={card.assignee.name} />
+        </span>
       </span>
     </button>
   );

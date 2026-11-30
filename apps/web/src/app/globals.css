@@ -4,35 +4,185 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --border: #e4e4e7;
-  --success: #15803d;
-  --warning: #b45309;
-  --danger: #b91c1c;
-  --ring: #2563eb;
-  --primary: #1d4ed8;
+  /* Theme values. Components read the names without the prefix (below), so a
+     region of the page can swap them and a nested region can take them back. */
+  --t-background: #ffffff;
+  --t-foreground: #1f2330;
+  --t-muted: #f1f2f6;
+  --t-muted-foreground: #5b6072;
+  --t-border: #e3e5ec;
+  --t-surface: #f6f7fa;
+  --t-card: #ffffff;
+  --success: #1f9d55;
+  --warning: #c2710c;
+  --danger: #d12f2f;
+  --ring: #2f6fed;
+  --primary: #2f6fed;
   --primary-foreground: #ffffff;
-  --surface: #f4f4f5;
-  --card: #ffffff;
+
+  /* The scene behind the boards: an evening sky, drawn with gradients only. */
+  --scene:
+    radial-gradient(120% 80% at 85% 100%, #f4b183 0%, transparent 55%),
+    radial-gradient(90% 70% at 10% 90%, #b86aa8 0%, transparent 60%),
+    linear-gradient(165deg, #2c2556 0%, #5b3f95 38%, #9a5fae 68%, #d98aa0 100%);
+
+  /* Columns of the board: a tint and a stripe per kind of status. */
+  --col-new: #fbf5d6;
+  --col-new-stripe: #f2c230;
+  --col-active: #f0e6f8;
+  --col-active-stripe: #c68bf0;
+  --col-completed: #dcf1ee;
+  --col-completed-stripe: #3cc6ad;
+  --col-cancelled: #eceef2;
+  --col-cancelled-stripe: #9aa1b2;
+
+  /* Chips on a card. */
+  --chip: #eef0f5;
+  --chip-foreground: #4a5064;
+  --chip-red: #fde3e1;
+  --chip-red-foreground: #c62828;
+  --chip-orange: #fdecd2;
+  --chip-orange-foreground: #b45f06;
+  --chip-green: #dcf5e3;
+  --chip-green-foreground: #1b7f43;
+  --chip-blue: #dfeaff;
+  --chip-blue-foreground: #2457c5;
+
+  --shadow-card: 0 1px 2px rgb(20 20 40 / 0.1), 0 4px 12px rgb(20 20 40 / 0.08);
 }
 
 .dark {
-  --background: #111113;
-  --foreground: #f4f4f5;
-  --muted: #1f1f23;
-  --muted-foreground: #a1a1aa;
-  --border: #2e2e33;
+  --t-background: #1b1c26;
+  --t-foreground: #eef0f6;
+  --t-muted: #2a2c3a;
+  --t-muted-foreground: #a8adbf;
+  --t-border: #363949;
+  --t-surface: #22232f;
+  --t-card: #262836;
   --success: #4ade80;
   --warning: #fbbf24;
   --danger: #f87171;
-  --ring: #60a5fa;
-  --primary: #60a5fa;
-  --primary-foreground: #111113;
-  --surface: #18181b;
-  --card: #232327;
+  --ring: #7aa7ff;
+  --primary: #6f9dff;
+  --primary-foreground: #10121a;
+
+  --scene:
+    radial-gradient(120% 80% at 85% 100%, #7a4a3c 0%, transparent 55%),
+    radial-gradient(90% 70% at 10% 90%, #5a2f58 0%, transparent 60%),
+    linear-gradient(165deg, #12101f 0%, #2a2050 40%, #4a2f63 72%, #6b3d57 100%);
+
+  --col-new: #34301c;
+  --col-active: #312741;
+  --col-completed: #1d3532;
+  --col-cancelled: #2a2c38;
+
+  --chip: #343748;
+  --chip-foreground: #c9cddb;
+  --chip-red: #4a2424;
+  --chip-red-foreground: #ff9a94;
+  --chip-orange: #4a3418;
+  --chip-orange-foreground: #ffc37a;
+  --chip-green: #1d3f2b;
+  --chip-green-foreground: #7fe0a3;
+  --chip-blue: #1f2f55;
+  --chip-blue-foreground: #9cbcff;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3);
+}
+
+:root,
+.theme {
+  --background: var(--t-background);
+  --foreground: var(--t-foreground);
+  --muted: var(--t-muted);
+  --muted-foreground: var(--t-muted-foreground);
+  --border: var(--t-border);
+  --surface: var(--t-surface);
+  --card: var(--t-card);
+}
+
+/* Anything with the theme's own colours inside a recoloured region. */
+.theme {
+  color: var(--foreground);
+}
+
+/* Text and controls lying directly on the scene. */
+.on-scene {
+  --foreground: #ffffff;
+  --muted-foreground: rgb(255 255 255 / 0.82);
+  --border: rgb(255 255 255 / 0.4);
+  --muted: rgb(255 255 255 / 0.16);
+  color: var(--foreground);
+}
+
+/* The navigation: dark glass over the scene, in both themes. */
+.sidebar {
+  --foreground: #f2f1f7;
+  --muted-foreground: #b9b5cc;
+  --border: rgb(255 255 255 / 0.14);
+  --muted: rgb(255 255 255 / 0.13);
+  color: var(--foreground);
+  background: rgb(30 27 46 / 0.86);
+  backdrop-filter: blur(14px);
+}
+
+/* A page of settings or lists: a sheet of paper over the scene. */
+.sheet {
+  background: var(--background);
+  color: var(--foreground);
+  border-radius: 1rem;
+  box-shadow: 0 10px 40px rgb(15 12 35 / 0.28);
+}
+
+.board-column {
+  border-top: 6px solid var(--stripe);
+  background: var(--tint);
+  border-radius: 0.9rem;
+  box-shadow: 0 6px 24px rgb(15 12 35 / 0.22);
+}
+.board-column[data-category="new"] {
+  --tint: var(--col-new);
+  --stripe: var(--col-new-stripe);
+}
+.board-column[data-category="active"] {
+  --tint: var(--col-active);
+  --stripe: var(--col-active-stripe);
+}
+.board-column[data-category="completed"] {
+  --tint: var(--col-completed);
+  --stripe: var(--col-completed-stripe);
+}
+.board-column[data-category="cancelled"] {
+  --tint: var(--col-cancelled);
+  --stripe: var(--col-cancelled-stripe);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 0.5rem;
+  padding: 0.15rem 0.5rem 0.15rem 0.3rem;
+  background: var(--chip);
+  color: var(--chip-foreground);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+.chip[data-tone="red"] {
+  background: var(--chip-red);
+  color: var(--chip-red-foreground);
+}
+.chip[data-tone="orange"] {
+  background: var(--chip-orange);
+  color: var(--chip-orange-foreground);
+}
+.chip[data-tone="green"] {
+  background: var(--chip-green);
+  color: var(--chip-green-foreground);
+}
+.chip[data-tone="blue"] {
+  background: var(--chip-blue);
+  color: var(--chip-blue-foreground);
 }
 
 @theme inline {
@@ -52,7 +202,7 @@
 }
 
 body {
-  background: var(--background);
+  background: var(--scene) fixed;
   color: var(--foreground);
   font-family:
     system-ui,
