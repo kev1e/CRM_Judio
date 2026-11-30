@@ -1,42 +1,5 @@
 @import "tailwindcss";
 
-/*
- * Yandex Sans Text: taken from the visitor's computer when it is installed
- * there, otherwise from files the company puts into public/fonts (they are not
- * part of the repository — see public/fonts/README.md). Without either, the
- * next font of the list is used.
- */
-@font-face {
-  font-family: "Yandex Sans Text";
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-  src:
-    local("Yandex Sans Text"),
-    local("YS Text"),
-    url("/fonts/YandexSansText-Regular.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Yandex Sans Text";
-  font-weight: 500 600;
-  font-style: normal;
-  font-display: swap;
-  src:
-    local("Yandex Sans Text Medium"),
-    local("YS Text Medium"),
-    url("/fonts/YandexSansText-Medium.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Yandex Sans Text";
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-  src:
-    local("Yandex Sans Text Bold"),
-    local("YS Text Bold"),
-    url("/fonts/YandexSansText-Bold.woff2") format("woff2");
-}
-
 /* Dark mode follows the `dark` class set by the theme provider. */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -241,15 +204,14 @@
 body {
   background: var(--scene) fixed;
   color: var(--foreground);
+  /* Helvetica where the system has it (macOS, iOS); Windows and Android have
+     no Helvetica and show its closest relatives, Arial and Roboto. No font
+     file is shipped: Helvetica is a commercial typeface. */
   font-family:
-    "Yandex Sans Text",
-    "YS Text",
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
     "Helvetica Neue",
+    Helvetica,
     Arial,
+    Roboto,
     sans-serif;
 }
 

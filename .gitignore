@@ -37,9 +37,3 @@ Thumbs.db
 !.vscode/extensions.json
 *.log
 apps/api/var/
-
-# Licensed font files are added on the server, never committed.
-apps/web/public/fonts/*.woff2
-apps/web/public/fonts/*.woff
-apps/web/public/fonts/*.ttf
-apps/web/public/fonts/*.otf
