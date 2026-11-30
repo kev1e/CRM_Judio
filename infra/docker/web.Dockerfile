@@ -34,6 +34,8 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY --from=builder --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=builder --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
+# Files served as they are (fonts the company adds: apps/web/public/fonts/README.md).
+COPY --from=builder --chown=node:node /repo/apps/web/public ./apps/web/public
 
 USER node
 EXPOSE 3000
