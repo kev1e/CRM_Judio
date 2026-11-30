@@ -400,6 +400,16 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-11-30 — Participation map (owner's mock-up)
+
+The owner sent a mock-up of a screen "Карта участия" and asked to build it as drawn, in the CRM's own style, with every button present.
+
+- New screen `/participation` («Карта участия» in the navigation): a project picker with search and previous/next, three views of the same data — Euler circles, a board by department, a list — a canvas that is dragged and zoomed (50–200%, reset, full screen), a side panel with participants by department and the overlaps, a menu leading to the project and to the company structure.
+- Circles are drawn for **any number of departments**: one, two side by side, three and more evenly on a ring, each overlapping its neighbours and all meeting in the middle. Departments that share the most people are placed next to each other. The number of a neighbouring pair is written between the two circles; every other combination (three and more departments, or two that are not neighbours) is summed in the middle and listed by name in the side panel.
+- What an overlap means: the zones of responsibility of the project in which people of those departments stand together (`projects_zone`). No new data and no new API — the screen reads `/projects`, so a viewer sees exactly the projects they could already see; the map is read-only. Zones and participants are still changed in the project's card, which now links to the map instead of drawing its own circles.
+- Avatars are initials on a coloured circle: the CRM stores no photographs.
+- The chosen project is kept in the address (`?project=…`), so the map can be sent as a link.
+
 ### 2026-11-30 — Look of the interface (owner's request)
 
 The owner sent a short video of YouGile and asked for the interface "in a similar style". Presentation only; no behaviour, data or permission changed.

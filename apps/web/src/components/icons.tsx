@@ -22,6 +22,13 @@ const PATHS = {
       <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17" />
     </>
   ),
+  participation: (
+    <>
+      <circle cx="9" cy="10" r="5.5" />
+      <circle cx="15" cy="10" r="5.5" />
+      <circle cx="12" cy="15" r="5.5" />
+    </>
+  ),
   users: (
     <>
       <circle cx="9" cy="8.5" r="3.5" />
@@ -69,6 +76,42 @@ const PATHS = {
     </>
   ),
   circle: <circle cx="12" cy="12" r="8.5" />,
+  back: <path d="M19 12H5.5M11 6l-6 6 6 6" />,
+  chevronLeft: <path d="m14.5 6-6 6 6 6" />,
+  chevronRight: <path d="m9.5 6 6 6-6 6" />,
+  chevronDown: <path d="m6 9.5 6 6 6-6" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  expand: <path d="M14 4.5h5.5V10M19.5 4.5 13 11M10 19.5H4.5V14M4.5 19.5 11 13" />,
+  fit: (
+    <>
+      <path d="M4.5 9V6a1.5 1.5 0 0 1 1.5-1.5h3M15 4.5h3A1.5 1.5 0 0 1 19.5 6v3M19.5 15v3a1.5 1.5 0 0 1-1.5 1.5h-3M9 19.5H6A1.5 1.5 0 0 1 4.5 18v-3" />
+      <circle cx="12" cy="12" r="2.6" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="6" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="18" cy="12" r="1.2" fill="currentColor" />
+    </>
+  ),
+  layers: (
+    <path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8 12 3.5ZM3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" />
+  ),
+  people: (
+    <>
+      <circle cx="9" cy="9" r="3" />
+      <path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M16 6.3a3 3 0 0 1 0 5.4M17.5 14.3c2 .7 3.5 2.4 3.5 4.7" />
+    </>
+  ),
+  checkMark: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   check: (
     <>
       <circle cx="12" cy="12" r="8.5" />
