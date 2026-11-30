@@ -89,7 +89,7 @@ function Column({
       ref={setNodeRef}
       aria-labelledby={`column-${status.id}`}
       data-category={status.category}
-      className={`theme board-column flex w-80 shrink-0 flex-col gap-2.5 p-2.5 ${isOver && highlight ? "outline-3 outline-white" : ""}`}
+      className={`theme board-column flex max-w-72 min-w-56 flex-1 basis-0 flex-col gap-2.5 p-2.5 ${isOver && highlight ? "outline-3 outline-white" : ""}`}
     >
       <h2
         id={`column-${status.id}`}
@@ -273,7 +273,7 @@ export function TaskBoard({
               onDragCancel={() => setDraggingFrom(null)}
               onDragEnd={onDragEnd}
             >
-              <div className="flex flex-1 items-start gap-3 overflow-x-auto pb-2">
+              <div className="quiet-scroll flex flex-1 items-start gap-3 overflow-x-auto pb-3">
                 {statuses.map((status) => {
                   const inColumn = cards.filter((card) => card.status_id === status.id);
                   const allowed =
