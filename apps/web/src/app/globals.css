@@ -207,12 +207,7 @@ body {
   /* Helvetica where the system has it (macOS, iOS); Windows and Android have
      no Helvetica and show its closest relatives, Arial and Roboto. No font
      file is shipped: Helvetica is a commercial typeface. */
-  font-family:
-    "Helvetica Neue",
-    Helvetica,
-    Arial,
-    Roboto,
-    sans-serif;
+  font-family: "Helvetica Neue", Helvetica, Arial, Roboto, sans-serif;
 }
 
 /*
