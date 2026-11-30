@@ -400,6 +400,17 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-11-30 — Look of the interface (owner's request)
+
+The owner sent a short video of YouGile and asked for the interface "in a similar style". Presentation only; no behaviour, data or permission changed.
+
+- The scene: boards lie on an evening-sky background drawn with CSS gradients (no image, nothing taken from YouGile). The navigation is dark glass with icons, in both themes.
+- The board: columns are tinted panels with a coloured stripe by kind of status (new, active, completed, cancelled); cards are white rounded tiles with a status circle, coloured chips for request / priority / deadline, a progress bar for checkpoints and the assignee's initials.
+- A task (and every other dialog) opens as a panel on the right side instead of a window in the middle.
+- Settings and lists (employees, departments, structure, projects, statuses, templates) sit on a sheet over the scene.
+- Light and dark themes both remain. Colours are tokens in `apps/web/src/app/globals.css`; a region can swap them (`.on-scene`, `.sidebar`) and a nested one can take the theme's back (`.theme`).
+- Icons are a few inline SVG drawings in `components/icons.tsx`; no icon package was added.
+
 ### 2026-11-27 — D042: the administrator has access to everything (owner's decision)
 
 The owner, working as the administrator, could not approve an invitation into a project and asked first "let the administrator approve", then: "change the rule — the administrator has all access to everything".

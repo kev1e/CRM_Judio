@@ -2,6 +2,7 @@ import type { Me } from "@crm/contracts";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { Avatar, Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -18,7 +19,10 @@ export type NavKey =
   | "templates";
 
 const linkClass =
-  "block rounded-md px-3 py-2 text-sm whitespace-nowrap hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm whitespace-nowrap hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+// Screens whose content lies directly on the scene; the rest sit on a sheet.
+const ON_SCENE: readonly NavKey[] = ["mine", "all", "archive", "trash"];
 
 /**
  * The frame of every signed-in screen: sections on the left (on a phone, a
@@ -51,14 +55,15 @@ export async function AppShell({
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
-      <aside className="flex shrink-0 flex-col gap-3 border-b border-border bg-surface p-3 md:w-56 md:border-r md:border-b-0">
-        <div className="flex items-center justify-between gap-2 px-1">
-          <span className="truncate text-sm font-semibold" title={me.user.crm_login}>
-            {me.user.display_name}
+      <aside className="sidebar flex shrink-0 flex-col gap-3 p-3 md:sticky md:top-0 md:h-dvh md:w-60">
+        <div className="flex items-center justify-between gap-2 px-1 py-1">
+          <span className="flex min-w-0 items-center gap-2.5" title={me.user.crm_login}>
+            <Avatar name={me.user.display_name} className="size-9 text-xs" />
+            <span className="truncate text-sm font-semibold">{me.user.display_name}</span>
           </span>
           <ThemeToggle />
         </div>
-        <nav aria-label={t("label")} className="overflow-x-auto">
+        <nav aria-label={t("label")} className="overflow-x-auto md:overflow-y-auto">
           <ul className="flex gap-1 md:flex-col">
             {items
               .filter((item) => item.show)
@@ -70,6 +75,7 @@ export async function AppShell({
                     aria-current={item.key === active ? "page" : undefined}
                     className={`${linkClass} ${item.key === active ? "bg-muted font-medium" : ""}`}
                   >
+                    <Icon name={item.key} className="size-[18px]" />
                     {t(item.key)}
                   </a>
                 </li>
@@ -80,7 +86,13 @@ export async function AppShell({
           <LogoutButton />
         </div>
       </aside>
-      <div className="min-w-0 flex-1">{children}</div>
+      {ON_SCENE.includes(active) ? (
+        <div className="on-scene min-w-0 flex-1">{children}</div>
+      ) : (
+        <div className="min-w-0 flex-1 p-2 md:p-4">
+          <div className="sheet min-h-full overflow-hidden">{children}</div>
+        </div>
+      )}
     </div>
   );
 }

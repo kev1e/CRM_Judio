@@ -40,13 +40,6 @@ type BoardError = (typeof BOARD_ERRORS)[number];
 
 type Notice = { kind: "completed" } | { kind: "createdForOther"; title: string };
 
-const columnTone: Record<Status["category"], string> = {
-  new: "border-t-warning",
-  active: "border-t-ring",
-  completed: "border-t-success",
-  cancelled: "border-t-border",
-};
-
 function Draggable({
   id,
   disabled,
@@ -95,11 +88,12 @@ function Column({
     <section
       ref={setNodeRef}
       aria-labelledby={`column-${status.id}`}
-      className={`flex w-72 shrink-0 flex-col gap-2 rounded-lg border border-t-4 border-border bg-surface p-2 ${columnTone[status.category]} ${isOver && highlight ? "outline-2 outline-ring" : ""}`}
+      data-category={status.category}
+      className={`theme board-column flex w-80 shrink-0 flex-col gap-2.5 p-2.5 ${isOver && highlight ? "outline-3 outline-white" : ""}`}
     >
       <h2
         id={`column-${status.id}`}
-        className="flex items-center justify-between px-1 text-sm font-semibold"
+        className="flex items-center justify-between px-1.5 pt-1 text-base font-semibold"
       >
         {status.name}
         <span className="font-normal text-muted-foreground">{count}</span>
@@ -228,14 +222,14 @@ export function TaskBoard({
             <button
               type="button"
               onClick={() => setRequesting(true)}
-              className="h-10 rounded-md border border-border px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="h-10 rounded-lg border border-border bg-muted px-4 text-sm font-medium backdrop-blur hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {t("newRequest")}
             </button>
             <button
               type="button"
               onClick={() => setCreating(true)}
-              className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="h-10 rounded-lg bg-white px-4 text-sm font-semibold text-[#2c2556] shadow-md hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {t("newTask")}
             </button>
@@ -244,12 +238,15 @@ export function TaskBoard({
       </header>
 
       {error ? (
-        <p role="alert" className="rounded-md border border-danger px-3 py-2 text-sm text-danger">
+        <p
+          role="alert"
+          className="theme rounded-lg border border-danger bg-background px-3 py-2 text-sm text-danger"
+        >
           {t(`errors.${error}`)}
         </p>
       ) : null}
       {notice ? (
-        <p role="status" className="rounded-md border border-border bg-muted px-3 py-2 text-sm">
+        <p role="status" className="theme rounded-lg bg-background px-3 py-2 text-sm shadow-md">
           {notice.kind === "completed"
             ? t("completedNotice")
             : t("createdForOther", { title: notice.title })}
@@ -298,7 +295,7 @@ export function TaskBoard({
                             return (
                               <section
                                 key={group.key}
-                                className="flex flex-col gap-2 rounded-md bg-muted/40 p-1.5"
+                                className="flex flex-col gap-2 rounded-lg bg-background/55 p-1.5"
                               >
                                 <h3>
                                   <button

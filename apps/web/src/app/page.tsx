@@ -42,7 +42,7 @@ export default async function HomePage({
   }
   if (session.state === "unavailable") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-4 px-4">
+      <main className="on-scene mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-4 px-4">
         <h1 className="text-2xl font-semibold tracking-tight">{t("serverUnavailable")}</h1>
         <ApiStatus state={await fetchApiState()} />
       </main>
