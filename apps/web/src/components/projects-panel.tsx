@@ -445,7 +445,13 @@ export function ProjectsPanel({
               </form>
             ) : null}
 
-            <ProjectZones project={project} editable={editable} busy={busy} change={change} />
+            <ProjectZones
+              project={project}
+              editable={editable}
+              busy={busy}
+              change={change}
+              picture={false}
+            />
           </section>
         );
       })}

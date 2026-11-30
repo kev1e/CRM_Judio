@@ -48,12 +48,15 @@ export function ProjectZones({
   editable,
   busy,
   change,
+  picture = true,
 }: {
   project: Project;
   /** The viewer runs the project and it is open. */
   editable: boolean;
   busy: boolean;
   change: Change;
+  /** False where the circles are shown elsewhere (the participation map). */
+  picture?: boolean;
 }) {
   const t = useTranslations("projects.zones");
   const diagram = buildDiagram(project);
@@ -127,7 +130,7 @@ export function ProjectZones({
     return diagram.regions.find((region) => region.key === key);
   }
 
-  function picture(shown: Diagram) {
+  function draw(shown: Diagram) {
     const [first, second, third] = shown.departments;
     if (first && !second) {
       const only = byKey([first]);
@@ -249,8 +252,19 @@ export function ProjectZones({
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-sm font-medium">{t("title")}</h3>
-      <div className="overflow-x-auto pb-2">{picture(diagram)}</div>
-      <p className="text-xs text-muted-foreground">{t("hint")}</p>
+      {picture ? (
+        <>
+          <div className="overflow-x-auto pb-2">{draw(diagram)}</div>
+          <p className="text-xs text-muted-foreground">{t("hint")}</p>
+        </>
+      ) : (
+        <a
+          href={`/participation?project=${project.id}`}
+          className="self-start text-sm text-primary underline underline-offset-4"
+        >
+          {t("openMap")}
+        </a>
+      )}
 
       {editable ? (
         <div className="flex flex-col gap-3">
