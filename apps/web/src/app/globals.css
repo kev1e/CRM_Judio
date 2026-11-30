@@ -204,10 +204,9 @@
 body {
   background: var(--scene) fixed;
   color: var(--foreground);
-  /* Helvetica where the system has it (macOS, iOS); Windows and Android have
-     no Helvetica and show its closest relatives, Arial and Roboto. No font
-     file is shipped: Helvetica is a commercial typeface. */
-  font-family: "Helvetica Neue", Helvetica, Arial, Roboto, sans-serif;
+  /* Inter is shipped with the application (SIL Open Font License), so every
+     employee sees the same typeface on any computer. */
+  font-family: "Inter Variable", Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 /*

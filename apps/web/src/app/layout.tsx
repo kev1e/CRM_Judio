@@ -1,3 +1,6 @@
+// Inter, with its Cyrillic part: files come from the package, nothing is fetched
+// from another site when a page opens.
+import "@fontsource-variable/inter/wght.css";
 import "./globals.css";
 
 import type { Metadata } from "next";

@@ -5,7 +5,7 @@
 Stack revised on 2026-11-19 (D025, D026, D029, D030 in `DECISIONS.md`).
 
 - One-company modular monolith (D026 APPROVED) in a polyglot monorepo.
-- Frontend: Next.js + React + TypeScript, Tailwind CSS, shadcn/ui, dnd-kit for Kanban.
+- Frontend: Next.js + React + TypeScript, Tailwind CSS, shadcn/ui, dnd-kit for Kanban. Typeface: Inter (SIL Open Font License), shipped with the application through `@fontsource-variable/inter` — the same on every computer, nothing fetched from a third-party site at run time.
 - Backend: Python, Django + Django REST Framework, Django ORM, PostgreSQL. OpenAPI schema generated from DRF (drf-spectacular).
 - Jobs/notifications: Celery + Redis; dedicated worker process; a single Celery beat process for schedules.
 - Telegram: aiogram bot (private/group request wizard, MFA confirmation, notifications) + Telegram Mini App.
