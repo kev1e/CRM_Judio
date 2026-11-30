@@ -134,6 +134,30 @@
   box-shadow: 0 10px 40px rgb(15 12 35 / 0.28);
 }
 
+/* A scrollbar that shows only when there is something to scroll: thin and
+   translucent, so it does not cut across the scene. */
+.quiet-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.35) transparent;
+}
+.quiet-scroll::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.quiet-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.quiet-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.3);
+}
+.quiet-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(255 255 255 / 0.55);
+}
+.quiet-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+
 .board-column {
   border-top: 6px solid var(--stripe);
   background: var(--tint);
