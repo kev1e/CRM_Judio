@@ -6,6 +6,10 @@ which departments and for whom is decided by `crm.tasks.services`, and
 `create_task` checks everything again. The sender is identified on every step
 from the numeric Telegram ID of the update.
 
+The project is asked with buttons, among the projects the sender may put a
+task into (`tasks.selectable_projects`); with none to choose from the step is
+skipped.
+
 PROVISIONAL (docs/OPEN_QUESTIONS.md): a date without a time means the end of
 that day; times are understood in `NOTIFICATION_TIME_ZONE`.
 """
@@ -45,6 +49,7 @@ class TaskWizard(StatesGroup):
     description = State()
     due = State()
     priority = State()
+    project = State()
     confirm = State()
 
 
@@ -98,6 +103,8 @@ async def begin(message: Message, state: FSMContext) -> None:
         "description": "",
         "due_at": None,
         "priority": "normal",
+        "projects": [],
+        "project_id": None,
     }
     await state.set_data(data)
     if len(departments) == 1:
@@ -159,6 +166,33 @@ async def _ask_priority(target: Message, state: FSMContext, nonce: str) -> None:
     )
 
 
+async def _ask_project(target: Message, state: FSMContext, data: dict[str, Any]) -> None:
+    """Offer the projects the sender may put a task into. Nobody is asked about
+    projects when there is none to choose from."""
+    actor = await domain.call(partial(_actor, data["telegram_user_id"]))
+    projects: list[tuple[str, str]] = []
+    if actor is not None:
+        with suppress(DomainError):
+            projects = await domain.call(
+                lambda: [(str(p.pk), p.name) for p in tasks.selectable_projects(actor)]
+            )
+    data = await state.update_data(projects=projects, project_id=None)
+    if not projects:
+        await _ask_confirmation(target, state, data)
+        return
+    await state.set_state(TaskWizard.project)
+    await target.answer(
+        texts.TASK_PROJECT,
+        reply_markup=_choices(
+            data["nonce"],
+            "j",
+            [name for _, name in projects],
+            (texts.BUTTON_NO_PROJECT, "noproject"),
+            prefix=PREFIX,
+        ),
+    )
+
+
 async def _ask_confirmation(target: Message, state: FSMContext, data: dict[str, Any]) -> None:
     await state.set_state(TaskWizard.confirm)
     await target.answer(
@@ -169,6 +203,7 @@ async def _ask_confirmation(target: Message, state: FSMContext, data: dict[str, 
             assignee=str(dict(data["people"])[data["assignee_id"]]),
             due=_shown_due(data),
             priority=data["priority"],
+            project=dict(data["projects"]).get(data["project_id"]) if data["project_id"] else None,
         ),
         reply_markup=_buttons(
             data["nonce"], [[(texts.BUTTON_CREATE_TASK, "create"), (texts.BUTTON_CANCEL, "cancel")]]
@@ -225,7 +260,15 @@ async def pressed(callback: CallbackQuery, state: FSMContext) -> None:
     elif current == TaskWizard.priority.state and action == "p" and arg in texts.PRIORITIES:
         await done_with_buttons()
         data = await state.update_data(priority=arg)
+        await _ask_project(message, state, data)
+    elif current == TaskWizard.project.state and action == "noproject":
+        await done_with_buttons()
         await _ask_confirmation(message, state, data)
+    elif current == TaskWizard.project.state and action == "j":
+        if (index := _index(arg, data["projects"])) is not None:
+            await done_with_buttons()
+            data = await state.update_data(project_id=data["projects"][index][0])
+            await _ask_confirmation(message, state, data)
     elif current == TaskWizard.confirm.state and action == "create":
         await done_with_buttons()
         await _create(message, state, data)
@@ -291,6 +334,7 @@ async def _create(message: Message, state: FSMContext, data: dict[str, Any]) -> 
                 assignee_id=UUID(data["assignee_id"]),
                 priority=data["priority"],
                 due_at=datetime.fromisoformat(data["due_at"]) if data["due_at"] else None,
+                project_id=UUID(data["project_id"]) if data.get("project_id") else None,
             )
         )
     except DomainError:
@@ -324,7 +368,11 @@ def build_router() -> Router:
     router.message.register(
         other_message,
         StateFilter(
-            TaskWizard.department, TaskWizard.assignee, TaskWizard.priority, TaskWizard.confirm
+            TaskWizard.department,
+            TaskWizard.assignee,
+            TaskWizard.priority,
+            TaskWizard.project,
+            TaskWizard.confirm,
         ),
     )
     return router

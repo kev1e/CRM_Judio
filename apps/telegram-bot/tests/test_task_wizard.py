@@ -10,6 +10,7 @@ from crm.common.actors import Actor
 from crm.conftest import EmployeeFactory
 from crm.notifications.models import Notification
 from crm.organization import services as org
+from crm.projects import services as projects
 from crm.tasks.models import Task
 from crm.telegram import texts
 from crm_bot.task_wizard import parse_due
@@ -165,3 +166,73 @@ def test_deadline_forms() -> None:
     assert parse_due(" 5.1.2027 ", moscow) == datetime(2027, 1, 5, 23, 59, tzinfo=moscow)
     for text in ("завтра", "31.02.2026", "15.12.2026 25:00", "2026-12-15", ""):
         assert parse_due(text, moscow) is None
+
+
+# --- The project ------------------------------------------------------------
+
+
+def give(olga: Dialogue, staff: dict[str, Any]) -> list[str]:  # noqa: F811
+    """Walk the dialogue up to the answer that follows the priority."""
+    olga.say("/task")
+    olga.press(name_of(staff["anna"]))
+    olga.say("Подготовить договор")
+    olga.press(texts.BUTTON_SKIP)
+    olga.press(texts.BUTTON_NO_DUE)
+    return olga.press("Обычный")
+
+
+def test_project_is_chosen_with_a_button(staff: dict[str, Any]) -> None:  # noqa: F811
+    actor = Actor.for_user(staff["olga"].user)
+    launch = projects.create_project(
+        actor=actor, name="Запуск продукта", department_id=staff["sales"].pk
+    )
+    closed = projects.create_project(actor=actor, name="Старый", department_id=staff["sales"].pk)
+    projects.set_project_active(actor=actor, project_id=closed.pk, active=False)
+    olga = Dialogue(staff["olga"])
+
+    assert give(olga, staff) == [texts.TASK_PROJECT]
+    # Open projects the manager may use, and a way to leave the task without one.
+    assert olga.buttons() == ["Запуск продукта", texts.BUTTON_NO_PROJECT]
+    assert olga.say("Запуск продукта") == [texts.REQUEST_USE_BUTTONS]
+    (summary,) = olga.press("Запуск продукта")
+    assert summary.endswith("Приоритет: Обычный\nПроект: Запуск продукта")
+    olga.press(texts.BUTTON_CREATE_TASK)
+
+    assert Task.objects.get().project == launch
+
+
+def test_task_can_be_left_without_a_project(staff: dict[str, Any]) -> None:  # noqa: F811
+    actor = Actor.for_user(staff["olga"].user)
+    projects.create_project(actor=actor, name="Запуск продукта", department_id=staff["sales"].pk)
+    olga = Dialogue(staff["olga"])
+
+    give(olga, staff)
+    (summary,) = olga.press(texts.BUTTON_NO_PROJECT)
+    assert "Проект" not in summary
+    olga.press(texts.BUTTON_CREATE_TASK)
+
+    assert Task.objects.get().project is None
+
+
+def test_project_closed_before_the_confirmation_is_refused(staff: dict[str, Any]) -> None:  # noqa: F811
+    actor = Actor.for_user(staff["olga"].user)
+    launch = projects.create_project(
+        actor=actor, name="Запуск продукта", department_id=staff["sales"].pk
+    )
+    olga = Dialogue(staff["olga"])
+    give(olga, staff)
+    olga.press("Запуск продукта")
+
+    projects.set_project_active(actor=actor, project_id=launch.pk, active=False)
+
+    # The server checks the project again: nothing is created in a closed one.
+    assert olga.press(texts.BUTTON_CREATE_TASK) == [texts.TASK_REFUSED]
+    assert not Task.objects.exists()
+
+
+def test_without_projects_the_question_is_not_asked(staff: dict[str, Any]) -> None:  # noqa: F811
+    olga = Dialogue(staff["olga"])
+
+    (summary,) = give(olga, staff)
+
+    assert summary.startswith("Проверьте задачу.")

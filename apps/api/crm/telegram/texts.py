@@ -264,6 +264,8 @@ TASK_DUE = (
 )
 TASK_DUE_REFUSED = "Не получилось понять срок. Пример: 15.12.2026 14:30 или 15.12.2026."
 TASK_PRIORITY = "Приоритет?"
+TASK_PROJECT = "К какому проекту относится задача?"
+BUTTON_NO_PROJECT = "Без проекта"
 TASK_REFUSED = (
     "Задачу не удалось создать: права или состав отдела изменились. Начните заново: /task"
 )
@@ -280,6 +282,7 @@ def task_summary(
     assignee: str,
     due: str | None,
     priority: str,
+    project: str | None = None,
 ) -> str:
     lines = [
         "Проверьте задачу.",
@@ -290,6 +293,8 @@ def task_summary(
         f"Срок: {due or 'без срока'}",
         f"Приоритет: {PRIORITIES[priority]}",
     ]
+    if project:
+        lines.append(f"Проект: {project}")
     if description:
         lines += ["", description]
     return "\n".join(lines)
