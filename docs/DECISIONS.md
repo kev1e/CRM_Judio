@@ -400,6 +400,16 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-12-01 — A menu in the bot (owner's request)
+
+The owner asked for a menu to choose from: a new task, a request by a template, open the CRM.
+
+- `/menu` (and a plain `/start` from somebody with an account) answers "Что хотите сделать?" with buttons «Новая задача», «Заявка по шаблону», «Открыть CRM». The first two start the same dialogues as `/task` and `/request`; the third is a link to `WEB_PUBLIC_URL` (written into the text when Telegram would not accept the address on a button, e.g. `localhost`).
+- A button is offered only for what the person may do: «Новая задача» to whoever creates tasks for some department, «Заявка по шаблону» to whoever has a template to submit. The dialogue checks the rights again, so a button forwarded or kept from an old menu gives nothing.
+- Asking for the menu leaves an unfinished dialogue.
+- On start the bot registers its commands (`/menu`, `/task`, `/request`) with Telegram, so they appear behind the chat's own "Menu" button.
+- Somebody without an account gets the binding instructions on `/start` and the usual refusal on `/menu`.
+
 ### 2026-12-01 — `/task` in the bot asks for the project (owner's request)
 
 After the priority the bot asks "К какому проекту относится задача?" with a button per project and «Без проекта». The list is `tasks.selectable_projects` — the open projects the sender may put a task into, the same as on the website; `create_task` checks the chosen project again, so a project closed in the meantime is refused. When the sender has no project to choose from, the question is not asked and the dialogue is as before.

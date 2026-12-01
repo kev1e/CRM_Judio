@@ -16,7 +16,7 @@ from aiogram.types import CallbackQuery, LinkPreviewOptions, Message
 
 from crm.identity import auth, enrollment, password_setup
 from crm.telegram import callbacks, gateway, texts
-from crm_bot import domain
+from crm_bot import domain, menu
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,8 @@ async def start(message: Message, command: CommandObject) -> None:
     code = (command.args or "").strip()
 
     if not code:
-        if is_private:
+        # Somebody with an account gets the menu; anybody else, how to bind one.
+        if is_private and not await menu.show(message, sender.id):
             await message.answer(texts.START_HELP)
         return
 

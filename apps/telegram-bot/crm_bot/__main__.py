@@ -20,8 +20,10 @@ def main() -> None:
     django.setup()
 
     from aiogram.fsm.storage.redis import RedisStorage
+    from aiogram.types import BotCommand
     from django.conf import settings
 
+    from crm.telegram import texts
     from crm.telegram.client import build_bot
     from crm_bot.app import ALLOWED_UPDATES, build_dispatcher
 
@@ -40,6 +42,10 @@ def main() -> None:
         # Polling and a webhook cannot coexist; updates that queued up while the
         # bot was down are stale (a login prompt lives 3 minutes) and are dropped.
         await bot.delete_webhook(drop_pending_updates=True)
+        # What Telegram shows behind the "Menu" button next to the input field.
+        await bot.set_my_commands(
+            [BotCommand(command=name, description=text) for name, text in texts.COMMANDS]
+        )
         logger.info("CRM bot is polling for updates")
         await dispatcher.start_polling(bot, allowed_updates=ALLOWED_UPDATES)
 

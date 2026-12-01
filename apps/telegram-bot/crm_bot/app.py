@@ -6,7 +6,7 @@ from aiogram.fsm.storage.memory import MemoryStorage, SimpleEventIsolation
 from aiogram.types import ErrorEvent
 
 from crm.telegram import texts
-from crm_bot import request_wizard, task_wizard
+from crm_bot import menu, request_wizard, task_wizard
 from crm_bot.handlers import build_router
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,7 @@ def build_dispatcher(storage: BaseStorage | None = None) -> Dispatcher:
         storage=storage or MemoryStorage(), events_isolation=SimpleEventIsolation()
     )
     dispatcher.include_router(build_router())
+    dispatcher.include_router(menu.build_router())
     dispatcher.include_router(request_wizard.build_router())
     dispatcher.include_router(task_wizard.build_router())
     dispatcher.errors.register(on_error)
