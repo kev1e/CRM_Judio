@@ -152,7 +152,8 @@ Permission catalogue so far (codes are added together with the feature that chec
 |---|---|---|
 | `user.create` | managed departments, company | Yes |
 | `bonus.read` | own, managed departments, company | Baseline in `own` for every employee (D045); `department_manager` in managed departments |
-| `bonus.award` | managed departments, company | Yes |
+| `bonus.award` | managed departments, company | Yes. Also decides who may delete a bonus (D046) |
+| — built-in role `bonus_viewer` | `bonus.read` company | Given to managers by the administrator on the «Премии» screen (D046) |
 | `structure.read` | company | Baseline: every active employee, without a role (D044). Read-only tree of all open departments and their people |
 | `department.read` | managed departments, company | Yes |
 | `department.manage` | company | No — built-in roles only |

@@ -19,6 +19,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D013 | Employee own analytics, manager managed dept, superuser company; 5 KPIs; visual dashboard builder; Excel/CSV; extensible filters | APPROVED |
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
+| D046 | **Bonuses have a size and a currency (rouble, dollar, euro), can be deleted, and the administrator chooses which managers read the bonuses of every department** | APPROVED (2026-12-01, owner) |
 | D045 | **Bonuses («Премии»)**: a record of who got a bonus, when and what for. Managers (for employees of the departments they manage) and the administrator add them; employees read | APPROVED (2026-12-01, owner) |
 | D044 | **Every employee sees the whole company structure** — all open departments, their managers and employees — read-only, on the «Структура» screen only | APPROVED (2026-12-01, owner) |
 | D043 | **Projects, departments and employees can be deleted for good; the CRM has one theme, the dark one.** Replaces the "light and dark themes" part of D022 | APPROVED (2026-12-01, owner) |
@@ -402,6 +403,15 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-01 — D046: size and currency of a bonus, deleting, managers who read every department (owner's request)
+
+The owner: "make a bonus deletable, add a separate column with the size of the bonus and the currency — dollar, rouble, euro — and make it editable which managers see the bonuses of other departments."
+
+- **Size and currency.** `bonuses_bonus.amount` (two decimals, positive) and `currency` (`RUB`, `USD`, `EUR`); both required for a new bonus. Records made before this have no size and show a dash. Whoever reads a bonus reads its size. The CRM still pays nothing and converts nothing.
+- **Deleting** (`DELETE /bonuses/{id}`): whoever may give a bonus to that employee — the manager of the employee's department (never their own bonus) and the administrator. The row is removed; the audit log keeps `bonus.removed` with the employee, date, size and currency.
+- **Managers who read every department.** A built-in role `bonus_viewer` (`bonus.read` company-wide). The administrator (`role.assign`) ticks managers on the «Премии» screen (`GET /bonuses/viewers`, `PATCH /bonuses/viewers/{user_id}`); only somebody who manages an open department can be chosen, and the role is taken away automatically when they stop managing. It is reading only: giving and deleting stay within the manager's own departments. Giving and taking it is audited as `role.assigned` / `role.revoked`.
+- Unchanged from D045: an employee reads only their own bonuses.
 
 ### 2026-12-01 — D045: bonuses (owner's request)
 

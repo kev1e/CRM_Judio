@@ -179,6 +179,106 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/bonuses/{bonus_id}:
+    delete:
+      operationId: bonuses_remove
+      parameters:
+      - in: path
+        name: bonus_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - bonuses
+      security:
+      - sessionCookie: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/bonuses/viewers:
+    get:
+      operationId: bonuses_viewers
+      description: Which managers read the bonuses of every department (D046).
+      tags:
+      - bonuses
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BonusViewerList'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/bonuses/viewers/{user_id}:
+    patch:
+      operationId: bonuses_viewer_update
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - bonuses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBonusViewerUpdateRequest'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BonusViewer'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/departments:
     get:
       operationId: departments_list
@@ -2819,15 +2919,27 @@ components:
           format: date
         reason:
           type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        currency:
+          $ref: '#/components/schemas/CurrencyEnum'
+        can_remove:
+          type: boolean
         awarded_by:
           $ref: '#/components/schemas/BonusPerson'
         created_at:
           type: string
           format: date-time
       required:
+      - amount
       - awarded_by
       - awarded_on
+      - can_remove
       - created_at
+      - currency
       - employee
       - id
       - reason
@@ -2844,8 +2956,16 @@ components:
           type: string
           minLength: 1
           maxLength: 500
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        currency:
+          $ref: '#/components/schemas/CurrencyEnum'
       required:
+      - amount
       - awarded_on
+      - currency
       - employee_id
       - reason
     BonusList:
@@ -2861,8 +2981,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BonusPerson'
+        can_configure:
+          type: boolean
       required:
       - can_award
+      - can_configure
       - candidates
       - results
     BonusPerson:
@@ -2876,6 +2999,29 @@ components:
       required:
       - id
       - name
+    BonusViewer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sees_all:
+          type: boolean
+      required:
+      - id
+      - name
+      - sees_all
+    BonusViewerList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BonusViewer'
+      required:
+      - results
     Candidate:
       type: object
       properties:
@@ -2992,6 +3138,16 @@ components:
       required:
       - title
       - user
+    CurrencyEnum:
+      enum:
+      - RUB
+      - USD
+      - EUR
+      type: string
+      description: |-
+        * `RUB` - Рубль
+        * `USD` - Доллар
+        * `EUR` - Евро
     CurrentUser:
       type: object
       properties:
@@ -3399,6 +3555,11 @@ components:
       required:
       - password
       - token
+    PatchedBonusViewerUpdateRequest:
+      type: object
+      properties:
+        sees_all:
+          type: boolean
     PatchedCheckpointUpdateRequest:
       type: object
       properties:

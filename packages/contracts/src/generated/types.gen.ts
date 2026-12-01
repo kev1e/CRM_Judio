@@ -37,6 +37,9 @@ export type Bonus = {
     employee: BonusPerson;
     awarded_on: string;
     reason: string;
+    amount: string | null;
+    currency: CurrencyEnum;
+    can_remove: boolean;
     awarded_by: BonusPerson;
     created_at: string;
 };
@@ -45,17 +48,30 @@ export type BonusCreateRequest = {
     employee_id: string;
     awarded_on: string;
     reason: string;
+    amount: string;
+    currency: CurrencyEnum;
 };
 
 export type BonusList = {
     results: Array<Bonus>;
     can_award: boolean;
     candidates: Array<BonusPerson>;
+    can_configure: boolean;
 };
 
 export type BonusPerson = {
     id: string;
     name: string;
+};
+
+export type BonusViewer = {
+    id: string;
+    name: string;
+    sees_all: boolean;
+};
+
+export type BonusViewerList = {
+    results: Array<BonusViewer>;
 };
 
 export type Candidate = {
@@ -112,6 +128,13 @@ export type CompanyHead = {
     title: string;
     user: Person | null;
 };
+
+/**
+ * * `RUB` - Рубль
+ * * `USD` - Доллар
+ * * `EUR` - Евро
+ */
+export type CurrencyEnum = 'RUB' | 'USD' | 'EUR';
 
 export type CurrentUser = {
     id: string;
@@ -305,6 +328,10 @@ export type ParticipantAdded = {
 
 export type PasswordSetupRequestRequest = {
     token: string;
+};
+
+export type PatchedBonusViewerUpdateRequest = {
+    sees_all?: boolean;
 };
 
 export type PatchedCheckpointUpdateRequest = {
@@ -955,6 +982,74 @@ export type BonusesAwardResponses = {
 };
 
 export type BonusesAwardResponse = BonusesAwardResponses[keyof BonusesAwardResponses];
+
+export type BonusesRemoveData = {
+    body?: never;
+    path: {
+        bonus_id: string;
+    };
+    query?: never;
+    url: '/api/v1/bonuses/{bonus_id}';
+};
+
+export type BonusesRemoveErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type BonusesRemoveError = BonusesRemoveErrors[keyof BonusesRemoveErrors];
+
+export type BonusesRemoveResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type BonusesRemoveResponse = BonusesRemoveResponses[keyof BonusesRemoveResponses];
+
+export type BonusesViewersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bonuses/viewers';
+};
+
+export type BonusesViewersErrors = {
+    403: Error;
+};
+
+export type BonusesViewersError = BonusesViewersErrors[keyof BonusesViewersErrors];
+
+export type BonusesViewersResponses = {
+    200: BonusViewerList;
+};
+
+export type BonusesViewersResponse = BonusesViewersResponses[keyof BonusesViewersResponses];
+
+export type BonusesViewerUpdateData = {
+    body?: PatchedBonusViewerUpdateRequest;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/bonuses/viewers/{user_id}';
+};
+
+export type BonusesViewerUpdateErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type BonusesViewerUpdateError = BonusesViewerUpdateErrors[keyof BonusesViewerUpdateErrors];
+
+export type BonusesViewerUpdateResponses = {
+    200: BonusViewer;
+};
+
+export type BonusesViewerUpdateResponse = BonusesViewerUpdateResponses[keyof BonusesViewerUpdateResponses];
 
 export type DepartmentsListData = {
     body?: never;
