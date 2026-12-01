@@ -8,7 +8,7 @@ test.describe("sign-in page", () => {
 
     expect(response?.status()).toBe(200);
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page).toHaveTitle("CRM");
+    await expect(page).toHaveTitle("judioCRM");
     await expect(page.locator("html")).toHaveAttribute("lang", "ru");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Вход в CRM");
     await expect(page.getByLabel("Логин")).toBeFocused();

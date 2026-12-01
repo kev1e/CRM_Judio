@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "title": "CRM",
+    "title": "judioCRM",
     "description": "Корпоративная CRM: задачи и заявки"
   },
   "home": {
-    "title": "CRM",
+    "title": "judioCRM",
     "greeting": "Здравствуйте, {name}",
     "description": "Вы вошли в систему. Рабочие разделы появятся в следующих этапах.",
     "logout": "Выйти",
