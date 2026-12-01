@@ -1,8 +1,9 @@
 """Telegram notifications about tasks (S6; D012, D017, Q23): who is told, what
 the message contains, and that rights are checked again when it is sent."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from celery.exceptions import Retry
@@ -376,11 +377,51 @@ def test_completion_is_announced(world: World) -> None:  # noqa: F811
     )
     send_all()
 
+    assert outbox() == [("task_completed", "olga", "sent")]
     (message,) = FakeGateway.messages
     assert message.chat_id == chat(world.olga)
-    assert message.text.endswith("завершил(а) задачу «Подготовить коммерческое предложение».")
+    assert world.anna.user is not None
+    name = world.anna.user.display_name
+    assert message.text == (
+        f"✅ {name} выполнил(а) задачу «Подготовить коммерческое предложение».\n\n"
+        f"Отдел: Продажи\nИсполнитель: {name}"
+    )
     # D041: the completed task is still on the board.
     assert message.url.endswith(f"/?view=all&task={task.pk}")
+
+
+def test_completion_tells_whoever_set_the_task_too(world: World) -> None:  # noqa: F811
+    """D047: the author hears that the task is done — if they may still read it."""
+    # The administrator sets a Sales task for Anna; Vera (who creates tasks for
+    # any department without seeing them, Q02) sets another one.
+    by_admin = make_task(world, author=world.admin)
+    by_vera = make_task(world, author=world.vera)
+    Notification.objects.all().delete()
+
+    for task in (by_admin, by_vera):
+        task_services.change_status(
+            actor=world.anna, task_id=task.pk, status_id=status_named("Готово").pk
+        )
+    send_all()
+
+    assert outbox(task=by_admin) == [
+        ("task_completed", "olga", "sent"),
+        ("task_completed", "root.admin", "skipped"),  # no Telegram bound in this fixture
+    ]
+    assert outbox(task=by_vera) == [
+        ("task_completed", "olga", "sent"),
+        ("task_completed", "vera", "skipped"),  # she may not read the task
+    ]
+    assert Notification.objects.get(task=by_vera, recipient=world.vera.user).reason == "no_access"
+
+
+def test_manager_completing_a_task_tells_the_assignee(world: World) -> None:  # noqa: F811
+    task = make_task(world)
+    Notification.objects.all().delete()
+    task_services.change_status(
+        actor=world.olga, task_id=task.pk, status_id=status_named("Готово").pk
+    )
+    assert outbox() == [("task_completed", "anna", "pending")]
 
 
 def test_manager_changing_the_status_notifies_the_assignee(world: World) -> None:  # noqa: F811
@@ -501,3 +542,110 @@ def test_manager_who_lost_the_department_is_not_asked(world: World) -> None:  # 
     assert [message.chat_id for message in FakeGateway.messages] == [chat(world.pavel)]
     row = Notification.objects.get(recipient_id=uid(world.boris))
     assert (row.status, row.reason) == ("skipped", "no_access")
+
+
+# --- The morning list (D047) -------------------------------------------------
+
+MOSCOW = ZoneInfo("Europe/Moscow")
+MONDAY_9 = datetime(2026, 11, 30, 9, 5, tzinfo=MOSCOW)
+
+
+def task_for(world: World, who: Actor, title: str, priority: str, due: datetime | None) -> Task:  # noqa: F811
+    task = task_services.create_task(
+        actor=world.olga,
+        title=title,
+        department_id=world.sales.pk,
+        assignee_id=uid(who),
+        priority=priority,
+        due_at=due,
+    )
+    return task
+
+
+def test_morning_list_is_sorted_from_the_most_important(world: World) -> None:  # noqa: F811
+    now = datetime.now(UTC)
+    task_for(world, world.anna, "Обычная без срока", "normal", None)
+    task_for(world, world.anna, "Низкая", "low", None)
+    task_for(world, world.anna, "Срочная позже", "urgent", now + timedelta(days=3))
+    task_for(world, world.anna, "Высокая", "high", None)
+    task_for(world, world.anna, "Обычная со сроком", "normal", now + timedelta(days=2))
+    late = task_for(world, world.anna, "Срочная раньше", "urgent", now + timedelta(days=1))
+    Task.objects.filter(pk=late.pk).update(due_at=now - timedelta(hours=2))  # overdue now
+    done = task_for(world, world.anna, "Уже сделана", "urgent", None)
+    task_services.change_status(
+        actor=world.anna, task_id=done.pk, status_id=status_named("Готово").pk
+    )
+    Notification.objects.all().delete()
+    FakeGateway.clear()
+
+    assert services.schedule_morning_digests(now=MONDAY_9) == 1  # Anna only has tasks
+    assert outbox() == [("morning_digest", "anna", "pending")]
+    send_all()
+
+    (message,) = FakeGateway.messages
+    assert message.chat_id == chat(world.anna)
+    lines = message.text.split("\n")
+    assert lines[0] == "Доброе утро! У вас в работе 6 задач:"
+    titles = [line for line in lines if line.startswith(("•", "🔴", "🟠", "🟡", "⚪"))]
+    assert [line.split(" — ")[0] for line in titles] == [
+        "🔴 Срочные",
+        "• «Срочная раньше»",
+        "• «Срочная позже»",
+        "🟠 Высокий приоритет",
+        "• «Высокая»",
+        "🟡 Обычный приоритет",
+        "• «Обычная со сроком»",
+        "• «Обычная без срока»",
+        "⚪ Низкий приоритет",
+        "• «Низкая»",
+    ]
+    assert "⚠️ просрочена" in next(line for line in lines if "Срочная раньше" in line)
+    assert "Уже сделана" not in message.text
+    assert message.url.endswith("/")
+
+
+def test_morning_list_comes_once_a_day_in_the_morning_of_a_working_day(world: World) -> None:  # noqa: F811
+    make_task(world)
+    Notification.objects.all().delete()
+
+    assert services.schedule_morning_digests(now=MONDAY_9.replace(hour=8, minute=59)) == 0
+    assert services.schedule_morning_digests(now=MONDAY_9.replace(hour=12, minute=1)) == 0
+    assert services.schedule_morning_digests(now=MONDAY_9 - timedelta(days=1)) == 0  # Sunday
+    assert services.schedule_morning_digests(now=MONDAY_9) == 1
+    assert services.schedule_morning_digests(now=MONDAY_9 + timedelta(minutes=10)) == 0
+    assert services.schedule_morning_digests(now=MONDAY_9 + timedelta(days=1)) == 1
+    assert Notification.objects.filter(kind=Kind.MORNING_DIGEST).count() == 2
+
+
+def test_morning_list_is_not_sent_when_nothing_is_left(world: World) -> None:  # noqa: F811
+    task = make_task(world)
+    Notification.objects.all().delete()
+    services.schedule_morning_digests(now=MONDAY_9)
+    # Between queueing and sending the task was taken away.
+    task_services.change_status(
+        actor=world.olga, task_id=task.pk, status_id=status_named("Готово").pk
+    )
+    Notification.objects.exclude(kind=Kind.MORNING_DIGEST).delete()
+    FakeGateway.clear()
+    send_all()
+
+    assert FakeGateway.messages == []
+    row = Notification.objects.get(kind=Kind.MORNING_DIGEST)
+    assert (row.status, row.reason) == (Status.SKIPPED, "nothing_to_do")
+
+
+def test_morning_list_skips_people_without_tasks_or_telegram(world: World) -> None:  # noqa: F811
+    make_task(world, assignee=world.boris)
+    assert world.boris.user is not None
+    users.deactivate_user(actor=world.admin, user=world.boris.user)  # tasks go to Olga
+    Notification.objects.all().delete()
+
+    services.schedule_morning_digests(now=MONDAY_9)
+    assert outbox() == [("morning_digest", "olga", "pending")]
+
+
+def test_morning_list_can_be_switched_off(world: World, settings: Any) -> None:  # noqa: F811
+    make_task(world)
+    settings.MORNING_DIGEST_WEEKDAYS = frozenset()
+    assert services.schedule_morning_digests(now=MONDAY_9) == 0
+    assert tasks.morning_digest() in (0, 1)  # the scheduled job runs without arguments

@@ -88,6 +88,9 @@ These are technical parameters or choices that the approved decisions leave open
 | Statistics: how time is measured | Calendar time (nights and weekends included), only while the task is on the board; history before 2026-11-30 is not known | Owner's confirmation |
 | Project zones: who edits them | Whoever runs the project: the manager of its department, and the administrator (D042) | Closed by D042 |
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
+| D047: when the morning list is sent | 09:00 `NOTIFICATION_TIME_ZONE`, Monday–Friday; set in `.env`, not on a screen | Owner's confirmation |
+| D047: who hears "task done" | Managers of the task's department, the author of the task, and the assignee if somebody else completed it | Owner's confirmation |
+| D047: a morning list for managers about their department | Not built: a manager gets only the list of tasks assigned to themselves | Owner's confirmation |
 | D045/D046: editing a bonus, Telegram notice of a bonus | Not there: a wrong record is deleted and written again | Owner's confirmation |
 | D046: who deletes a bonus | The manager of the employee's department and the administrator — not only the person who recorded it | Owner's confirmation |
 | D044: what the structure shows to everybody | Name, login, departments, role in the department and the "answers for" note; no e-mail, no Telegram, no tasks | Owner's confirmation |

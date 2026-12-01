@@ -13,6 +13,8 @@ class Kind(models.TextChoices):
     DEADLINE_CHANGED = "deadline_changed", "Deadline changed"
     COMMENT_ADDED = "comment_added", "Comment added"
     STATUS_CHANGED = "status_changed", "Status changed"
+    TASK_COMPLETED = "task_completed", "Task completed"
+    MORNING_DIGEST = "morning_digest", "Morning list of tasks to do"
     INVITATION_REQUESTED = "invitation_requested", "Project invitation waits for a decision"
     INVITATION_DECIDED = "invitation_decided", "Project invitation decided"
     PROJECT_JOINED = "project_joined", "Added to a project"
@@ -37,12 +39,15 @@ class Notification(models.Model):
     )
     kind = models.CharField(max_length=40, choices=Kind.choices)
     # What it is about: a task, or a project invitation — exactly one of them.
+    # The morning digest is about neither: it lists the recipient's open tasks
+    # as they are when it is sent, one message per person and day.
     task = models.ForeignKey(
         Task, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )
     invitation = models.ForeignKey(
         ProjectInvitation, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )
+    digest_date = models.DateField(null=True, blank=True)
     # Who caused it; shown by name in the message.
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -62,9 +67,20 @@ class Notification(models.Model):
                 condition=Q(kind__in=Kind.values), name="notifications_notification_kind_known"
             ),
             models.CheckConstraint(
-                condition=Q(task__isnull=False, invitation__isnull=True)
-                | Q(task__isnull=True, invitation__isnull=False),
-                name="notifications_notification_one_subject",
+                condition=Q(task__isnull=False, invitation__isnull=True, digest_date__isnull=True)
+                | Q(task__isnull=True, invitation__isnull=False, digest_date__isnull=True)
+                | Q(
+                    kind="morning_digest",
+                    task__isnull=True,
+                    invitation__isnull=True,
+                    digest_date__isnull=False,
+                ),
+                name="notifications_notification_subject",
+            ),
+            models.UniqueConstraint(
+                fields=["recipient", "digest_date"],
+                condition=Q(kind="morning_digest"),
+                name="notifications_one_digest_per_day",
             ),
             models.CheckConstraint(
                 condition=Q(status__in=Status.values),
