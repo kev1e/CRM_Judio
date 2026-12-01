@@ -1,3 +1,4 @@
+import { EnvironmentBadge } from "@/components/environment-badge";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -19,6 +20,7 @@ export default async function LoginPage() {
       <div className="sheet flex flex-col p-6">
         <header className="flex items-center justify-between">
           <span className="text-lg font-semibold">{t("title")}</span>
+          <EnvironmentBadge />
         </header>
         <main className="flex flex-col pt-8 pb-2">
           <LoginForm />

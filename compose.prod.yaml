@@ -66,6 +66,8 @@ services:
   web:
     environment:
       FORWARDED_FOR_TRUSTED: "true"
+      # The real CRM carries no "test" caption, whatever `.env` says.
+      CRM_ENVIRONMENT_LABEL: ""
     ports: !reset []
 
   # Hourly dump of the database and a copy of the attachments, kept on the
