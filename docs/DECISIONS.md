@@ -400,6 +400,10 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-12-01 — `/task` in the bot asks for the project (owner's request)
+
+After the priority the bot asks "К какому проекту относится задача?" with a button per project and «Без проекта». The list is `tasks.selectable_projects` — the open projects the sender may put a task into, the same as on the website; `create_task` checks the chosen project again, so a project closed in the meantime is refused. When the sender has no project to choose from, the question is not asked and the dialogue is as before.
+
 ### 2026-11-30 — Time counter of a task and statistics of employees (owner's request)
 
 The owner asked for statistics per employee — how many tasks are done and cancelled — and for a time counter on every task: how long it stays "not started" and "in work", shown in the employee's statistics too. Seen by the employee and by the manager of their department; a manager sees all employees of the department.

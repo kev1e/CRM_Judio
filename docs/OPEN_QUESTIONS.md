@@ -82,7 +82,7 @@ These are technical parameters or choices that the approved decisions leave open
 | Unfinished dialogue | Forgotten after 30 minutes; the typed answers are kept in Redis until then and nowhere else | Production |
 | `/request` in a group | Ignored silently: the allowlist and the private hand-off of Q22 are not built | With Q22 |
 | `/task` in the bot: a deadline typed without a time | The end of that day (23:59) in `NOTIFICATION_TIME_ZONE` | Production |
-| `/task` in the bot: what it does not ask | Project and type (always an ordinary task without a project); both can be changed in the CRM | Production |
+| `/task` in the bot: what it does not ask | The type (always an ordinary task); it can be changed in the CRM. The project is asked since 2026-12-01 | Production |
 | Statistics: period | All time; no choice of week/month yet | Owner's confirmation |
 | Statistics: what a manager sees of an employee who also works in another department | Only the work in the departments that manager runs | Owner's confirmation |
 | Statistics: how time is measured | Calendar time (nights and weekends included), only while the task is on the board; history before 2026-11-30 is not known | Owner's confirmation |
