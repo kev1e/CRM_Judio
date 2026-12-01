@@ -19,6 +19,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D013 | Employee own analytics, manager managed dept, superuser company; 5 KPIs; visual dashboard builder; Excel/CSV; extensible filters | APPROVED |
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
+| D045 | **Bonuses («Премии»)**: a record of who got a bonus, when and what for. Managers (for employees of the departments they manage) and the administrator add them; employees read | APPROVED (2026-12-01, owner) |
 | D044 | **Every employee sees the whole company structure** — all open departments, their managers and employees — read-only, on the «Структура» screen only | APPROVED (2026-12-01, owner) |
 | D043 | **Projects, departments and employees can be deleted for good; the CRM has one theme, the dark one.** Replaces the "light and dark themes" part of D022 | APPROVED (2026-12-01, owner) |
 | D042 | **The administrator has every permission company-wide**: reads and changes every task, runs every project, decides every invitation, on top of configuration. Replaces "administrator rights are separate from task visibility" (part of D003/D032 and the admin rows of Q29) | APPROVED (2026-11-27, owner) |
@@ -401,6 +402,16 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-01 — D045: bonuses (owner's request)
+
+The owner: "a new section Bonuses, where bonuses are given to employees, saying when the bonus was and what for; a button to see and to add; the add button is visible to managers and the administrator, seeing the bonuses — to employees."
+
+- New app `crm.bonuses`, table `bonuses_bonus`: employee, date, reason (up to 500 characters), who recorded it. **No amount** — the owner named only "when" and "what for"; the record pays nothing.
+- `bonus.award`: the `department_manager` role in managed departments, the administrator company-wide. A manager gives a bonus to an active employee of a department they manage; an employee outside that reach "does not exist". Nobody gives one to themselves; the date is not in the future. Audit: `bonus.awarded` (without the reason text).
+- `bonus.read`: a baseline right of every employee for **their own** bonuses; managers additionally read those of the employees of managed departments; the administrator reads all. The read-only superuser role gets nothing extra.
+- `GET /bonuses` (list, `can_award`, candidates), `POST /bonuses`. Screen «Премии» for everybody; the «Добавить премию» button only for somebody who may award.
+- Provisional, to be confirmed: an employee sees only their own bonuses (not colleagues'); no amount; a record cannot be edited or removed yet; no Telegram notification about a bonus.
 
 ### 2026-12-01 — D044: the structure is visible to every employee (owner's decision)
 

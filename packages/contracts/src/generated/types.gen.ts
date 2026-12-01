@@ -32,6 +32,32 @@ export type BindingCode = {
     command: string;
 };
 
+export type Bonus = {
+    id: string;
+    employee: BonusPerson;
+    awarded_on: string;
+    reason: string;
+    awarded_by: BonusPerson;
+    created_at: string;
+};
+
+export type BonusCreateRequest = {
+    employee_id: string;
+    awarded_on: string;
+    reason: string;
+};
+
+export type BonusList = {
+    results: Array<Bonus>;
+    can_award: boolean;
+    candidates: Array<BonusPerson>;
+};
+
+export type BonusPerson = {
+    id: string;
+    name: string;
+};
+
 export type Candidate = {
     id: string;
     name: string;
@@ -889,6 +915,46 @@ export type AuthPasswordSetupResponses = {
 };
 
 export type AuthPasswordSetupResponse = AuthPasswordSetupResponses[keyof AuthPasswordSetupResponses];
+
+export type BonusesListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bonuses';
+};
+
+export type BonusesListErrors = {
+    403: Error;
+};
+
+export type BonusesListError = BonusesListErrors[keyof BonusesListErrors];
+
+export type BonusesListResponses = {
+    200: BonusList;
+};
+
+export type BonusesListResponse = BonusesListResponses[keyof BonusesListResponses];
+
+export type BonusesAwardData = {
+    body: BonusCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bonuses';
+};
+
+export type BonusesAwardErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type BonusesAwardError = BonusesAwardErrors[keyof BonusesAwardErrors];
+
+export type BonusesAwardResponses = {
+    201: Bonus;
+};
+
+export type BonusesAwardResponse = BonusesAwardResponses[keyof BonusesAwardResponses];
 
 export type DepartmentsListData = {
     body?: never;

@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "crm.projects",
     "crm.request_templates",
     "crm.notifications",
+    "crm.bonuses",
 ]
 
 AUTH_USER_MODEL = "identity.User"
