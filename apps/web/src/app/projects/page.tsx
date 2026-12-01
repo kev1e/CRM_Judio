@@ -49,21 +49,26 @@ export default async function ProjectsPage() {
         fetchJson<CandidateList>(API_PATHS.projectCandidates, cookieHeader),
       ])
     : [null, null];
+  // A project is created for a department the viewer runs projects of: every
+  // open one for a company-wide grant (the administrator), the managed ones otherwise.
+  const everywhere = session.me.permissions["project.manage"] === "company";
   const managed = new Set(
     (departments?.results ?? [])
       .filter(
         (department) =>
           department.is_active &&
-          department.managers.some((manager) => manager.id === session.me.user.id),
+          (everywhere || department.managers.some((manager) => manager.id === session.me.user.id)),
       )
       .map((department) => department.id),
   );
 
   return (
     <AppShell me={session.me} active="projects">
-      <main className="mx-auto flex max-w-4xl flex-col gap-6 p-4">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("intro")}</p>
+      <main className="mx-auto flex max-w-6xl flex-col gap-5 p-5">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("intro")}</p>
+        </div>
         <ProjectsPanel
           initial={list}
           departments={(departments?.results ?? [])
