@@ -91,7 +91,9 @@ describe("ProjectsPanel", () => {
     expect(screen.getByLabelText("Участвует от отдела")).toHaveValue("d-sales");
     await user.click(screen.getByRole("button", { name: "Добавить" }));
 
-    expect(await screen.findByText("Анна Петрова — Продажи")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("listitem", { name: "Анна Петрова — Продажи" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Сотрудник добавлен в проект.");
     expect(lastCall()).toEqual({
       url: "/api/v1/projects/p-1/members",
@@ -120,7 +122,7 @@ describe("ProjectsPanel", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Пока оно не согласовано, сотрудник в проекте не участвует.",
     );
-    expect(screen.getByText("Вера Орлова — Поддержка")).toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "Вера Орлова — Поддержка" })).toBeInTheDocument();
     expect(screen.getByText("Участников пока нет.")).toBeInTheDocument();
     expect(lastCall().body).toEqual({ user_id: "u-vera", department_id: "d-support" });
   });
@@ -185,7 +187,7 @@ describe("ProjectsPanel", () => {
       />,
     );
 
-    expect(screen.getByText("Анна Петрова — Продажи")).toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "Анна Петрова — Продажи" })).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByLabelText("Название проекта")).toBeNull();

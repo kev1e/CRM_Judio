@@ -11,6 +11,7 @@ import {
 import { useTranslations } from "next-intl";
 import { type FormEvent, useRef, useState } from "react";
 
+import { Icon } from "@/components/icons";
 import { ProjectZones } from "@/components/project-zones";
 import { callApi } from "@/lib/api-client";
 
@@ -42,11 +43,14 @@ function toErrorKey(code: string): ErrorKey {
 type Option = { id: string; name: string };
 
 const fieldClass =
-  "h-10 w-full rounded-md border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const buttonClass =
-  "h-9 rounded-md border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
+  "inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
 const primaryClass =
-  "h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
+  "inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
+const cardClass = "rounded-2xl border border-border";
+const removeClass =
+  "inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
 
 export function ProjectsPanel({
   initial,
@@ -161,14 +165,14 @@ export function ProjectsPanel({
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       {error ? (
-        <p role="alert" className="rounded-md border border-danger px-3 py-2 text-sm text-danger">
+        <p role="alert" className="rounded-lg border border-danger px-3 py-2 text-sm text-danger">
           {t(`errors.${error}`)}
         </p>
       ) : null}
       {notice ? (
-        <p role="status" className="rounded-md border border-border px-3 py-2 text-sm">
+        <p role="status" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">
           {t(notice)}
         </p>
       ) : null}
@@ -176,7 +180,7 @@ export function ProjectsPanel({
       {inbox.length > 0 ? (
         <section
           aria-labelledby="projects-inbox"
-          className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4"
+          className={`${cardClass} flex flex-col gap-3 bg-surface p-5`}
         >
           <h2 id="projects-inbox" className="text-lg font-semibold">
             {t("inboxTitle")}
@@ -222,13 +226,20 @@ export function ProjectsPanel({
           ref={createRef}
           onSubmit={create}
           aria-label={t("addTitle")}
-          className="flex flex-wrap items-end gap-3"
+          className={`${cardClass} flex flex-wrap items-end gap-4 p-5`}
         >
-          <label className="flex min-w-60 flex-1 flex-col gap-1 text-sm font-medium">
+          <label className="flex min-w-60 flex-1 flex-col gap-1.5 text-sm font-medium">
             {t("nameLabel")}
-            <input name="name" required maxLength={150} autoComplete="off" className={fieldClass} />
+            <input
+              name="name"
+              required
+              maxLength={150}
+              autoComplete="off"
+              placeholder={t("namePlaceholder")}
+              className={fieldClass}
+            />
           </label>
-          <label className="flex min-w-48 flex-col gap-1 text-sm font-medium">
+          <label className="flex min-w-56 flex-col gap-1.5 text-sm font-medium">
             {t("departmentLabel")}
             <select name="department_id" required className={fieldClass}>
               {departments.map((department) => (
@@ -239,6 +250,7 @@ export function ProjectsPanel({
             </select>
           </label>
           <button type="submit" disabled={busy} className={primaryClass}>
+            <Icon name="plus" />
             {t("create")}
           </button>
         </form>
@@ -261,21 +273,26 @@ export function ProjectsPanel({
           <section
             key={project.id}
             aria-labelledby={`project-${project.id}`}
-            className="flex flex-col gap-4 rounded-md border border-border p-4"
+            className={`${cardClass} flex flex-col gap-5 p-5`}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-col gap-1">
-                <h2 id={`project-${project.id}`} className="text-lg font-semibold">
-                  {project.name}
-                  {project.is_active ? null : (
-                    <span className="ml-2 text-sm font-normal text-muted-foreground">
-                      ({t("closed")})
-                    </span>
-                  )}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {t("department", { name: project.department.name })}
-                </p>
+              <div className="flex items-center gap-4">
+                <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border">
+                  <Icon name="folder" className="size-5" />
+                </span>
+                <div className="flex flex-col">
+                  <h2 id={`project-${project.id}`} className="text-xl font-semibold">
+                    {project.name}
+                    {project.is_active ? null : (
+                      <span className="ml-2 text-sm font-normal text-muted-foreground">
+                        ({t("closed")})
+                      </span>
+                    )}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    {t("department", { name: project.department.name })}
+                  </p>
+                </div>
               </div>
               {project.can_manage ? (
                 <div className="flex flex-wrap gap-2">
@@ -286,6 +303,7 @@ export function ProjectsPanel({
                       onClick={() => setRenaming(renaming === project.id ? null : project.id)}
                       className={buttonClass}
                     >
+                      <Icon name="pencil" />
                       {t("rename")}
                     </button>
                   ) : null}
@@ -295,6 +313,7 @@ export function ProjectsPanel({
                     onClick={() => void change(base, "PATCH", { is_active: !project.is_active })}
                     className={buttonClass}
                   >
+                    <Icon name={project.is_active ? "lock" : "unlock"} />
                     {t(project.is_active ? "close" : "reopen")}
                   </button>
                 </div>
@@ -314,7 +333,7 @@ export function ProjectsPanel({
                 }}
                 className="flex flex-wrap items-end gap-3"
               >
-                <label className="flex min-w-60 flex-1 flex-col gap-1 text-sm font-medium">
+                <label className="flex min-w-60 flex-1 flex-col gap-1.5 text-sm font-medium">
                   {t("nameLabel")}
                   <input
                     name="name"
@@ -334,84 +353,97 @@ export function ProjectsPanel({
               </form>
             ) : null}
 
-            <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">{t("members")}</h3>
+            <div className={`${cardClass} flex flex-col gap-3 p-4`}>
+              <h3 className="flex items-center gap-2.5 text-base font-semibold">
+                <Icon name="people" className="size-5" />
+                {t("members")}
+              </h3>
               {project.members.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("nobody")}</p>
               ) : (
-                <ul className="flex flex-col gap-1 text-sm">
+                <ul className="flex flex-col text-sm">
                   {project.members.map((member) => (
-                    <li key={member.user.id} className="flex items-center gap-2">
-                      <span className="flex-1">
-                        {t("memberFrom", {
-                          name: member.user.name,
-                          department: member.department.name,
-                        })}
-                        {member.is_active ? null : (
-                          <span className="text-muted-foreground"> ({t("inactiveMark")})</span>
-                        )}
+                    <li
+                      key={member.user.id}
+                      aria-label={t("memberFrom", {
+                        name: member.user.name,
+                        department: member.department.name,
+                      })}
+                      className="flex items-center gap-3 border-t border-border py-1.5 pl-2"
+                    >
+                      <Icon name="person" className="size-[18px] text-muted-foreground" />
+                      <span className="w-40 shrink-0 truncate">{member.user.name}</span>
+                      <span className="chip" data-tone="blue">
+                        {member.department.name}
                       </span>
+                      {member.is_active ? null : (
+                        <span className="text-muted-foreground">({t("inactiveMark")})</span>
+                      )}
+                      <span className="flex-1" />
                       {project.can_manage ? (
                         <button
                           type="button"
                           disabled={busy}
                           aria-label={t("remove", { name: member.user.name })}
                           onClick={() => void change(`${base}/members/${member.user.id}`, "DELETE")}
-                          className="rounded px-2 text-muted-foreground hover:bg-muted"
+                          className={removeClass}
                         >
-                          ×
+                          <Icon name="close" />
                         </button>
                       ) : null}
                     </li>
                   ))}
                 </ul>
               )}
-            </div>
 
-            {project.pending_invitations.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                <h3 className="text-sm font-medium">{t("pending")}</h3>
-                <ul className="flex flex-col gap-1 text-sm">
-                  {project.pending_invitations.map((invitation) => (
-                    <li key={invitation.id} className="flex items-center gap-2">
-                      <span className="flex-1">
-                        {t("pendingItem", {
+              {project.pending_invitations.length > 0 ? (
+                <div className="flex flex-col gap-1">
+                  <h4 className="text-sm font-medium text-muted-foreground">{t("pending")}</h4>
+                  <ul className="flex flex-col text-sm">
+                    {project.pending_invitations.map((invitation) => (
+                      <li
+                        key={invitation.id}
+                        aria-label={t("pendingItem", {
                           name: invitation.user.name,
                           department: invitation.department.name,
                         })}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        aria-label={t("cancelInvitation", { name: invitation.user.name })}
-                        onClick={() => void decide(invitation, "cancel")}
-                        className="rounded px-2 text-muted-foreground hover:bg-muted"
+                        className="flex items-center gap-3 border-t border-border py-1.5 pl-2"
                       >
-                        ×
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+                        <Icon name="person" className="size-[18px] text-muted-foreground" />
+                        <span className="w-40 shrink-0 truncate">{invitation.user.name}</span>
+                        <span className="chip">{invitation.department.name}</span>
+                        <span className="flex-1" />
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={t("cancelInvitation", { name: invitation.user.name })}
+                          onClick={() => void decide(invitation, "cancel")}
+                          className={removeClass}
+                        >
+                          <Icon name="close" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
 
-            {editable ? (
-              <form
-                onSubmit={(event) => addMember(event, project)}
-                aria-label={t("addMember")}
-                className="flex flex-col gap-2"
-              >
-                <div className="flex flex-wrap items-end gap-3">
-                  <label className="flex min-w-52 flex-1 flex-col gap-1 text-sm font-medium">
-                    {t("employeeLabel")}
+              {editable ? (
+                <form
+                  onSubmit={(event) => addMember(event, project)}
+                  aria-label={t("addMember")}
+                  className="flex flex-col gap-2 pt-1"
+                >
+                  <div className="flex flex-wrap items-center gap-3">
                     <select
                       name="user_id"
                       required
+                      aria-label={t("employeeLabel")}
                       value={chosen[project.id] ?? ""}
                       onChange={(event) =>
                         setChosen((current) => ({ ...current, [project.id]: event.target.value }))
                       }
-                      className={fieldClass}
+                      className={`${fieldClass} min-w-52 flex-1`}
                     >
                       <option value="">{t("chooseEmployee")}</option>
                       {available.map((candidate) => (
@@ -420,30 +452,32 @@ export function ProjectsPanel({
                         </option>
                       ))}
                     </select>
-                  </label>
-                  <label className="flex min-w-48 flex-col gap-1 text-sm font-medium">
-                    {t("fromDepartmentLabel")}
                     <select
                       name="department_id"
                       required
+                      aria-label={t("fromDepartmentLabel")}
                       disabled={!selected}
                       key={selected?.id ?? "none"}
-                      className={fieldClass}
+                      className={`${fieldClass} min-w-48 flex-1`}
                     >
+                      {selected ? null : <option value="">{t("fromDepartmentLabel")}</option>}
                       {(selected?.departments ?? []).map((department) => (
                         <option key={department.id} value={department.id}>
                           {department.name}
                         </option>
                       ))}
                     </select>
-                  </label>
-                  <button type="submit" disabled={busy || !selected} className={buttonClass}>
-                    {t("add")}
-                  </button>
-                </div>
-                <p className="text-xs text-muted-foreground">{t("addHint")}</p>
-              </form>
-            ) : null}
+                    <button type="submit" disabled={busy || !selected} className={primaryClass}>
+                      {t("add")}
+                    </button>
+                  </div>
+                  <p className="flex items-start gap-2 text-xs text-muted-foreground">
+                    <Icon name="info" className="mt-px size-3.5" />
+                    {t("addHint")}
+                  </p>
+                </form>
+              ) : null}
+            </div>
 
             <ProjectZones
               project={project}

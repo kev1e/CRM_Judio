@@ -2,8 +2,9 @@
 
 import { API_PATHS, type Project } from "@crm/contracts";
 import { useTranslations } from "next-intl";
-import type { CSSProperties, FormEvent } from "react";
+import { type CSSProperties, type FormEvent, useState } from "react";
 
+import { Icon } from "@/components/icons";
 import { buildDiagram, type Diagram, type Named, type Region } from "@/lib/project-zones";
 
 type Change = (
@@ -22,9 +23,9 @@ function circle(position: number): CSSProperties {
 
 const chipClass = "rounded-md border border-border bg-card px-2 py-1 text-xs font-medium";
 const fieldClass =
-  "h-9 rounded-md border border-border bg-background px-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "h-9 rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const buttonClass =
-  "h-9 rounded-md border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
+  "inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
 
 // Where each area of three overlapping circles has its middle, in percent.
 const THREE: Record<string, [number, number]> = {
@@ -59,6 +60,7 @@ export function ProjectZones({
   picture?: boolean;
 }) {
   const t = useTranslations("projects.zones");
+  const [renaming, setRenaming] = useState<string | null>(null);
   const diagram = buildDiagram(project);
   const base = `${API_PATHS.projects}/${project.id}/zones`;
   const position = new Map(diagram.departments.map((d, at) => [d.id, at]));
@@ -249,38 +251,120 @@ export function ProjectZones({
     });
   }
 
+  const link = (
+    <a
+      href={`/participation?project=${project.id}`}
+      className="inline-flex items-center gap-2 text-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <Icon name="map" className="size-[18px]" />
+      {t("openMap")}
+    </a>
+  );
+
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-sm font-medium">{t("title")}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2.5 text-base font-semibold">
+          <Icon name="layers" className="size-5" />
+          {t("title")}
+        </h3>
+        {picture ? null : link}
+      </div>
       {picture ? (
         <>
           <div className="overflow-x-auto pb-2">{draw(diagram)}</div>
           <p className="text-xs text-muted-foreground">{t("hint")}</p>
         </>
-      ) : (
-        <a
-          href={`/participation?project=${project.id}`}
-          className="self-start text-sm text-primary underline underline-offset-4"
-        >
-          {t("openMap")}
-        </a>
-      )}
+      ) : null}
 
-      {editable ? (
-        <div className="flex flex-col gap-3">
-          {project.zones.map((zone) => {
-            const inside = new Set(zone.members.map((member) => member.user.id));
-            const free = project.members.filter((member) => !inside.has(member.user.id));
-            return (
-              <fieldset
-                key={zone.id}
-                className="flex flex-col gap-2 rounded-md border border-border p-3"
+      {/* Somebody who does not run the project still reads who is in which zone. */}
+      {project.zones.map((zone) => {
+        const inside = new Set(zone.members.map((member) => member.user.id));
+        const free = project.members.filter((member) => !inside.has(member.user.id));
+        if (!editable && picture) {
+          return null; // the picture already shows it
+        }
+        return (
+          <section
+            key={zone.id}
+            aria-label={`${t("zone")}: ${zone.name}`}
+            className="flex flex-col gap-2 rounded-2xl border border-border p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="flex items-center gap-2.5 text-base font-semibold">
+                <Icon name="grid" className="size-[18px]" />
+                {zone.name}
+              </h4>
+              {editable ? (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={`${t("rename")}: ${zone.name}`}
+                    onClick={() => setRenaming(renaming === zone.id ? null : zone.id)}
+                    className={buttonClass}
+                  >
+                    <Icon name="pencil" />
+                    {t("rename")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={`${t("delete")}: ${zone.name}`}
+                    onClick={() => void change(`${base}/${zone.id}`, "DELETE")}
+                    className={buttonClass}
+                  >
+                    <Icon name="trash" />
+                    {t("delete")}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+
+            {editable && renaming === zone.id ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const name = String(new FormData(event.currentTarget).get("name") ?? "");
+                  void change(`${base}/${zone.id}`, "PATCH", { name }).then((ok) => {
+                    if (ok) {
+                      setRenaming(null);
+                    }
+                  });
+                }}
+                className="flex flex-wrap gap-2"
               >
-                <legend className="px-1 text-sm font-medium">{zone.name}</legend>
-                <ul className="flex flex-col gap-1 text-sm">
-                  {zone.members.map((member) => (
-                    <li key={member.user.id} className="flex flex-wrap items-center gap-2">
-                      <span className="flex-1">{member.user.name}</span>
+                <input
+                  name="name"
+                  required
+                  maxLength={150}
+                  autoFocus
+                  autoComplete="off"
+                  defaultValue={zone.name}
+                  aria-label={`${t("newName")}: ${zone.name}`}
+                  className={`${fieldClass} min-w-52 flex-1`}
+                />
+                <button type="submit" disabled={busy} className={buttonClass}>
+                  {t("save")}
+                </button>
+                <button type="button" onClick={() => setRenaming(null)} className={buttonClass}>
+                  {t("cancel")}
+                </button>
+              </form>
+            ) : null}
+
+            {zone.members.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("empty")}</p>
+            ) : (
+              <ul className="flex flex-col text-sm">
+                {zone.members.map((member) => (
+                  <li
+                    key={member.user.id}
+                    className="flex flex-wrap items-center gap-3 border-t border-border py-1.5 pl-2"
+                  >
+                    <Icon name="person" className="size-[18px] text-muted-foreground" />
+                    <span>{member.user.name}</span>
+                    {editable ? (
                       <button
                         type="button"
                         disabled={busy}
@@ -292,10 +376,22 @@ export function ProjectZones({
                             is_responsible: !member.is_responsible,
                           })
                         }
-                        className={`${buttonClass} ${member.is_responsible ? "border-primary bg-primary text-primary-foreground hover:opacity-90" : ""}`}
+                        className={
+                          member.is_responsible
+                            ? "chip cursor-pointer"
+                            : "rounded-lg px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                        }
+                        data-tone={member.is_responsible ? "blue" : undefined}
                       >
-                        {t("responsible")}
+                        {member.is_responsible ? t("responsible") : t("makeResponsible")}
                       </button>
+                    ) : member.is_responsible ? (
+                      <span className="chip" data-tone="blue">
+                        {t("responsible")}
+                      </span>
+                    ) : null}
+                    <span className="flex-1" />
+                    {editable ? (
                       <button
                         type="button"
                         disabled={busy}
@@ -303,102 +399,71 @@ export function ProjectZones({
                         onClick={() =>
                           void change(`${base}/${zone.id}/members/${member.user.id}`, "DELETE")
                         }
-                        className={buttonClass}
+                        className={`${buttonClass} h-8 text-xs`}
                       >
                         {t("takeOut")}
                       </button>
-                    </li>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {editable && free.length > 0 ? (
+              <form
+                onSubmit={(event) =>
+                  submit(event, (data) => {
+                    const userId = String(data.get("user_id") ?? "");
+                    return userId
+                      ? change(`${base}/${zone.id}/members`, "POST", { user_id: userId })
+                      : Promise.resolve(false);
+                  })
+                }
+                className="flex flex-wrap gap-2"
+              >
+                <select
+                  name="user_id"
+                  defaultValue=""
+                  aria-label={`${t("putInto")}: ${zone.name}`}
+                  className={`${fieldClass} min-w-52 flex-1`}
+                >
+                  <option value="">{t("putInto")}</option>
+                  {free.map((member) => (
+                    <option key={member.user.id} value={member.user.id}>
+                      {member.user.name} — {member.department.name}
+                    </option>
                   ))}
-                </ul>
-                <div className="flex flex-wrap gap-2">
-                  {free.length > 0 ? (
-                    <form
-                      onSubmit={(event) =>
-                        submit(event, (data) => {
-                          const userId = String(data.get("user_id") ?? "");
-                          return userId
-                            ? change(`${base}/${zone.id}/members`, "POST", { user_id: userId })
-                            : Promise.resolve(false);
-                        })
-                      }
-                      className="flex gap-2"
-                    >
-                      <select
-                        name="user_id"
-                        defaultValue=""
-                        aria-label={`${t("putInto")}: ${zone.name}`}
-                        className={fieldClass}
-                      >
-                        <option value="">{t("putInto")}</option>
-                        {free.map((member) => (
-                          <option key={member.user.id} value={member.user.id}>
-                            {member.user.name} — {member.department.name}
-                          </option>
-                        ))}
-                      </select>
-                      <button type="submit" disabled={busy} className={buttonClass}>
-                        {t("add")}
-                      </button>
-                    </form>
-                  ) : null}
-                  <form
-                    onSubmit={(event) =>
-                      submit(event, (data) =>
-                        change(`${base}/${zone.id}`, "PATCH", {
-                          name: String(data.get("name") ?? ""),
-                        }),
-                      )
-                    }
-                    className="flex gap-2"
-                  >
-                    <input
-                      name="name"
-                      required
-                      maxLength={150}
-                      autoComplete="off"
-                      placeholder={t("newName")}
-                      aria-label={`${t("newName")}: ${zone.name}`}
-                      className={fieldClass}
-                    />
-                    <button type="submit" disabled={busy} className={buttonClass}>
-                      {t("rename")}
-                    </button>
-                  </form>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={`${t("delete")}: ${zone.name}`}
-                    onClick={() => void change(`${base}/${zone.id}`, "DELETE")}
-                    className={buttonClass}
-                  >
-                    {t("delete")}
-                  </button>
-                </div>
-              </fieldset>
-            );
-          })}
-          <form
-            onSubmit={(event) =>
-              submit(event, (data) =>
-                change(base, "POST", { name: String(data.get("name") ?? "") }),
-              )
-            }
-            className="flex flex-wrap gap-2"
-          >
-            <input
-              name="name"
-              required
-              maxLength={150}
-              autoComplete="off"
-              placeholder={t("zoneName")}
-              aria-label={`${t("zoneName")}: ${project.name}`}
-              className={`${fieldClass} min-w-60 flex-1`}
-            />
-            <button type="submit" disabled={busy} className={buttonClass}>
-              {t("addZone")}
-            </button>
-          </form>
-        </div>
+                </select>
+                <button type="submit" disabled={busy} className={buttonClass}>
+                  {t("add")}
+                </button>
+              </form>
+            ) : null}
+          </section>
+        );
+      })}
+
+      {editable ? (
+        <form
+          onSubmit={(event) =>
+            submit(event, (data) => change(base, "POST", { name: String(data.get("name") ?? "") }))
+          }
+          className="flex flex-wrap gap-2"
+        >
+          <input
+            name="name"
+            required
+            maxLength={150}
+            autoComplete="off"
+            placeholder={t("zoneName")}
+            aria-label={`${t("zoneName")}: ${project.name}`}
+            className={`${fieldClass} min-w-60 flex-1`}
+          />
+          <button type="submit" disabled={busy} className={buttonClass}>
+            <Icon name="plus" />
+            {t("addZone")}
+          </button>
+        </form>
       ) : null}
     </div>
   );

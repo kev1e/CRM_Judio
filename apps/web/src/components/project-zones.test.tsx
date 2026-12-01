@@ -110,4 +110,43 @@ describe("ProjectZones", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
+
+  it("renames a zone through a small form and shows zones as cards without the picture", async () => {
+    const change = vi.fn(() => Promise.resolve(true));
+    renderWithIntl(
+      <ProjectZones project={launch} editable busy={false} change={change} picture={false} />,
+    );
+
+    expect(screen.getByRole("link", { name: "Открыть на карте участия" })).toHaveAttribute(
+      "href",
+      "/participation?project=p-1",
+    );
+    const zone = within(screen.getByRole("region", { name: "Зона: Договоры" }));
+    expect(zone.getByText("Вера")).toBeInTheDocument();
+    await userEvent.click(zone.getByRole("button", { name: "Переименовать: Договоры" }));
+    const field = zone.getByRole("textbox", { name: "Новое название: Договоры" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Контракты");
+    await userEvent.click(zone.getByRole("button", { name: "Сохранить" }));
+
+    expect(change).toHaveBeenLastCalledWith("/api/v1/projects/p-1/zones/z-1", "PATCH", {
+      name: "Контракты",
+    });
+  });
+
+  it("shows the zones read-only in the project card to somebody who does not run it", () => {
+    renderWithIntl(
+      <ProjectZones
+        project={launch}
+        editable={false}
+        busy={false}
+        change={vi.fn()}
+        picture={false}
+      />,
+    );
+
+    const zone = within(screen.getByRole("region", { name: "Зона: Договоры" }));
+    expect(zone.getByText("Ответственный")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
 });
