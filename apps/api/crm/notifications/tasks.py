@@ -10,6 +10,13 @@ MAX_RETRIES = 5
 FIRST_DELAY_SECONDS = 30
 
 
+@shared_task(name="notifications.morning_digest")
+def morning_digest() -> int:
+    """D047: queue the morning lists. Idempotent; scheduled every few minutes,
+    acts only in the morning window (see `schedule_morning_digests`)."""
+    return services.schedule_morning_digests()
+
+
 @shared_task(name="notifications.deliver", bind=True, max_retries=MAX_RETRIES)
 def deliver_notification(self: Task[[str], None], notification_id: str) -> None:
     """Send one notification. The payload is only an ID; the recipient's rights

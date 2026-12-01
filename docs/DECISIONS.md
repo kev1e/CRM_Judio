@@ -19,6 +19,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D013 | Employee own analytics, manager managed dept, superuser company; 5 KPIs; visual dashboard builder; Excel/CSV; extensible filters | APPROVED |
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
+| D047 | **Telegram: "the task is done" goes to the managers and to whoever set the task; every employee gets a morning list of their open tasks, the most important first** | APPROVED (2026-12-02, owner) |
 | D046 | **Bonuses have a size and a currency (rouble, dollar, euro), can be deleted, and the administrator chooses which managers read the bonuses of every department** | APPROVED (2026-12-01, owner) |
 | D045 | **Bonuses («Премии»)**: a record of who got a bonus, when and what for. Managers (for employees of the departments they manage) and the administrator add them; employees read | APPROVED (2026-12-01, owner) |
 | D044 | **Every employee sees the whole company structure** — all open departments, their managers and employees — read-only, on the «Структура» screen only | APPROVED (2026-12-01, owner) |
@@ -403,6 +404,15 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-02 — D047: "task done" to the manager and the morning list (owner's request)
+
+The owner: "after an employee moves a task to Done, the manager must get a notification that the task is done; and morning notifications about the tasks to do, sorted from the most important to the least."
+
+- **Task done.** Completion is now its own notification (`task_completed`, text "✅ … выполнил(а) задачу …" with the department and the assignee) instead of the general "status changed". Recipients: the managers of the task's department (as before) **and whoever set the task** — so an administrator who gave the task hears about it without managing the department; the assignee, when somebody else completed it. Nobody is told about their own action, and the usual re-check at sending applies: an author who may not read the task (Q02) is skipped.
+- **Morning list** (`morning_digest`, the personal digest of Q23). One message per employee and day, to everybody who is active, bound to Telegram and has open tasks. It lists the tasks **assigned to them** that are in a "new" or "in work" status and on the board, grouped by priority — urgent, high, normal, low — and inside a group by the nearest deadline (no deadline last); overdue ones are marked; at most 20 are shown and the rest counted. The text is composed when it is sent, from what the person may read at that moment; nothing to do — nothing is sent.
+- **When.** `MORNING_DIGEST_TIME` (default `09:00`) in `NOTIFICATION_TIME_ZONE`, on `MORNING_DIGEST_WEEKDAYS` (default Monday–Friday; empty switches it off). The scheduler asks every 10 minutes and sends within three hours after that time, so a worker that was down at nine still sends; a unique row per person and day keeps it to one message.
+- Provisional, to be confirmed: 09:00 and working days only (Q23 leaves the clock values to the administrator — they are environment settings for now, not a screen); one time zone for everybody; managers get no separate list of their department's tasks yet.
 
 ### 2026-12-01 — D046: size and currency of a bonus, deleting, managers who read every department (owner's request)
 

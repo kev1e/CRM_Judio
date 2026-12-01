@@ -12,17 +12,20 @@
 
 PROVISIONAL (docs/OPEN_QUESTIONS.md): who is told about what, the wording, the
 retry schedule, the time zone of dates in messages. Mentions, checkpoint
-notifications, deadline reminders, digests, the user's own settings and in-CRM
-notifications are not built.
+notifications, deadline reminders, the managers' digests, the user's own
+settings and in-CRM notifications are not built. The employee's morning list is
+(D047).
 """
 
 import logging
 from collections.abc import Iterable
+from datetime import datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Case, F, IntegerField, QuerySet, Value, When
 from django.utils import timezone
 
 from crm.common.actors import Actor
@@ -32,7 +35,7 @@ from crm.organization.models import DepartmentManager
 from crm.projects import services as projects
 from crm.projects.models import InvitationState, ProjectInvitation, ProjectMember
 from crm.tasks import policy
-from crm.tasks.models import Task
+from crm.tasks.models import Priority, StatusCategory, Task
 from crm.telegram import texts
 from crm.telegram.gateway import (
     TaskMessage,
@@ -104,6 +107,82 @@ def status_changed(*, task: Task, actor: Actor) -> None:
     _notify(Kind.STATUS_CHANGED, actor, _manager_ids(task) | {task.assignee_id}, task=task)
 
 
+def task_completed(*, task: Task, actor: Actor) -> None:
+    """The task is done (owner's request, D047): the managers of its department
+    and whoever set the task are told at once; the assignee too, when somebody
+    else completed it."""
+    recipients = _manager_ids(task) | {task.author_id, task.assignee_id}
+    _notify(Kind.TASK_COMPLETED, actor, recipients, task=task)
+
+
+# --- The morning list (owner's request, D047) --------------------------------
+
+OPEN_CATEGORIES = (StatusCategory.NEW, StatusCategory.ACTIVE)
+PRIORITY_ORDER = (Priority.URGENT, Priority.HIGH, Priority.NORMAL, Priority.LOW)
+DIGEST_WINDOW = timedelta(hours=3)
+DIGEST_LIMIT = 20
+
+
+def _to_do(recipient: User) -> QuerySet[Task]:
+    """The recipient's open tasks they may read now, the most important first:
+    by priority, then the nearest deadline, tasks without one last."""
+    rank = Case(
+        *(When(priority=priority, then=Value(i)) for i, priority in enumerate(PRIORITY_ORDER)),
+        default=Value(len(PRIORITY_ORDER)),
+        output_field=IntegerField(),
+    )
+    return (
+        policy.readable(Actor.for_user(recipient))
+        .filter(
+            assignee=recipient,
+            archived_at__isnull=True,
+            deleted_at__isnull=True,
+            status__category__in=OPEN_CATEGORIES,
+        )
+        .annotate(rank=rank)
+        .order_by("rank", F("due_at").asc(nulls_last=True), "created_at", "pk")
+    )
+
+
+def schedule_morning_digests(*, now: datetime | None = None) -> int:
+    """Put today's morning list into the outbox for everybody who has open
+    tasks. Called often by the scheduler; does something only in the morning
+    window of a chosen weekday, and once per person and day. Returns how many
+    lists were queued by this call."""
+    zone = ZoneInfo(settings.NOTIFICATION_TIME_ZONE)
+    local = (now or timezone.now()).astimezone(zone)
+    if local.isoweekday() not in settings.MORNING_DIGEST_WEEKDAYS:
+        return 0
+    start = datetime.combine(local.date(), settings.MORNING_DIGEST_TIME, tzinfo=zone)
+    if not start <= local < start + DIGEST_WINDOW:
+        return 0
+    recipients = (
+        User.objects.filter(
+            is_active=True,
+            deleted_at__isnull=True,
+            telegram_user_id__isnull=False,
+            assigned_tasks__archived_at__isnull=True,
+            assigned_tasks__deleted_at__isnull=True,
+            assigned_tasks__status__category__in=OPEN_CATEGORIES,
+        )
+        .distinct()
+        .values_list("pk", flat=True)
+    )
+    queued = 0
+    for recipient_id in recipients:
+        try:
+            with transaction.atomic():
+                notification, created = Notification.objects.get_or_create(
+                    recipient_id=recipient_id, kind=Kind.MORNING_DIGEST, digest_date=local.date()
+                )
+        except IntegrityError:
+            continue  # another worker queued it a moment ago
+        if created:
+            queued += 1
+            transaction.on_commit(lambda pk=notification.pk: _enqueue(pk))  # type: ignore[misc]
+    return queued
+
+
 def invitation_requested(*, invitation: ProjectInvitation, actor: Actor) -> None:
     """Q10: the managers of the employee's department are asked to decide."""
     managers = DepartmentManager.objects.filter(
@@ -163,6 +242,8 @@ def _why_not(notification: Notification, recipient: User) -> str | None:
         return "recipient_inactive"
     if recipient.telegram_user_id is None:
         return "no_telegram"
+    if notification.kind == Kind.MORNING_DIGEST:
+        return None if _to_do(recipient).exists() else "nothing_to_do"
     if notification.task is not None:
         return _why_not_task(recipient, notification.task)
     if notification.invitation is not None:
@@ -184,6 +265,13 @@ def _task_message(notification: Notification, recipient: User, task: Task) -> tu
         )
     elif notification.kind == Kind.DEADLINE_CHANGED:
         text = texts.deadline_changed(title=task.title, due=due, actor=actor)
+    elif notification.kind == Kind.TASK_COMPLETED:
+        text = texts.task_completed(
+            title=task.title,
+            department=task.responsible_department.name,
+            assignee=task.assignee.display_name,
+            actor=actor,
+        )
     elif notification.kind == Kind.STATUS_CHANGED:
         text = texts.status_changed(
             title=task.title,
@@ -226,8 +314,30 @@ def _invitation_message(
     return text, f"{settings.WEB_PUBLIC_URL}/projects"
 
 
+def _digest_message(recipient: User) -> tuple[str, str]:
+    zone = ZoneInfo(settings.NOTIFICATION_TIME_ZONE)
+    now = timezone.now()
+    today = now.astimezone(zone).date()
+    tasks = _to_do(recipient)
+    groups: dict[str, list[tuple[str, str | None, bool]]] = {}
+    for task in tasks[:DIGEST_LIMIT]:
+        due = None
+        if task.due_at is not None:
+            local = task.due_at.astimezone(zone)
+            due = f"сегодня {local:%H:%M}" if local.date() == today else f"{local:%d.%m %H:%M}"
+        overdue = task.due_at is not None and task.due_at < now
+        groups.setdefault(task.priority, []).append((task.title, due, overdue))
+    text = texts.morning_digest(
+        groups=[(p.value, groups[p.value]) for p in PRIORITY_ORDER if p.value in groups],
+        total=tasks.count(),
+    )
+    return text, f"{settings.WEB_PUBLIC_URL}/"
+
+
 def _message(notification: Notification, recipient: User) -> TaskMessage:
-    if notification.task is not None:
+    if notification.kind == Kind.MORNING_DIGEST:
+        text, url = _digest_message(recipient)
+    elif notification.task is not None:
         text, url = _task_message(notification, recipient, notification.task)
     elif notification.invitation is not None:
         text, url = _invitation_message(notification, notification.invitation)
@@ -248,6 +358,7 @@ def deliver(notification_id: UUID) -> None:
                 "actor",
                 "task__responsible_department",
                 "task__status",
+                "task__assignee",
                 "invitation__project",
                 "invitation__user",
                 "invitation__participation_department",

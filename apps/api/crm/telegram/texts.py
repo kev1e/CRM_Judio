@@ -131,6 +131,47 @@ def status_changed(*, title: str, status: str, completed: bool, actor: str | Non
     return f"{who} задачу {_quoted(title)} в статус «{status}»."
 
 
+def task_completed(*, title: str, department: str, assignee: str, actor: str | None) -> str:
+    who = f"{actor} выполнил(а)" if actor else "Выполнена"
+    return f"✅ {who} задачу {_quoted(title)}.\n\nОтдел: {department}\nИсполнитель: {assignee}"
+
+
+PRIORITY_HEADINGS = {
+    "urgent": "🔴 Срочные",
+    "high": "🟠 Высокий приоритет",
+    "normal": "🟡 Обычный приоритет",
+    "low": "⚪ Низкий приоритет",
+}
+
+
+def _tasks_word(count: int) -> str:
+    if count % 10 == 1 and count % 100 != 11:
+        return "задача"
+    if count % 10 in (2, 3, 4) and count % 100 not in (12, 13, 14):
+        return "задачи"
+    return "задач"
+
+
+def morning_digest(
+    *, groups: list[tuple[str, list[tuple[str, str | None, bool]]]], total: int
+) -> str:
+    """The morning list. `groups`: (priority, [(title, due, overdue)]), the most
+    important priority first; `total` counts the tasks that did not fit as well."""
+    lines = [f"Доброе утро! У вас в работе {total} {_tasks_word(total)}:"]
+    shown = 0
+    for priority, items in groups:
+        lines += ["", PRIORITY_HEADINGS[priority]]
+        for title, due, overdue in items:
+            shown += 1
+            when = f" — срок {due}" if due else ""
+            late = " ⚠️ просрочена" if overdue else ""
+            lines.append(f"• {_quoted(title)}{when}{late}")
+    if total > shown:
+        rest = total - shown
+        lines += ["", f"…и ещё {rest} {_tasks_word(rest)} — все они в CRM."]
+    return "\n".join(lines)
+
+
 def invitation_requested(*, project: str, employee: str, department: str, actor: str | None) -> str:
     who = f"{actor} просит" if actor else "Просят"
     return (

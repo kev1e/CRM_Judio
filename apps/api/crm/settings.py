@@ -5,6 +5,7 @@ A missing required variable stops the process at start-up instead of running
 with an unsafe default.
 """
 
+from datetime import time
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -163,6 +164,8 @@ if COMPLETED_TASK_ARCHIVE_AFTER_DAYS < 1:
 
 CELERY_BEAT_SCHEDULE = {
     "archive-completed-tasks": {"task": "tasks.archive_completed", "schedule": 60 * 60},
+    # Asked every 10 minutes; it sends only in the morning window, once a day.
+    "morning-digest": {"task": "notifications.morning_digest", "schedule": 10 * 60},
 }
 
 # PROVISIONAL: dates in Telegram messages are shown in this zone until every
@@ -267,3 +270,18 @@ ATTACHMENT_MAX_BYTES: int = 100 * 1024 * 1024
 FILE_UPLOAD_HANDLERS = ["django.core.files.uploadhandler.TemporaryFileUploadHandler"]
 # Where an upload waits while it is checked; the system temporary directory if empty.
 FILE_UPLOAD_TEMP_DIR = env.str("FILE_UPLOAD_TEMP_DIR", default="") or None
+
+# D047, PROVISIONAL (Q23 leaves the clock values to the administrator): when the
+# morning list of tasks is sent, in NOTIFICATION_TIME_ZONE, and on which days of
+# the week (1 = Monday … 7 = Sunday; an empty list switches it off).
+try:
+    MORNING_DIGEST_TIME: time = time.fromisoformat(env.str("MORNING_DIGEST_TIME", default="09:00"))
+    MORNING_DIGEST_WEEKDAYS: frozenset[int] = frozenset(
+        int(day) for day in env.list("MORNING_DIGEST_WEEKDAYS", default=["1", "2", "3", "4", "5"])
+    )
+except ValueError as error:
+    raise ImproperlyConfigured(
+        "MORNING_DIGEST_TIME is HH:MM and MORNING_DIGEST_WEEKDAYS a list of numbers 1-7."
+    ) from error
+if not frozenset(range(1, 8)) >= MORNING_DIGEST_WEEKDAYS:
+    raise ImproperlyConfigured("MORNING_DIGEST_WEEKDAYS takes numbers from 1 to 7.")
