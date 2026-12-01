@@ -41,8 +41,11 @@ def test_user_without_roles_has_only_the_employee_baseline(make_user: UserFactor
     actor = Actor.for_user(make_user())
 
     assert services.effective_grants(actor.user) == BASELINE_GRANTS  # type: ignore[arg-type]
+    assert BASELINE_GRANTS["bonus.read"] is Scope.OWN  # D045: one's own bonuses
     tasks_only = {
-        code: scope for code, scope in BASELINE_GRANTS.items() if code != "structure.read"
+        code: scope
+        for code, scope in BASELINE_GRANTS.items()
+        if code not in ("structure.read", "bonus.read")
     }
     assert set(tasks_only.values()) == {Scope.OWN}
     assert all(code.startswith("task.") for code in tasks_only)

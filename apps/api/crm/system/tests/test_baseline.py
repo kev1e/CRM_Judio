@@ -22,6 +22,7 @@ def test_schema_contains_only_own_tables() -> None:
         "access_role_grant",
         "access_user_role",
         "audit_event",
+        "bonuses_bonus",
         "django_migrations",
         "identity_login_challenge",
         "identity_password_setup_token",

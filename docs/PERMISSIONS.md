@@ -151,6 +151,8 @@ Permission catalogue so far (codes are added together with the feature that chec
 | Code | Scopes it can be granted in | Custom roles may hold it |
 |---|---|---|
 | `user.create` | managed departments, company | Yes |
+| `bonus.read` | own, managed departments, company | Baseline in `own` for every employee (D045); `department_manager` in managed departments |
+| `bonus.award` | managed departments, company | Yes |
 | `structure.read` | company | Baseline: every active employee, without a role (D044). Read-only tree of all open departments and their people |
 | `department.read` | managed departments, company | Yes |
 | `department.manage` | company | No — built-in roles only |

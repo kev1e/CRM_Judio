@@ -13,6 +13,7 @@ export type NavKey =
   | "projects"
   | "participation"
   | "statistics"
+  | "bonuses"
   | "users"
   | "departments"
   | "structure"
@@ -49,6 +50,7 @@ export async function AppShell({
     { key: "projects", href: "/projects", show: true },
     { key: "participation", href: "/participation", show: true },
     { key: "statistics", href: "/statistics", show: true },
+    { key: "bonuses", href: "/bonuses", show: Boolean(permissions["bonus.read"]) },
     { key: "users", href: "/users", show: Boolean(permissions["user.read"]) },
     { key: "departments", href: "/departments", show: Boolean(permissions["department.read"]) },
     { key: "structure", href: "/structure", show: Boolean(permissions["structure.read"]) },

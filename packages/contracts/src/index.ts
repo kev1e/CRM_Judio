@@ -23,6 +23,7 @@ export const API_PATHS = {
   requests: "/api/v1/requests",
   tasks: "/api/v1/tasks",
   employeeStatistics: "/api/v1/statistics/employees",
+  bonuses: "/api/v1/bonuses",
   taskStatuses: "/api/v1/task-statuses",
   taskDepartments: "/api/v1/task-departments",
   workflowStatuses: "/api/v1/workflow/statuses",

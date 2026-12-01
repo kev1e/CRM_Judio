@@ -103,6 +103,16 @@ _ALL = (
         system_role_only=True,
     ),
     PermissionDef(
+        "bonus.read",
+        "See bonuses: one's own, those of the employees of managed departments, or all.",
+        _ANY_SCOPE,
+    ),
+    PermissionDef(
+        "bonus.award",
+        "Give a bonus to an employee (never to oneself).",
+        _DEPARTMENT_OR_COMPANY,
+    ),
+    PermissionDef(
         "structure.read",
         "See the company structure: every open department with its managers and employees.",
         _COMPANY_ONLY,
@@ -178,6 +188,8 @@ DEPARTMENT_MANAGER_GRANTS: dict[str, Scope] = dict.fromkeys(
         "user.read",
         "project.manage",
         "project.invitation.approve",
+        "bonus.read",
+        "bonus.award",
         *(p.code for p in _TASK),
     ),
     Scope.MANAGED_DEPARTMENTS,
@@ -204,7 +216,12 @@ _BASELINE_TASK_GRANTS: dict[str, Scope] = dict.fromkeys(
 )
 # ...and see who works where: the structure of the whole company, read-only
 # (owner's decision D044). It shows names and departments, never a task.
-BASELINE_GRANTS: dict[str, Scope] = {**_BASELINE_TASK_GRANTS, "structure.read": Scope.COMPANY}
+# ...and read the bonuses they were given themselves (D045).
+BASELINE_GRANTS: dict[str, Scope] = {
+    **_BASELINE_TASK_GRANTS,
+    "structure.read": Scope.COMPANY,
+    "bonus.read": Scope.OWN,
+}
 
 SUPERUSER_ROLE_KEY = "superuser"
 # Q29: company-wide READ of tasks and nothing else. Every action on a task needs
