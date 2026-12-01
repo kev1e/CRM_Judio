@@ -55,6 +55,12 @@ class CompanyHeadSerializer(serializers.Serializer[Any]):
     user = PersonSerializer(allow_null=True)
 
 
+class StructureSerializer(serializers.Serializer[Any]):
+    head = CompanyHeadSerializer()
+    departments = DepartmentSerializer(many=True)
+    unplaced = PersonSerializer(many=True)
+
+
 class CompanyHeadUpdateSerializer(serializers.Serializer[Any]):
     title = serializers.CharField(
         max_length=150, allow_blank=True, trim_whitespace=True, required=False

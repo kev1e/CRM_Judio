@@ -46,6 +46,7 @@ type Step = { path: string; method: "POST" | "DELETE"; body?: unknown };
 export function StructureTree({
   initialDepartments,
   users,
+  initialUnplaced = [],
   canEdit,
   canManage,
   initialHead,
@@ -53,6 +54,8 @@ export function StructureTree({
   initialDepartments: Department[];
   /** Every account; `null` when the viewer does not see all of them. */
   users: User[] | null;
+  /** People in no department, as the server listed them; used when `users` is `null`. */
+  initialUnplaced?: TreePerson[];
   /** May write what a person answers for. */
   canEdit: boolean;
   /** May change who is in which department and who manages it. */
@@ -71,7 +74,7 @@ export function StructureTree({
   const [error, setError] = useState<ErrorKey | null>(null);
 
   const tree = buildTree(departments);
-  const unplaced = users ? withoutDepartment(departments, users) : null;
+  const unplaced = users ? withoutDepartment(departments, users) : initialUnplaced;
   const people = canManage && users ? users.filter((user) => user.is_active) : [];
 
   /** Runs changes of departments one after another; stops at the first refusal. */
@@ -475,12 +478,12 @@ export function StructureTree({
 
       {tree.length === 0 ? <p className="text-muted-foreground">{t("empty")}</p> : null}
 
-      {unplaced && unplaced.length > 0 ? (
+      {unplaced.length > 0 ? (
         <section aria-labelledby="structure-unplaced" className="flex flex-col gap-2">
           <h2 id="structure-unplaced" className="text-lg font-semibold">
             {t("unplaced")}
           </h2>
-          <p className="text-sm text-muted-foreground">{t("unplacedHint")}</p>
+          {canManage ? <p className="text-sm text-muted-foreground">{t("unplacedHint")}</p> : null}
           <ul className="flex flex-wrap items-start gap-3">
             {unplaced.map((one) => (
               <li key={one.id}>{card(one, "none", null)}</li>
@@ -489,7 +492,7 @@ export function StructureTree({
         </section>
       ) : null}
 
-      <p className="text-sm text-muted-foreground">{t("autoHint")}</p>
+      <p className="text-sm text-muted-foreground">{t(canManage ? "autoHint" : "readHint")}</p>
     </div>
   );
 }

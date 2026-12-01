@@ -13,6 +13,7 @@ Changing who belongs where or who manages what is `department.manage`
 affects and is audited in the same transaction.
 """
 
+from dataclasses import dataclass
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
@@ -464,6 +465,37 @@ def delete_department(
             },
         )
         department.delete()
+
+
+# --- The whole structure, for every employee --------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Structure:
+    head: CompanyHead
+    departments: list[Department]
+    unplaced: list[User]
+
+
+def structure(*, actor: Actor) -> Structure:
+    """The company as a tree, for any employee (owner's decision D044): the top,
+    every open department with its managers and members, and the active people
+    who are in no open department. Names and departments only — it opens no
+    task and changes nothing about who may edit the structure."""
+    access.require_permission(actor, "structure.read", at_least=Scope.COMPANY)
+    head = CompanyHead.objects.select_related("user").filter(pk=CompanyHead.SINGLETON_ID).first()
+    departments = list(Department.objects.filter(is_active=True).order_by("name"))
+    unplaced = (
+        User.objects.filter(is_active=True, deleted_at__isnull=True)
+        .exclude(department_memberships__department__is_active=True)
+        .exclude(managed_departments__department__is_active=True)
+        .order_by("display_name", "crm_login")
+    )
+    return Structure(
+        head=head if head is not None else CompanyHead(),
+        departments=departments,
+        unplaced=list(unplaced),
+    )
 
 
 # --- The top of the company structure ---------------------------------------

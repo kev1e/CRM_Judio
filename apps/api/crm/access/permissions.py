@@ -103,6 +103,11 @@ _ALL = (
         system_role_only=True,
     ),
     PermissionDef(
+        "structure.read",
+        "See the company structure: every open department with its managers and employees.",
+        _COMPANY_ONLY,
+    ),
+    PermissionDef(
         "department.read",
         "See departments, their members and managers.",
         _DEPARTMENT_OR_COMPANY,
@@ -185,7 +190,7 @@ ADMINISTRATOR_GRANTS: dict[str, Scope] = {p.code: Scope.COMPANY for p in _ALL}
 
 # What every active employee may do without any role (D002, Q19): work with the
 # tasks assigned to them. Creating tasks is the manager's (D037).
-BASELINE_GRANTS: dict[str, Scope] = dict.fromkeys(
+_BASELINE_TASK_GRANTS: dict[str, Scope] = dict.fromkeys(
     (
         "task.read",
         "task.update",
@@ -197,6 +202,9 @@ BASELINE_GRANTS: dict[str, Scope] = dict.fromkeys(
     ),
     Scope.OWN,
 )
+# ...and see who works where: the structure of the whole company, read-only
+# (owner's decision D044). It shows names and departments, never a task.
+BASELINE_GRANTS: dict[str, Scope] = {**_BASELINE_TASK_GRANTS, "structure.read": Scope.COMPANY}
 
 SUPERUSER_ROLE_KEY = "superuser"
 # Q29: company-wide READ of tasks and nothing else. Every action on a task needs

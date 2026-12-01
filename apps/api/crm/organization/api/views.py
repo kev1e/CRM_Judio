@@ -23,6 +23,7 @@ from crm.organization.api.serializers import (
     DepartmentUpdateSerializer,
     ManagerAddSerializer,
     MemberAddSerializer,
+    StructureSerializer,
 )
 from crm.organization.models import CompanyHead, Department
 
@@ -213,9 +214,33 @@ class DepartmentManagerView(APIView):
         return _respond(actor, department_id)
 
 
+def _head_body(head: CompanyHead) -> dict[str, Any]:
+    return {"title": head.title, "user": _person(head.user) if head.user else None}
+
+
+class StructureView(APIView):
+    """The whole company structure, read-only, for every employee (D044)."""
+
+    @extend_schema(
+        operation_id="structure",
+        responses={200: StructureSerializer, 403: ErrorSerializer},
+        tags=["departments"],
+    )
+    def get(self, request: Request) -> Response:
+        found = services.structure(actor=_actor(request))
+        response = Response(
+            {
+                "head": _head_body(found.head),
+                "departments": [_body(department) for department in found.departments],
+                "unplaced": [_person(user) for user in found.unplaced],
+            }
+        )
+        response["Cache-Control"] = "no-store"
+        return response
+
+
 def _head_response(head: CompanyHead) -> Response:
-    body = {"title": head.title, "user": _person(head.user) if head.user else None}
-    response = Response(body)
+    response = Response(_head_body(head))
     response["Cache-Control"] = "no-store"
     return response
 

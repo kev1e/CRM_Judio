@@ -19,6 +19,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D013 | Employee own analytics, manager managed dept, superuser company; 5 KPIs; visual dashboard builder; Excel/CSV; extensible filters | APPROVED |
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
+| D044 | **Every employee sees the whole company structure** — all open departments, their managers and employees — read-only, on the «Структура» screen only | APPROVED (2026-12-01, owner) |
 | D043 | **Projects, departments and employees can be deleted for good; the CRM has one theme, the dark one.** Replaces the "light and dark themes" part of D022 | APPROVED (2026-12-01, owner) |
 | D042 | **The administrator has every permission company-wide**: reads and changes every task, runs every project, decides every invitation, on top of configuration. Replaces "administrator rights are separate from task visibility" (part of D003/D032 and the admin rows of Q29) | APPROVED (2026-11-27, owner) |
 | D041 | **A completed task stays in its column for a month, then goes to the archive automatically; "return to work" stays.** Replaces the "immediate automatic archive" part of D016 | APPROVED (2026-11-27) |
@@ -400,6 +401,14 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-01 — D044: the structure is visible to every employee (owner's decision)
+
+The owner: "a manager does not see the other departments in the structure; make every employee see all departments and all employees, in the structure only."
+
+- New permission `structure.read`, a **baseline** right (held by every active employee without a role, company-wide). `GET /structure` answers with the top of the tree, every open department with its managers and members, and the active people who are in no open department.
+- It shows names, logins, departments and "answers for" notes. It opens **no task**, and nothing else widened: the lists of «Сотрудники» and «Отделы» (`user.read`, `department.read`) and every edit (`department.manage`, `user.update`) are as before, so a non-administrator sees the tree without a single button.
+- Deactivated and deleted accounts and closed departments are not in the tree.
 
 ### 2026-12-01 — D043: deleting projects, departments and employees; dark theme only (owner's decision)
 

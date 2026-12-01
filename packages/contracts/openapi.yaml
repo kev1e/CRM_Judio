@@ -1289,6 +1289,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/EmployeeStatisticsList'
           description: ''
+  /api/v1/structure:
+    get:
+      operationId: structure
+      description: The whole company structure, read-only, for every employee (D044).
+      tags:
+      - departments
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Structure'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/structure/head:
     get:
       operationId: structure_head
@@ -3685,6 +3706,23 @@ components:
             $ref: '#/components/schemas/Status'
       required:
       - results
+    Structure:
+      type: object
+      properties:
+        head:
+          $ref: '#/components/schemas/CompanyHead'
+        departments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Department'
+        unplaced:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
+      required:
+      - departments
+      - head
+      - unplaced
     SubmittedForm:
       type: object
       properties:

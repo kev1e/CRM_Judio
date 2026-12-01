@@ -511,6 +511,12 @@ export type StatusList = {
     results: Array<Status>;
 };
 
+export type Structure = {
+    head: CompanyHead;
+    departments: Array<Department>;
+    unplaced: Array<Person>;
+};
+
 export type SubmittedForm = {
     template_name: string;
     version: number;
@@ -1584,6 +1590,25 @@ export type StatisticsEmployeesResponses = {
 };
 
 export type StatisticsEmployeesResponse = StatisticsEmployeesResponses[keyof StatisticsEmployeesResponses];
+
+export type StructureData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/structure';
+};
+
+export type StructureErrors = {
+    403: Error;
+};
+
+export type StructureError = StructureErrors[keyof StructureErrors];
+
+export type StructureResponses = {
+    200: Structure;
+};
+
+export type StructureResponse = StructureResponses[keyof StructureResponses];
 
 export type StructureHeadData = {
     body?: never;

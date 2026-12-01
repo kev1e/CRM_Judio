@@ -228,8 +228,20 @@ describe("StructureTree", () => {
     });
 
     expect(screen.getByText("Директор")).toBeInTheDocument();
+    // Every department and everybody in it, although the viewer manages nothing.
+    expect(screen.getByText("Продажи")).toBeInTheDocument();
+    expect(screen.getByText("Поддержка")).toBeInTheDocument();
+    expect(screen.getByText("Павел Орлов")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("shows a plain employee who is in no department yet, as the server listed them", () => {
+    show({ canEdit: false, canManage: false, users: null, initialUnplaced: [vera] });
+
+    const loose = screen.getByRole("region", { name: "Без отдела" });
+    expect(within(loose).getByText("Вера Лаптева")).toBeInTheDocument();
+    expect(screen.queryByText(/Нажмите «Изменить»/)).toBeNull();
   });
 
   it("names the top of the tree and attaches an account to it", async () => {

@@ -81,7 +81,10 @@ def call(client: APIClient, method: str, path: str, data: object = None):  # typ
 
 def test_built_in_roles_match_the_catalogue(administrator: User, manager: Employee) -> None:
     assert access.effective_grants(administrator) == {**BASELINE_GRANTS, **ADMINISTRATOR_GRANTS}
-    assert access.effective_grants(manager.user) == DEPARTMENT_MANAGER_GRANTS
+    assert access.effective_grants(manager.user) == {
+        **DEPARTMENT_MANAGER_GRANTS,
+        "structure.read": BASELINE_GRANTS["structure.read"],
+    }
     # A manager configures nothing company-wide and cannot touch roles.
     assert "department.manage" not in DEPARTMENT_MANAGER_GRANTS
     assert not any(code.startswith("role.") for code in DEPARTMENT_MANAGER_GRANTS)
@@ -711,3 +714,58 @@ def test_the_top_of_the_structure_over_http(
     assert call(staff, "patch", path, {"title": "Я"}).status_code == 403
 
     assert call(admin, "patch", path, {"user_id": None}).json()["user"] is None
+
+
+# --- The structure, for every employee (D044) --------------------------------
+
+
+def test_every_employee_sees_the_whole_structure(
+    admin_actor: Actor,
+    make_employee: EmployeeFactory,
+    make_user: UserFactory,
+    sales: Department,
+    support: Department,
+    manager: Employee,
+) -> None:
+    anna = make_employee("anna")
+    org.add_member(actor=admin_actor, department_id=support.pk, user_id=anna.user.pk)
+    closed = org.create_department(actor=admin_actor, name="Закрытый")
+    org.set_department_active(actor=admin_actor, department_id=closed.pk, active=False)
+    loose = make_user("loose.person")
+    gone = make_user("gone.person")
+    users.deactivate_user(actor=admin_actor, user=gone)
+
+    # Anna is an ordinary employee of Support and holds no role.
+    found = org.structure(actor=Actor.for_user(anna.user))
+    assert [department.name for department in found.departments] == ["Поддержка", "Продажи"]
+    assert loose in found.unplaced
+    assert gone not in found.unplaced
+    assert anna.user not in found.unplaced
+    assert manager.user not in found.unplaced
+
+    body = sign_in(anna).get("/api/v1/structure").json()
+    names = {d["name"]: d for d in body["departments"]}
+    assert set(names) == {"Поддержка", "Продажи"}
+    assert [m["display_name"] for m in names["Продажи"]["managers"]] == [manager.user.display_name]
+    assert [m["id"] for m in names["Поддержка"]["members"]] == [str(anna.user.pk)]
+    assert body["head"] == {"title": "", "user": None}
+    # Seeing the structure is all she got: the lists and the editing stay closed.
+    client = sign_in(anna)
+    assert client.get("/api/v1/departments").status_code == 403
+    assert client.get("/api/v1/users").status_code == 403
+    with pytest.raises(PermissionDeniedError):
+        org.add_member(
+            actor=Actor.for_user(anna.user), department_id=sales.pk, user_id=anna.user.pk
+        )
+
+
+def test_structure_is_closed_to_outsiders(
+    admin_actor: Actor, make_employee: EmployeeFactory
+) -> None:
+    assert APIClient().get("/api/v1/structure").status_code in (401, 403)
+    former = make_employee("former")
+    users.deactivate_user(actor=admin_actor, user=former.user)
+    with pytest.raises(PermissionDeniedError):
+        org.structure(actor=Actor.for_user(former.user))
+    with pytest.raises(PermissionDeniedError):
+        org.structure(actor=Actor.system("worker"))
