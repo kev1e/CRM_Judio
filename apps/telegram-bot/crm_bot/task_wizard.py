@@ -83,8 +83,14 @@ async def begin(message: Message, state: FSMContext) -> None:
     sender = message.from_user
     if sender is None or sender.is_bot or message.chat.type != ChatType.PRIVATE:
         return
+    await begin_for(message, state, sender.id)
+
+
+async def begin_for(message: Message, state: FSMContext, sender_id: int) -> None:
+    """Start the dialogue for this Telegram account; the answers go to `message`'s
+    chat. Also the way in from the menu, where the message is the bot's own."""
     await state.clear()
-    actor = await domain.call(partial(_actor, sender.id))
+    actor = await domain.call(partial(_actor, sender_id))
     departments: list[tuple[str, str]] = []
     if actor is not None:
         with suppress(DomainError):
@@ -98,7 +104,7 @@ async def begin(message: Message, state: FSMContext) -> None:
     nonce = secrets.token_hex(3)
     data = {
         "nonce": nonce,
-        "telegram_user_id": sender.id,
+        "telegram_user_id": sender_id,
         "departments": departments,
         "description": "",
         "due_at": None,

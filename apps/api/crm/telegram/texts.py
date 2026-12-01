@@ -16,6 +16,26 @@ START_HELP = (
     "который вам выдал администратор:\n/start КОД\n\n"
     "Руководителям: поставить задачу сотруднику — /task, подать заявку по шаблону — /request"
 )
+
+# --- The menu ----------------------------------------------------------------
+
+BUTTON_MENU_TASK = "Новая задача"
+BUTTON_MENU_REQUEST = "Заявка по шаблону"
+BUTTON_OPEN_CRM = "Открыть CRM"
+# Shown by Telegram behind the "Menu" button of the chat.
+COMMANDS = (
+    ("menu", "Меню"),
+    ("task", "Новая задача"),
+    ("request", "Заявка по шаблону"),
+)
+
+
+def menu(*, url: str | None) -> str:
+    """`url` is given when Telegram would not accept it on a button (a local address)."""
+    text = "Что хотите сделать?"
+    return f"{text}\n\nCRM: {url}" if url else text
+
+
 ENROLLMENT_DONE = (
     "Готово: Telegram привязан к учётной записи CRM. "
     "Сюда будут приходить запросы на подтверждение входа."
