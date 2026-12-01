@@ -10,7 +10,10 @@
 # and makes hourly backups on the server.
 
 x-production-env: &production-env
-  DJANGO_ALLOWED_HOSTS: ${CRM_DOMAIN:?Set CRM_DOMAIN in .env},api
+  # The domain; `api` for the web container; 127.0.0.1 for the container's own
+  # health check. Caddy serves only the domain, so the last two never come
+  # from outside.
+  DJANGO_ALLOWED_HOSTS: ${CRM_DOMAIN:?Set CRM_DOMAIN in .env},api,127.0.0.1
   WEB_ORIGINS: https://${CRM_DOMAIN:?Set CRM_DOMAIN in .env}
   WEB_PUBLIC_URL: https://${CRM_DOMAIN:?Set CRM_DOMAIN in .env}
   DJANGO_DEBUG: "false"
