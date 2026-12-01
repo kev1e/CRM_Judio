@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getApiInternalUrl } from "./env";
+import { forwardedForTrusted, getApiInternalUrl } from "./env";
 
 /**
  * The browser talks only to this origin; `/api/v1/*` is relayed to the API over
@@ -15,9 +15,12 @@ const FILE_TIMEOUT_MS = 10 * 60_000;
 // the exact limit; this only avoids holding an obviously oversized body in memory.
 const MAX_BODY_BYTES = 101 * 1024 * 1024;
 
-// Only what the API needs. In particular no `Host`, no hop-by-hop headers and no
-// `X-Forwarded-*`: this server cannot vouch for the client address, so the API
-// must not be given one that the client could have written itself.
+// Only what the API needs. In particular no `Host`, no hop-by-hop headers and,
+// by default, no `X-Forwarded-*`: this server cannot vouch for the client
+// address, so the API must not be given one that the client could have written
+// itself. Behind our own reverse proxy that overwrites the header (production,
+// `compose.prod.yaml`) `FORWARDED_FOR_TRUSTED=true` passes it on, so that the
+// API throttles logins per real address instead of treating everybody as one.
 const REQUEST_HEADERS = [
   "accept",
   "accept-language",
@@ -65,6 +68,13 @@ export async function forwardToApi(
     const value = request.headers.get(name);
     if (value !== null) {
       headers.set(name, value);
+    }
+  }
+
+  if (forwardedForTrusted()) {
+    const forwarded = request.headers.get("x-forwarded-for");
+    if (forwarded !== null) {
+      headers.set("x-forwarded-for", forwarded);
     }
   }
 

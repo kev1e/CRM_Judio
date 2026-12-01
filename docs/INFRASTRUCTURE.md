@@ -92,6 +92,18 @@ Document: local setup, staging deploy, production deploy, migrations, secrets ro
 - Exact SLA measurement definition, monitoring alert thresholds, production capacity proof, maintenance/exclusions, approver identity and release evidence policy remain OPEN before production promises. Do not present 99.5% as a contractual provider SLA.
 - Backup, data residency, international staff, file policy and legal readiness remain per approved Q15/Q16/Q25; do not alter them based on target uptime.
 
+## First production deployment kit (2026-12-02)
+
+`compose.prod.yaml` is an overlay over `compose.yaml` for one server with a domain; the runbook for the owner is `docs/DEPLOYMENT.md` (Russian).
+
+- **Entrance:** Caddy 2.11.9 on ports 80/443 with an automatic Let's Encrypt certificate for `CRM_DOMAIN`, HSTS, a 101 MB body limit; it proxies everything to `web`, which relays `/api/v1/*` to `api`. `api` and `web` publish nothing on the host.
+- **Client address:** Caddy overwrites `X-Forwarded-For`; `web` passes it on only with `FORWARDED_FOR_TRUSTED=true` (set by the overlay) and the API reads it with `TRUSTED_PROXY_HOPS=1`. Without this every employee would share one address for login throttling.
+- **Derived settings:** `WEB_ORIGINS`, `WEB_PUBLIC_URL`, `DJANGO_ALLOWED_HOSTS` come from `CRM_DOMAIN`; cookies are always `Secure`.
+- **Bot:** long polling, always started (no profile). Webhook mode behind the proxy, proposed above, is not built.
+- **Backups:** the `backup` service dumps the database hourly (`pg_dump`, custom format) and copies attachments into the `crm-backups` volume, keeping dumps for `BACKUP_KEEP_DAYS` (30). **On the same server** — this does not meet Q15 (off-host, RPO ≤ 1 h after losing the server) and is recorded as open.
+- **CI:** the e2e job starts the overlay with `CRM_DOMAIN=localhost` and runs `scripts/prod-check.sh` (HTTPS, redirect, HSTS, no host ports, a restorable dump).
+- Not part of the kit: staging, deployment from CI with manual approval (Q26), monitoring and alerts, WAL archiving/PITR, off-host backups, S3 storage for attachments, the Q25 compliance review.
+
 ## Scheduler (2026-11-27)
 
 `compose.yaml` has a `beat` service: `celery beat` over the same application as the worker. It only puts periodic jobs on the queue; the worker executes them. Jobs: `tasks.archive_completed`, hourly (D041). Run exactly one instance. Its schedule file is kept in memory (`/tmp`), so after a restart every job simply runs at its next interval; the jobs are idempotent.

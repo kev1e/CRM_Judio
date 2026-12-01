@@ -1,6 +1,10 @@
 #!/bin/sh
-# Creates `.env` from `.env.example` with freshly generated local secrets.
+# Creates `.env` from `.env.example` with freshly generated secrets.
 # Does nothing if `.env` already exists.
+#
+#   sh scripts/init-env.sh                     — for a local run
+#   sh scripts/init-env.sh crm.example.com     — for a server: also sets the
+#                                                domain and the production overlay
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -24,4 +28,21 @@ sed \
   -e "s/change-me-django-secret-key/${django_secret_key}/g" \
   .env.example > .env
 
-echo "Created .env with generated local secrets."
+domain="${1:-}"
+if [ -n "$domain" ]; then
+  case "$domain" in
+    *[!A-Za-z0-9.-]* | .* | *. | -*)
+      rm -f .env
+      echo "The domain must look like crm.example.com (no https://, no slash)." >&2
+      exit 1
+      ;;
+  esac
+  sed -i \
+    -e "s/^#CRM_DOMAIN=.*/CRM_DOMAIN=${domain}/" \
+    -e "s/^#COMPOSE_FILE=.*/COMPOSE_FILE=compose.yaml:compose.prod.yaml/" \
+    .env
+  echo "Created .env for https://${domain} with generated secrets."
+  echo "Still to do by hand: put the bot's token into TELEGRAM_BOT_TOKEN."
+else
+  echo "Created .env with generated local secrets."
+fi

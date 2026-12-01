@@ -1,0 +1,31 @@
+# The public entrance of the CRM in production (compose.prod.yaml).
+# Caddy obtains and renews the TLS certificate for CRM_DOMAIN by itself
+# (Let's Encrypt); ports 80 and 443 must be reachable from the Internet.
+{$CRM_DOMAIN} {
+	encode zstd gzip
+
+	# Q16: 100 MB per file, plus room for the multipart envelope. The API
+	# enforces the exact limit.
+	request_body {
+		max_size 101MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+
+	# Everything goes to the web container; it relays /api/v1/* to the API over
+	# the internal network. Caddy replaces any X-Forwarded-For a client sent
+	# with the address it really sees (no trusted proxies are configured), so
+	# the API can rely on it.
+	reverse_proxy web:3000
+
+	log {
+		output stdout
+		format console
+	}
+}
