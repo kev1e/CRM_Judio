@@ -8,7 +8,10 @@ minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 # Documented exceptions for urgent security fixes go here, one per line, with a
 # comment naming the advisory and the date. Remove the entry once the release ages out.
-minimumReleaseAgeExclude: []
+minimumReleaseAgeExclude:
+  # GHSA-ghv9-86vm-4v8m (critical, cross-spawn <7.1.0), 2026-12-01: the fixed
+  # release is younger than 7 days. Remove after 2026-12-06.
+  - cross-spawn
 
 saveExact: true
 strictPeerDependencies: true
@@ -24,3 +27,5 @@ allowBuilds:
 overrides:
   # GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh (via @hey-api/openapi-ts, build-time only)
   "js-yaml@>=4.0.0 <4.3.2": 4.3.2
+  # GHSA-ghv9-86vm-4v8m (via eslint, vitest and other development tools)
+  "cross-spawn@>=7.0.0 <7.1.0": 7.1.2
