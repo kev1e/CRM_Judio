@@ -1,6 +1,6 @@
 "use client";
 
-import { API_PATHS, type Department } from "@crm/contracts";
+import { API_PATHS, type Department, type DepartmentList } from "@crm/contracts";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useRef, useState } from "react";
 
@@ -16,6 +16,9 @@ const ERROR_KEYS = [
   "not_a_member",
   "user_inactive",
   "permission_denied",
+  "department_not_empty",
+  "department_not_found",
+  "invalid_transfer",
   "unavailable",
 ] as const;
 type ErrorKey = (typeof ERROR_KEYS)[number];
@@ -45,7 +48,33 @@ export function DepartmentsPanel({
   const [departments, setDepartments] = useState(initialDepartments);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const createRef = useRef<HTMLFormElement>(null);
+
+  async function remove(event: FormEvent<HTMLFormElement>, department: Department) {
+    event.preventDefault();
+    const heir = String(new FormData(event.currentTarget).get("transfer_to") ?? "");
+    setBusy(true);
+    setError(null);
+    try {
+      const query = heir ? `?transfer_to=${encodeURIComponent(heir)}` : "";
+      const result = await callApi<undefined>(`${API_PATHS.departments}/${department.id}${query}`, {
+        method: "DELETE",
+      });
+      if (!result.ok) {
+        setError(toErrorKey(result.code));
+        return;
+      }
+      setDeleting(null);
+      // People of the deleted department changed too: read every department again.
+      const list = await callApi<DepartmentList>(API_PATHS.departments, { method: "GET" });
+      setDepartments((current) =>
+        list.ok ? list.data.results : current.filter((item) => item.id !== department.id),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function change(
     path: string,
@@ -156,7 +185,56 @@ export function DepartmentsPanel({
                   {department.is_active ? t("close") : t("reopen")}
                 </button>
               ) : null}
+              {canManage ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setDeleting(deleting === department.id ? null : department.id)}
+                  className={`${buttonClass} border-danger text-danger`}
+                >
+                  {t("delete")}
+                </button>
+              ) : null}
             </div>
+
+            {deleting === department.id ? (
+              <form
+                onSubmit={(event) => void remove(event, department)}
+                className="flex flex-col gap-3 rounded-md border border-danger p-3"
+              >
+                <p className="text-sm">{t("deleteWarning", { name: department.name })}</p>
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  {t("transferLabel")}
+                  <select name="transfer_to" defaultValue="" className={fieldClass}>
+                    <option value="">{t("transferNone")}</option>
+                    {departments
+                      .filter((other) => other.id !== department.id && other.is_active)
+                      .map((other) => (
+                        <option key={other.id} value={other.id}>
+                          {other.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="h-9 rounded-md bg-danger px-3 text-sm font-medium text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                  >
+                    {t("deleteConfirm")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setDeleting(null)}
+                    className={buttonClass}
+                  >
+                    {t("cancel")}
+                  </button>
+                </div>
+              </form>
+            ) : null}
 
             <div className="grid gap-6 md:grid-cols-2">
               <div className="flex flex-col gap-2">

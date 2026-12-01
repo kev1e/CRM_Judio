@@ -236,6 +236,13 @@ def publish(*, actor: Actor, template_id: UUID) -> TemplateVersion:
 # --- Who may use a template (D040, Q21) -------------------------------------
 
 
+def forget_department(department_id: UUID) -> int:
+    """The department is being deleted: templates stop being offered in it.
+    Called by `organization.delete_department`, which has authorized the actor."""
+    removed, _ = TemplateDepartment.objects.filter(department_id=department_id).delete()
+    return removed
+
+
 def usable_templates(actor: Actor) -> QuerySet[RequestTemplate]:
     """Active, published templates available in a department the actor may
     create tasks for. Read from the database on every call (D020)."""

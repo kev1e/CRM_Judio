@@ -272,7 +272,7 @@ Backend: `apps/api/crm/identity/tests/test_auth.py`, `test_auth_api.py`, `test_t
 | CSRF | State-changing requests from a foreign origin, and cookie-bearing requests without an origin, are refused, including login and logout |
 | Q11 bot transport | `/start <code>` binds the sender's ID; text typed by the user cannot name an account; wrong and used codes get one generic answer; a code in a group is ignored silently and stays valid; ordinary messages are neither handled nor recorded |
 | Web | Login form states (errors, waiting, approval, denial, expiry, delivery failure, cancel, temporary server error), POST-only form, relay to the API without client-supplied address headers, outage is not shown as "signed out" |
-| Browser (E2E) | Anonymous visitor is redirected to the login page; generic error for wrong credentials; keyboard-only submit; theme; phone width; 401 and origin refusal through the web origin |
+| Browser (E2E) | Anonymous visitor is redirected to the login page; generic error for wrong credentials; keyboard-only submit; always dark, no theme switch (D043); phone width; 401 and origin refusal through the web origin |
 
 Verified by hand on 2026-11-25 in a real browser against a locally started API, worker and web server (Telegram replaced by the recording gateway, the approval given through the domain service): wrong password → approval → session cookie (`__Host-`, HttpOnly, Secure, not visible to page scripts) → reload → logout → denial. **Not automated yet:** this full path in the E2E suite (it needs a way to seed an account and to approve inside the Compose stack), and any run against the real Telegram API.
 

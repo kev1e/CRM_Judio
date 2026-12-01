@@ -24,7 +24,7 @@ One-company universal corporate CRM for internal tasks and standardized requests
 - Both departments and projects are organizational concepts. Staff have **personal boards**, home opens **My Tasks**.
 - Columns represent administrator-managed statuses/transitions. Drag-and-drop changes status only if ACL and transition rules permit; optimistic UI must roll back on rejection.
 - Small task card displays: title, priority, deadline, checkpoint progress, project/department, assignee. No excess buttons.
-- Task opens a **modal** (not side panel); main fields visible, supplemental sections collapsible, read-only until user enters a dedicated edit mode. Light and dark themes, i18n-ready, Russian default.
+- Task opens a **modal** (not side panel); main fields visible, supplemental sections collapsible, read-only until user enters a dedicated edit mode. Dark theme only (D043; originally light and dark), i18n-ready, Russian default.
 - Global and within-section searches, all rights-filtered. Filters: status, priority, deadline, project/department, assignee, request type, author. Personal and shared saved views.
 
 ## 4. Tasks / requests

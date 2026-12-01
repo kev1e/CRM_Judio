@@ -1,57 +1,12 @@
 @import "tailwindcss";
 
-/* Dark mode follows the `dark` class set by the theme provider. */
+/* The CRM has one theme, the dark one (D043): <html> always carries `dark`. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: dark;
   /* Theme values. Components read the names without the prefix (below), so a
      region of the page can swap them and a nested region can take them back. */
-  --t-background: #ffffff;
-  --t-foreground: #1f2330;
-  --t-muted: #f1f2f6;
-  --t-muted-foreground: #5b6072;
-  --t-border: #e3e5ec;
-  --t-surface: #f6f7fa;
-  --t-card: #ffffff;
-  --success: #1f9d55;
-  --warning: #c2710c;
-  --danger: #d12f2f;
-  --ring: #2f6fed;
-  --primary: #2f6fed;
-  --primary-foreground: #ffffff;
-
-  /* The scene behind the boards: an evening sky, drawn with gradients only. */
-  --scene:
-    radial-gradient(120% 80% at 85% 100%, #f4b183 0%, transparent 55%),
-    radial-gradient(90% 70% at 10% 90%, #b86aa8 0%, transparent 60%),
-    linear-gradient(165deg, #2c2556 0%, #5b3f95 38%, #9a5fae 68%, #d98aa0 100%);
-
-  /* Columns of the board: a tint and a stripe per kind of status. */
-  --col-new: #fbf5d6;
-  --col-new-stripe: #f2c230;
-  --col-active: #f0e6f8;
-  --col-active-stripe: #c68bf0;
-  --col-completed: #dcf1ee;
-  --col-completed-stripe: #3cc6ad;
-  --col-cancelled: #eceef2;
-  --col-cancelled-stripe: #9aa1b2;
-
-  /* Chips on a card. */
-  --chip: #eef0f5;
-  --chip-foreground: #4a5064;
-  --chip-red: #fde3e1;
-  --chip-red-foreground: #c62828;
-  --chip-orange: #fdecd2;
-  --chip-orange-foreground: #b45f06;
-  --chip-green: #dcf5e3;
-  --chip-green-foreground: #1b7f43;
-  --chip-blue: #dfeaff;
-  --chip-blue-foreground: #2457c5;
-
-  --shadow-card: 0 1px 2px rgb(20 20 40 / 0.1), 0 4px 12px rgb(20 20 40 / 0.08);
-}
-
-.dark {
   --t-background: #1b1c26;
   --t-foreground: #eef0f6;
   --t-muted: #2a2c3a;
@@ -66,16 +21,23 @@
   --primary: #6f9dff;
   --primary-foreground: #10121a;
 
+  /* The scene behind the boards: an evening sky, drawn with gradients only. */
   --scene:
     radial-gradient(120% 80% at 85% 100%, #7a4a3c 0%, transparent 55%),
     radial-gradient(90% 70% at 10% 90%, #5a2f58 0%, transparent 60%),
     linear-gradient(165deg, #12101f 0%, #2a2050 40%, #4a2f63 72%, #6b3d57 100%);
 
+  /* Columns of the board: a tint and a stripe per kind of status. */
   --col-new: #34301c;
+  --col-new-stripe: #f2c230;
   --col-active: #312741;
+  --col-active-stripe: #c68bf0;
   --col-completed: #1d3532;
+  --col-completed-stripe: #3cc6ad;
   --col-cancelled: #2a2c38;
+  --col-cancelled-stripe: #9aa1b2;
 
+  /* Chips on a card. */
   --chip: #343748;
   --chip-foreground: #c9cddb;
   --chip-red: #4a2424;
@@ -115,7 +77,7 @@
   color: var(--foreground);
 }
 
-/* The navigation: dark glass over the scene, in both themes. */
+/* The navigation: dark glass over the scene, */
 .sidebar {
   --foreground: #f2f1f7;
   --muted-foreground: #b9b5cc;

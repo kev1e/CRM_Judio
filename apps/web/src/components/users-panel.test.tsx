@@ -1,5 +1,5 @@
 import type { User } from "@crm/contracts";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -182,5 +182,25 @@ describe("UsersPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Нельзя отключить последнего администратора.",
     );
+  });
+
+  it("deletes an employee only after confirmation", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ results: [admin] }));
+    renderPanel([admin, anna]);
+    expect(row("Администратор").queryByRole("button", { name: "Удалить" })).toBeNull();
+
+    await user.click(row("Анна Петрова").getByRole("button", { name: "Удалить" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.click(row("Анна Петрова").getByRole("button", { name: "Удалить" }));
+
+    await waitFor(() => expect(screen.queryByText("Анна Петрова")).toBeNull());
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe("/api/v1/users/u-1");
+    expect(init?.method).toBe("DELETE");
   });
 });

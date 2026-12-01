@@ -751,6 +751,25 @@ def delete_comment(*, actor: Actor, task_id: UUID, comment_id: UUID) -> None:
         )
 
 
+def detach_from_project(project_id: UUID) -> int:
+    """The project is being deleted: its tasks stay, without a project. Called
+    by `projects.delete_project`, which has authorized the actor."""
+    return Task.objects.filter(project_id=project_id).update(project=None)
+
+
+def count_of_department(department_id: UUID) -> int:
+    return Task.objects.filter(responsible_department_id=department_id).count()
+
+
+def move_to_department(*, source: UUID, target: UUID) -> int:
+    """The department is being deleted: another one becomes responsible for its
+    tasks. Called by `organization.delete_department`, which has authorized the
+    actor and records the move."""
+    return Task.objects.filter(responsible_department_id=source).update(
+        responsible_department_id=target
+    )
+
+
 def hand_over_open_tasks(*, actor: Actor, user: User) -> int:
     """Give the open tasks of an employee who is being deactivated to the
     designated manager of their primary department.

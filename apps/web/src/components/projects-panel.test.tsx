@@ -1,5 +1,5 @@
 import type { Candidate, Project, ProjectInvitation, ProjectList } from "@crm/contracts";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -211,5 +211,28 @@ describe("ProjectsPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Проект с таким названием уже есть.",
     );
+  });
+
+  it("deletes a project only after confirmation", async () => {
+    const user = userEvent.setup();
+    const confirm = vi
+      .spyOn(window, "confirm")
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json(list({ results: [] })));
+    show(list());
+
+    await user.click(screen.getByRole("button", { name: "Удалить проект" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Удалить проект" }));
+
+    await waitFor(() => expect(screen.queryByText("Запуск продукта")).toBeNull());
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe("/api/v1/projects/p-1");
+    expect(init?.method).toBe("DELETE");
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Запуск продукта"));
   });
 });

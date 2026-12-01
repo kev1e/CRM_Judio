@@ -360,6 +360,112 @@ def remove_manager(*, actor: Actor, department_id: UUID, user_id: UUID) -> bool:
     return True
 
 
+def forget_user(*, actor: Actor, user: User) -> int:
+    """Take an account that is being deleted out of the structure: its
+    departments, the departments it managed and the top of the tree. Called by
+    the service that deletes the account, inside its transaction and after its
+    own checks. Returns the number of departments left."""
+    managed = DepartmentManager.objects.filter(user_id=user.pk)
+    managed_ids = [str(pk) for pk in managed.values_list("department_id", flat=True)]
+    if managed_ids:
+        managed.delete()
+        _sync_manager_role(actor, user)
+    memberships = DepartmentMembership.objects.filter(user_id=user.pk)
+    member_ids = [str(pk) for pk in memberships.values_list("department_id", flat=True)]
+    memberships.delete()
+    CompanyHead.objects.filter(user_id=user.pk).update(user=None)
+    access.bump_permissions_version([user.pk])
+    if managed_ids or member_ids:
+        audit.record(
+            actor=actor,
+            action="department.user_forgotten",
+            entity_type="user",
+            entity_id=str(user.pk),
+            metadata={"member_of": member_ids, "managed": managed_ids},
+        )
+    return len(member_ids)
+
+
+def delete_department(
+    *, actor: Actor, department_id: UUID, transfer_to: UUID | None = None
+) -> None:
+    """Delete a department for good (owner's decision D043).
+
+    Every task has exactly one responsible department and every project one
+    owning department, so a department that has tasks or projects is deleted
+    only together with naming the department that takes them over. Its
+    employees stay in the company — they only leave this department (another of
+    their departments becomes the primary one) and the projects they took part
+    in on its behalf. Request templates simply stop being offered in it.
+    """
+    _require_manage(actor)
+    from crm.projects import services as projects
+    from crm.request_templates import services as templates
+    from crm.tasks import services as tasks
+
+    with transaction.atomic():
+        department = Department.objects.select_for_update().filter(pk=department_id).first()
+        if department is None:
+            raise DomainError("department_not_found", "No such department.")
+        heir: Department | None = None
+        if transfer_to is not None:
+            if transfer_to == department.pk:
+                raise DomainError("invalid_transfer", "A department cannot take over its own work.")
+            heir = _open_department(transfer_to)
+        task_count = tasks.count_of_department(department.pk)
+        project_count = projects.count_of_department(department.pk)
+        if heir is None and (task_count or project_count):
+            raise DomainError(
+                "department_not_empty",
+                "The department has tasks or projects; choose a department to take them over.",
+                details={"tasks": str(task_count), "projects": str(project_count)},
+            )
+        if heir is not None:
+            tasks.move_to_department(source=department.pk, target=heir.pk)
+            projects.move_to_department(source=department.pk, target=heir.pk)
+        left_projects = projects.forget_department(department.pk)
+        templates.forget_department(department.pk)
+
+        affected = set(department.managers.values_list("user_id", flat=True))
+        managers = list(User.objects.filter(pk__in=affected))
+        department.managers.all().delete()
+        for manager in managers:
+            _sync_manager_role(actor, manager)
+        members = list(department.memberships.all())
+        affected.update(membership.user_id for membership in members)
+        orphaned = [m.user_id for m in members if m.is_primary]
+        department.memberships.all().delete()
+        for user_id in orphaned:
+            # Somebody's primary department is gone: their oldest remaining one
+            # takes its place, so the "exactly one primary" rule keeps holding.
+            successor = (
+                DepartmentMembership.objects.filter(user_id=user_id)
+                .order_by("created_at", "pk")
+                .first()
+            )
+            if successor is not None:
+                successor.is_primary = True
+                successor.save(update_fields=["is_primary"])
+        if heir is not None:
+            affected.update(heir.managers.values_list("user_id", flat=True))
+        access.bump_permissions_version(affected)
+        audit.record(
+            actor=actor,
+            action="department.deleted",
+            entity_type="department",
+            entity_id=str(department.pk),
+            metadata={
+                "name": department.name,
+                "transferred_to": str(heir.pk) if heir else None,
+                "tasks_moved": task_count if heir else 0,
+                "projects_moved": project_count if heir else 0,
+                "members_released": len(members),
+                "project_participations_removed": left_projects,
+            },
+        )
+        department.delete()
+
+
 # --- The top of the company structure ---------------------------------------
 
 HEAD_TITLE_MAX_LENGTH = 150

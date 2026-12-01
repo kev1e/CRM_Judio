@@ -24,7 +24,7 @@ Stack revised on 2026-11-19 (D025, D026, D029, D030 in `DECISIONS.md`).
 | ESLint | **9.39.5** (latest is 10.x) | D031: `eslint-config-next` bundles plugins whose peer ranges stop at ESLint 9. See the warning below |
 | typescript-eslint / eslint-config-next | 8.72.2 / 16.4.6 | |
 | Next.js / React | 16.4.6 / 19.3.1 | |
-| next-intl / next-themes | 4.15.1 / 0.4.6 | |
+| next-intl | 4.15.1 | `next-themes` removed with D043 (dark only) |
 | Tailwind CSS | 4.3.5 | shadcn/ui components are added with the first real screens (S3) |
 | Vitest / Vite / jsdom | 5.1.0 / 8.3.8 / 31.0.0 | |
 | React Testing Library | 16.3.3 | `dom` 10.4.2, `jest-dom` 7.0.1, `user-event` 14.6.10 |

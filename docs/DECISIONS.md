@@ -19,6 +19,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D013 | Employee own analytics, manager managed dept, superuser company; 5 KPIs; visual dashboard builder; Excel/CSV; extensible filters | APPROVED |
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
+| D043 | **Projects, departments and employees can be deleted for good; the CRM has one theme, the dark one.** Replaces the "light and dark themes" part of D022 | APPROVED (2026-12-01, owner) |
 | D042 | **The administrator has every permission company-wide**: reads and changes every task, runs every project, decides every invitation, on top of configuration. Replaces "administrator rights are separate from task visibility" (part of D003/D032 and the admin rows of Q29) | APPROVED (2026-11-27, owner) |
 | D041 | **A completed task stays in its column for a month, then goes to the archive automatically; "return to work" stays.** Replaces the "immediate automatic archive" part of D016 | APPROVED (2026-11-27) |
 | D016 | ~~Enter completed status -> immediate automatic archive~~ (**superseded by D041 on 2026-11-27**); manager/superuser authorized manual archive action; distinct soft-delete Trash and restore | APPROVED |
@@ -27,7 +28,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D019 | Deactivation reassigns open tasks to manager of employee's primary dept; if none active, authorized superuser fallback | APPROVED |
 | D020 | Permissions changes effective immediately including existing sessions; audit significant changes tasks, grants, users, templates, settings | APPROVED |
 | D021 | Search global+local; filters by status, priority, due, project/dept, assignee, type, author; personal and shared views | APPROVED |
-| D022 | Default Russian + expandable internationalization; light and dark themes | APPROVED |
+| D022 | Default Russian + expandable internationalization; ~~light and dark themes~~ (**dark only since D043, 2026-12-01**) | APPROVED |
 | D023 | Own VPS + Docker; initial <=20 users; dev/staging/prod; automated test-gated CI/CD; Telegram+dashboard monitoring | APPROVED |
 | D024 | Max attachment 100 MB, total volume/storage provider undecided; backup retention 30 days and backup frequency selected after RPO/risk review | APPROVED |
 | D025 | Accepted stack (**revised 2026-11-19**, see change log): frontend Next.js + React + TypeScript, Tailwind/shadcn; backend Python with Django + Django REST Framework; Django ORM; PostgreSQL; background workers Celery + Redis; Telegram via aiogram + Telegram Mini App; Docker Compose on VPS; GitHub Actions. NestJS, Prisma and BullMQ are no longer part of the stack | APPROVED |
@@ -400,6 +401,17 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-12-01 — D043: deleting projects, departments and employees; dark theme only (owner's decision)
+
+The owner: "make deletion of projects — they need not be kept, neither in Projects nor on the map. Also deletion of employees and departments. Remove the switch to the light version everywhere, leave only the dark CRM."
+
+- **Project** (`DELETE /projects/{id}`, whoever runs it: `project.manage` over its department, i.e. its managers and the administrator). The row is really removed together with its participants, zones and invitations, so it is on no screen and on no map. **Its tasks stay** and simply have no project any more. The audit log keeps `project.deleted` with the name and the counts.
+- **Department** (`DELETE /departments/{id}?transfer_to=…`, `department.manage`, i.e. the administrator). The row is really removed. Every task has exactly one responsible department and every project one owning department, so a department that has tasks or projects (archive and trash included) is deleted only with a named department that takes them over; without one the answer is `department_not_empty`. Its employees stay in the company: they leave this department (if it was their primary one, their oldest remaining department becomes primary; with none left they are "without a department"), stop managing it, and leave the projects they took part in on its behalf. Templates stop being offered in it.
+- **Employee** (`DELETE /users/{id}`, `user.deactivate` company-wide, i.e. the administrator; never oneself). The account is deactivated by the existing rules first (D019: open tasks go to the designated manager of the primary department, otherwise the deletion is refused; the last administrator stays), then leaves every department, project and role, loses the Telegram binding, e-mail and password, and gives its login back. It is in no list and cannot be restored. **The row itself is kept, unreachable**, because old tasks, comments and the audit log name their author — CLAUDE.md requires that history to survive; only the display name remains readable there.
+- Closing a project/department and deactivating an account remain as the reversible alternatives.
+- **Dark only.** The theme switch, the light palette and the `next-themes` dependency are removed; `<html>` always carries `dark`, whatever the operating system prefers.
+- Provisional, to be confirmed: who may delete (above); transferred tasks become visible to the managers of the receiving department; a deleted manager's department may be left without a designated manager.
+
 ### 2026-12-01 — A menu in the bot (owner's request)
 
 The owner asked for a menu to choose from: a new task, a request by a template, open the CRM.
@@ -444,7 +456,7 @@ The owner sent a short video of YouGile and asked for the interface "in a simila
 - The board: columns are tinted panels with a coloured stripe by kind of status (new, active, completed, cancelled); cards are white rounded tiles with a status circle, coloured chips for request / priority / deadline, a progress bar for checkpoints and the assignee's initials.
 - A task (and every other dialog) opens as a panel on the right side instead of a window in the middle.
 - Settings and lists (employees, departments, structure, projects, statuses, templates) sit on a sheet over the scene.
-- Light and dark themes both remain. Colours are tokens in `apps/web/src/app/globals.css`; a region can swap them (`.on-scene`, `.sidebar`) and a nested one can take the theme's back (`.theme`).
+- ~~Light and dark themes both remain.~~ Dark only since D043 (2026-12-01). Colours are tokens in `apps/web/src/app/globals.css`; a region can swap them (`.on-scene`, `.sidebar`) and a nested one can take the theme's back (`.theme`).
 - Icons are a few inline SVG drawings in `components/icons.tsx`; no icon package was added.
 
 ### 2026-11-27 — D042: the administrator has access to everything (owner's decision)

@@ -12,7 +12,7 @@ You are a principal full-stack engineer and software architect implementing an i
 ## Non-negotiable product rules
 
 - One company, initially <=20 employees; expandable design, not premature multi-tenancy.
-- YouGile-inspired speed and clarity: minimal clicks/navigation, personal boards, modal task details, separate edit mode, responsive light/dark themes, Russian default with internationalization-ready architecture.
+- YouGile-inspired speed and clarity: minimal clicks/navigation, personal boards, modal task details, separate edit mode, responsive layout in one dark theme (**D043, 2026-12-01: no light version**), Russian default with internationalization-ready architecture.
 - Staff see tasks **only when they are assignees**. Department managers see tasks of departments they *manage*; superusers see tasks across the company. **The administrator has every permission company-wide — all tasks, all projects, all settings (D042, owner's decision 2026-11-27; replaces "admin rights are separate from global visibility").**
 - Every task has exactly one responsible department; users can belong to several departments and have several roles.
 - Task/request is one entity with task type; task checklists are checkpoints, completion does **not** change task status.
@@ -21,7 +21,7 @@ You are a principal full-stack engineer and software architect implementing an i
 - Existing request instances keep the original published template version.
 - Telegram: authorized company employees create requests via bot wizard or Mini App, from supported private/group contexts; no CRM chat viewer, no mirroring group conversations, no request-linked chat transcripts. Telegram bot is also used for notifications and login confirmation.
 - Telegram username is a mutable login label, NOT an identity key. Bind user to immutable Telegram ID. Login: username+password+bot approval; verified email is recovery contact, reset/rebinding via administrator under controlled procedure.
-- Preserve history/audit of tasks, users, permissions, templates, critical settings. Changes in permissions must revoke access for active sessions without requiring relogin.
+- Preserve history/audit of tasks, users, permissions, templates, critical settings. Projects, departments and employees can be deleted for good (**D043**): a project and a department are really removed (tasks stay / move to a named department); a deleted employee disappears from every list but the row stays so that history keeps the author. Changes in permissions must revoke access for active sessions without requiring relogin.
 - VPS + Docker, dev/staging/prod, CI/CD gated by tests, monitoring panel + Telegram alerts. Backup retention 30 days; frequency determined by RPO risk review, not arbitrary selection.
 
 ## Security architecture

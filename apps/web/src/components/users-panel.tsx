@@ -20,6 +20,8 @@ const ERROR_KEYS = [
   "telegram_already_bound",
   "user_inactive",
   "cannot_deactivate_self",
+  "cannot_delete_self",
+  "handover_target_missing",
   "last_administrator",
   "permission_denied",
   "department_closed",
@@ -131,6 +133,21 @@ export function UsersPanel({
         `${API_PATHS.users}/${user.id}/${active ? "reactivate" : "deactivate"}`,
         { method: "POST" },
       );
+      if (!result.ok) {
+        fail(result.code);
+      }
+      await reload();
+    });
+  }
+
+  function remove(user: User) {
+    if (!window.confirm(t("confirmDelete", { name: user.display_name }))) {
+      return;
+    }
+    void run(async () => {
+      const result = await callApi<undefined>(`${API_PATHS.users}/${user.id}`, {
+        method: "DELETE",
+      });
       if (!result.ok) {
         fail(result.code);
       }
@@ -336,6 +353,16 @@ export function UsersPanel({
                           className={buttonClass}
                         >
                           {user.is_active ? t("actions.deactivate") : t("actions.reactivate")}
+                        </button>
+                      ) : null}
+                      {permissions.deactivate && user.id !== currentUserId ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => remove(user)}
+                          className={`${buttonClass} border-danger text-danger`}
+                        >
+                          {t("actions.delete")}
                         </button>
                       ) : null}
                     </div>

@@ -109,6 +109,17 @@ export function ProjectsPanel({
     return project !== null;
   }
 
+  async function remove(project: Project) {
+    if (!window.confirm(t("confirmDelete", { name: project.name }))) {
+      return;
+    }
+    const done = await send<object>(`${API_PATHS.projects}/${project.id}`, "DELETE");
+    if (done) {
+      setProjects((current) => current.filter((item) => item.id !== project.id));
+      await reload();
+    }
+  }
+
   /** After a decision the lists are read again: memberships may have changed. */
   async function reload() {
     const result = await callApi<ProjectList>(API_PATHS.projects, { method: "GET" });
@@ -315,6 +326,15 @@ export function ProjectsPanel({
                   >
                     <Icon name={project.is_active ? "lock" : "unlock"} />
                     {t(project.is_active ? "close" : "reopen")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void remove(project)}
+                    className={`${buttonClass} border-danger text-danger`}
+                  >
+                    <Icon name="trash" />
+                    {t("delete")}
                   </button>
                 </div>
               ) : null}
