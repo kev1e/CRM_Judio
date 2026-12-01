@@ -16,3 +16,11 @@ export function getApiInternalUrl(source: NodeJS.ProcessEnv = process.env): URL 
   }
   return url;
 }
+
+/**
+ * Whether `X-Forwarded-For` of an incoming request was written by our own
+ * reverse proxy and may be passed on to the API. Only the exact word `true`.
+ */
+export function forwardedForTrusted(source: NodeJS.ProcessEnv = process.env): boolean {
+  return source.FORWARDED_FOR_TRUSTED === "true";
+}

@@ -181,4 +181,26 @@ describe("forwardToApi", () => {
     expect(body).not.toContain("ECONNREFUSED");
     expect(body).not.toContain("api.internal");
   });
+
+  it("passes the client address on only when our own proxy wrote it", async () => {
+    const request = () =>
+      new Request("http://crm.local/api/v1/auth/login", {
+        method: "POST",
+        headers: { "X-Forwarded-For": "203.0.113.7", "X-Real-IP": "203.0.113.7" },
+        body: "{}",
+      });
+
+    vi.stubEnv("FORWARDED_FOR_TRUSTED", "true");
+    const trusted = upstream(Response.json({}));
+    await forwardToApi(request(), ["auth", "login"], trusted, baseUrl);
+    expect(sent(trusted).headers.get("x-forwarded-for")).toBe("203.0.113.7");
+    expect(sent(trusted).headers.get("x-real-ip")).toBeNull();
+
+    // Anything but the exact word leaves the default: the header is dropped.
+    vi.stubEnv("FORWARDED_FOR_TRUSTED", "1");
+    const untrusted = upstream(Response.json({}));
+    await forwardToApi(request(), ["auth", "login"], untrusted, baseUrl);
+    expect(sent(untrusted).headers.get("x-forwarded-for")).toBeNull();
+    vi.unstubAllEnvs();
+  });
 });

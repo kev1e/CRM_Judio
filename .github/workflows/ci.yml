@@ -185,6 +185,31 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down --volumes
+      # The production overlay: HTTPS entrance, no application ports on the
+      # host, the backup job. `localhost` gets a certificate from Caddy's own
+      # authority, so no public domain is needed. The bot is left out: it does
+      # not start without a token.
+      - name: Production overlay starts and answers over HTTPS
+        env:
+          COMPOSE_FILE: compose.yaml:compose.prod.yaml
+          CRM_DOMAIN: localhost
+        run: |
+          docker compose up --detach --wait --wait-timeout 300 caddy worker beat backup
+          sh scripts/prod-check.sh
+      - name: Production overlay state and logs
+        if: failure()
+        env:
+          COMPOSE_FILE: compose.yaml:compose.prod.yaml
+          CRM_DOMAIN: localhost
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --tail 200
+      - name: Stop the production overlay
+        if: always()
+        env:
+          COMPOSE_FILE: compose.yaml:compose.prod.yaml
+          CRM_DOMAIN: localhost
+        run: docker compose down --volumes
 
   security:
     name: Security (secrets, dependency audit)
