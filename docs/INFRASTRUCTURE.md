@@ -102,6 +102,7 @@ Document: local setup, staging deploy, production deploy, migrations, secrets ro
 - **Bot:** long polling, always started (no profile). Webhook mode behind the proxy, proposed above, is not built.
 - **Backups:** the `backup` service dumps the database hourly (`pg_dump`, custom format) and copies attachments into the `crm-backups` volume, keeping dumps for `BACKUP_KEEP_DAYS` (30). **On the same server** — this does not meet Q15 (off-host, RPO ≤ 1 h after losing the server) and is recorded as open.
 - **CI:** the e2e job starts the overlay with `CRM_DOMAIN=localhost` and runs `scripts/prod-check.sh` (HTTPS, redirect, HSTS, no host ports, a restorable dump).
+- **Telling installations apart:** `CRM_ENVIRONMENT_LABEL` shows a caption in the menu and on the login page of a local installation; the overlay forces it empty. A local installation needs its own bot token — one token cannot be polled from two places. The owner's workflow is in `docs/LOCAL_TESTING.md`.
 - Not part of the kit: staging, deployment from CI with manual approval (Q26), monitoring and alerts, WAL archiving/PITR, off-host backups, S3 storage for attachments, the Q25 compliance review.
 
 ## Scheduler (2026-11-27)

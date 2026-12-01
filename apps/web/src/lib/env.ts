@@ -24,3 +24,12 @@ export function getApiInternalUrl(source: NodeJS.ProcessEnv = process.env): URL 
 export function forwardedForTrusted(source: NodeJS.ProcessEnv = process.env): boolean {
   return source.FORWARDED_FOR_TRUSTED === "true";
 }
+
+/**
+ * A short caption that marks an installation which is not the real one, for
+ * example "Тестовая версия". Empty on the production server: nothing is shown.
+ */
+export function getEnvironmentLabel(source: NodeJS.ProcessEnv = process.env): string | null {
+  const label = (source.CRM_ENVIRONMENT_LABEL ?? "").trim().slice(0, 40);
+  return label === "" ? null : label;
+}

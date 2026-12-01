@@ -2,6 +2,7 @@ import type { Me } from "@crm/contracts";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { EnvironmentBadge } from "@/components/environment-badge";
 import { Avatar, Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
 
@@ -67,6 +68,7 @@ export async function AppShell({
             <span className="truncate text-sm font-semibold">{me.user.display_name}</span>
           </span>
         </div>
+        <EnvironmentBadge />
         <nav aria-label={t("label")} className="overflow-x-auto md:overflow-y-auto">
           <ul className="flex gap-1 md:flex-col">
             {items

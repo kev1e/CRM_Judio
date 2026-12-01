@@ -178,6 +178,8 @@ services:
     image: crm-web:local
     environment:
       API_INTERNAL_URL: http://api:8000
+      # A caption for an installation that is not the real one (see .env.example).
+      CRM_ENVIRONMENT_LABEL: ${CRM_ENVIRONMENT_LABEL:-}
     depends_on:
       api:
         condition: service_healthy

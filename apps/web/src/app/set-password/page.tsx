@@ -1,3 +1,4 @@
+import { EnvironmentBadge } from "@/components/environment-badge";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -14,6 +15,7 @@ export default async function SetPasswordPage() {
       <div className="sheet flex flex-col p-6">
         <header className="flex items-center justify-between">
           <span className="text-lg font-semibold">{t("title")}</span>
+          <EnvironmentBadge />
         </header>
         <main className="flex flex-col pt-8 pb-2">
           <SetPasswordForm />
