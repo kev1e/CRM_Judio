@@ -20,7 +20,11 @@ from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 
 from crm.access import services as access
-from crm.access.permissions import DEPARTMENT_MANAGER_ROLE_KEY, Scope
+from crm.access.permissions import (
+    BONUS_VIEWER_ROLE_KEY,
+    DEPARTMENT_MANAGER_ROLE_KEY,
+    Scope,
+)
 from crm.audit import services as audit
 from crm.common.actors import Actor
 from crm.common.exceptions import DomainError
@@ -280,6 +284,11 @@ def _sync_manager_role(actor: Actor, user: User) -> None:
     access.sync_system_role(
         actor=actor, user=user, role_key=DEPARTMENT_MANAGER_ROLE_KEY, should_hold=manages_any
     )
+    if not manages_any:
+        # D046: reading every department's bonuses is given to managers only.
+        access.sync_system_role(
+            actor=actor, user=user, role_key=BONUS_VIEWER_ROLE_KEY, should_hold=False
+        )
 
 
 def add_manager(

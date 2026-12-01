@@ -223,6 +223,12 @@ BASELINE_GRANTS: dict[str, Scope] = {
     "bonus.read": Scope.OWN,
 }
 
+# D046: a manager the administrator chose to read the bonuses of every
+# department. The role is built in, given and taken on the «Премии» screen, and
+# lost when its holder stops managing departments.
+BONUS_VIEWER_ROLE_KEY = "bonus_viewer"
+BONUS_VIEWER_GRANTS: dict[str, Scope] = {"bonus.read": Scope.COMPANY}
+
 SUPERUSER_ROLE_KEY = "superuser"
 # Q29: company-wide READ of tasks and nothing else. Every action on a task needs
 # its own explicit grant through another role.

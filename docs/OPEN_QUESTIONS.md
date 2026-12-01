@@ -88,7 +88,8 @@ These are technical parameters or choices that the approved decisions leave open
 | Statistics: how time is measured | Calendar time (nights and weekends included), only while the task is on the board; history before 2026-11-30 is not known | Owner's confirmation |
 | Project zones: who edits them | Whoever runs the project: the manager of its department, and the administrator (D042) | Closed by D042 |
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
-| D045: amount, editing, removal, Telegram notice of a bonus | None of them yet: a bonus is a date and a reason, written once | Owner's confirmation |
+| D045/D046: editing a bonus, Telegram notice of a bonus | Not there: a wrong record is deleted and written again | Owner's confirmation |
+| D046: who deletes a bonus | The manager of the employee's department and the administrator — not only the person who recorded it | Owner's confirmation |
 | D044: what the structure shows to everybody | Name, login, departments, role in the department and the "answers for" note; no e-mail, no Telegram, no tasks | Owner's confirmation |
 | D043: who deletes | A project — whoever runs it (managers of its department, the administrator); a department and an employee — the administrator only | Owner's confirmation |
 | D043: a deleted employee in history | The name stays in old tasks, comments and the audit log; everything else about the account is erased | Owner's confirmation |
