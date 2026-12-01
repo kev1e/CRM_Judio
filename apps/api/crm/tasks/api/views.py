@@ -14,12 +14,13 @@ from crm.common.actors import Actor
 from crm.common.exceptions import DomainError
 from crm.identity.api.serializers import ErrorSerializer
 from crm.identity.models import User
-from crm.tasks import attachments, policy, services
+from crm.tasks import attachments, policy, services, statistics, timeline
 from crm.tasks.api.serializers import (
     VIEWS,
     CheckpointCreateSerializer,
     CheckpointUpdateSerializer,
     CommentWriteSerializer,
+    EmployeeStatisticsListSerializer,
     OptionsSerializer,
     StatusListSerializer,
     TaskCreatedSerializer,
@@ -29,7 +30,7 @@ from crm.tasks.api.serializers import (
     TaskUpdateSerializer,
     TransitionSerializer,
 )
-from crm.tasks.models import StatusTransition, Task
+from crm.tasks.models import StatusCategory, StatusPeriod, StatusTransition, Task
 
 # Every view needs a session (the API default). What the signed-in user may see
 # or do is decided by `crm.tasks.services` and `crm.tasks.policy`, never here.
@@ -96,6 +97,7 @@ def _detail(actor: Actor, task: Task) -> dict[str, Any]:
         .order_by("-occurred_at", "-id")[:50]
     )
     allowed = policy.actions(actor, task)
+    spent = timeline.of_task(task)
     return {
         **_card(task, sum(c.is_done for c in checkpoints), len(checkpoints)),
         "description": task.description,
@@ -135,6 +137,10 @@ def _detail(actor: Actor, task: Task) -> dict[str, Any]:
             for event in events
         ],
         "actions": {_ACTION_KEYS[code]: ok for code, ok in allowed.items()},
+        "time": {
+            "waiting_seconds": spent[StatusCategory.NEW],
+            "in_work_seconds": spent[StatusCategory.ACTIVE],
+        },
     }
 
 
@@ -451,3 +457,40 @@ class TaskCommentView(APIView):
         actor = _actor(request)
         services.delete_comment(actor=actor, task_id=task_id, comment_id=comment_id)
         return _task_response(actor, task_id)
+
+
+class EmployeeStatisticsView(APIView):
+    """Work statistics of the people the caller may see (themselves included),
+    counted over the tasks the caller may read."""
+
+    @extend_schema(
+        operation_id="statistics_employees",
+        responses={200: EmployeeStatisticsListSerializer},
+        tags=["statistics"],
+    )
+    def get(self, request: Request) -> Response:
+        rows = statistics.for_employees(_actor(request))
+        first = StatusPeriod.objects.order_by("started_at").values_list("started_at", flat=True)
+        return _no_store(
+            {
+                "results": [
+                    {
+                        "user": {"id": row.user.pk, "name": row.user.display_name},
+                        "completed": row.completed,
+                        "cancelled": row.cancelled,
+                        "waiting": row.waiting,
+                        "in_work": row.in_work,
+                        "waiting_seconds": row.seconds_waiting,
+                        "in_work_seconds": row.seconds_in_work,
+                        "average_waiting_seconds": (
+                            row.seconds_waiting // row.tasks_waited if row.tasks_waited else None
+                        ),
+                        "average_in_work_seconds": (
+                            row.seconds_in_work // row.tasks_worked if row.tasks_worked else None
+                        ),
+                    }
+                    for row in rows
+                ],
+                "counted_since": first.first(),
+            }
+        )

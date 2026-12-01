@@ -120,6 +120,32 @@ export type DepartmentList = {
     results: Array<Department>;
 };
 
+export type EmployeeStatistics = {
+    user: Named;
+    completed: number;
+    cancelled: number;
+    /**
+     * Not started, on the board now.
+     */
+    waiting: number;
+    /**
+     * In work, on the board now.
+     */
+    in_work: number;
+    waiting_seconds: number;
+    in_work_seconds: number;
+    average_waiting_seconds: number | null;
+    average_in_work_seconds: number | null;
+};
+
+export type EmployeeStatisticsList = {
+    results: Array<EmployeeStatistics>;
+    /**
+     * When the time counter started; earlier time is unknown.
+     */
+    counted_since: string | null;
+};
+
 export type Error = {
     error: ErrorBody;
 };
@@ -580,6 +606,7 @@ export type TaskDetail = {
      * What the interface may offer. Every operation is checked again by the server.
      */
     actions: TaskActions;
+    time: TaskTime;
 };
 
 export type TaskForm = {
@@ -591,6 +618,17 @@ export type TaskForm = {
 
 export type TaskList = {
     results: Array<TaskCard>;
+};
+
+export type TaskTime = {
+    /**
+     * Time on the board before work started (statuses of the kind `new`).
+     */
+    waiting_seconds: number;
+    /**
+     * Time on the board in work (statuses of the kind `active`).
+     */
+    in_work_seconds: number;
 };
 
 /**
@@ -1476,6 +1514,19 @@ export type RequestsSubmitResponses = {
 };
 
 export type RequestsSubmitResponse = RequestsSubmitResponses[keyof RequestsSubmitResponses];
+
+export type StatisticsEmployeesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/statistics/employees';
+};
+
+export type StatisticsEmployeesResponses = {
+    200: EmployeeStatisticsList;
+};
+
+export type StatisticsEmployeesResponse = StatisticsEmployeesResponses[keyof StatisticsEmployeesResponses];
 
 export type StructureHeadData = {
     body?: never;

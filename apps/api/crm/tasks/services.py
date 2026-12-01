@@ -34,7 +34,7 @@ from crm.notifications import services as notifications
 from crm.organization.models import Department, DepartmentMembership
 from crm.projects import services as projects
 from crm.projects.models import Project
-from crm.tasks import policy
+from crm.tasks import policy, timeline
 from crm.tasks.models import (
     Checkpoint,
     Comment,
@@ -97,6 +97,8 @@ def _check_version(task: Task, expected_version: int | None) -> None:
 def _save(task: Task, *fields: str) -> None:
     task.row_version += 1
     task.save(update_fields=[*fields, "row_version", "updated_at"])
+    # Every change of a task goes through here: keep its time counter in step.
+    timeline.sync(task)
 
 
 def _clean_title(raw: str) -> str:
@@ -263,6 +265,7 @@ def create_task(
             due_at=due_at,
             original_due_at=due_at,
         )
+        timeline.sync(task, now=now)
         Checkpoint.objects.bulk_create(
             Checkpoint(task=task, label=label, position=position)
             for position, label in enumerate(checkpoints, start=1)

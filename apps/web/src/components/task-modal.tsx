@@ -4,6 +4,7 @@ import { API_PATHS, type Options, type Status, type TaskDetail } from "@crm/cont
 import { useFormatter, useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
+import { Duration } from "@/components/duration";
 import { Modal } from "@/components/modal";
 import { TaskFormSection } from "@/components/task-form-section";
 import { callApi, uploadFile } from "@/lib/api-client";
@@ -469,6 +470,12 @@ export function TaskModal({
             <dt className="text-muted-foreground">{t("fields.author")}</dt>
             <dd>
               {task.author.name}, {dateTime(task.created_at)}
+            </dd>
+            <dt className="text-muted-foreground">{t("fields.time")}</dt>
+            <dd>
+              {t("timeWaiting")} <Duration seconds={task.time.waiting_seconds} />
+              {" · "}
+              {t("timeInWork")} <Duration seconds={task.time.in_work_seconds} />
             </dd>
           </dl>
 

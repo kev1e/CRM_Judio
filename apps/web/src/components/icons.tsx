@@ -29,6 +29,7 @@ const PATHS = {
       <circle cx="12" cy="15" r="5.5" />
     </>
   ),
+  statistics: <path d="M4.5 19.5h15M7.5 16.5v-5M12 16.5v-9M16.5 16.5v-3" strokeWidth="2.2" />,
   users: (
     <>
       <circle cx="9" cy="8.5" r="3.5" />

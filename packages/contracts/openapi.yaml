@@ -1198,6 +1198,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/statistics/employees:
+    get:
+      operationId: statistics_employees
+      description: |-
+        Work statistics of the people the caller may see (themselves included),
+        counted over the tasks the caller may read.
+      tags:
+      - statistics
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeStatisticsList'
+          description: ''
   /api/v1/structure/head:
     get:
       operationId: structure_head
@@ -2792,6 +2809,56 @@ components:
             $ref: '#/components/schemas/Department'
       required:
       - results
+    EmployeeStatistics:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/Named'
+        completed:
+          type: integer
+        cancelled:
+          type: integer
+        waiting:
+          type: integer
+          description: Not started, on the board now.
+        in_work:
+          type: integer
+          description: In work, on the board now.
+        waiting_seconds:
+          type: integer
+        in_work_seconds:
+          type: integer
+        average_waiting_seconds:
+          type: integer
+          nullable: true
+        average_in_work_seconds:
+          type: integer
+          nullable: true
+      required:
+      - average_in_work_seconds
+      - average_waiting_seconds
+      - cancelled
+      - completed
+      - in_work
+      - in_work_seconds
+      - user
+      - waiting
+      - waiting_seconds
+    EmployeeStatisticsList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmployeeStatistics'
+        counted_since:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the time counter started; earlier time is unknown.
+      required:
+      - counted_since
+      - results
     Error:
       type: object
       properties:
@@ -3754,6 +3821,8 @@ components:
           - $ref: '#/components/schemas/TaskActions'
           description: What the interface may offer. Every operation is checked again
             by the server.
+        time:
+          $ref: '#/components/schemas/TaskTime'
       required:
       - actions
       - assignee
@@ -3777,6 +3846,7 @@ components:
       - project
       - status_id
       - task_type
+      - time
       - title
       - version
     TaskForm:
@@ -3798,6 +3868,19 @@ components:
             $ref: '#/components/schemas/TaskCard'
       required:
       - results
+    TaskTime:
+      type: object
+      properties:
+        waiting_seconds:
+          type: integer
+          description: Time on the board before work started (statuses of the kind
+            `new`).
+        in_work_seconds:
+          type: integer
+          description: Time on the board in work (statuses of the kind `active`).
+      required:
+      - in_work_seconds
+      - waiting_seconds
     TaskTypeEnum:
       enum:
       - task

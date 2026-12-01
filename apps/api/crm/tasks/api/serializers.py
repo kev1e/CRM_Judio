@@ -117,6 +117,34 @@ class TaskActionsSerializer(serializers.Serializer[Any]):
     delete = serializers.BooleanField()
 
 
+class TaskTimeSerializer(serializers.Serializer[Any]):
+    waiting_seconds = serializers.IntegerField(
+        help_text="Time on the board before work started (statuses of the kind `new`)."
+    )
+    in_work_seconds = serializers.IntegerField(
+        help_text="Time on the board in work (statuses of the kind `active`)."
+    )
+
+
+class EmployeeStatisticsSerializer(serializers.Serializer[Any]):
+    user = NamedSerializer()
+    completed = serializers.IntegerField()
+    cancelled = serializers.IntegerField()
+    waiting = serializers.IntegerField(help_text="Not started, on the board now.")
+    in_work = serializers.IntegerField(help_text="In work, on the board now.")
+    waiting_seconds = serializers.IntegerField()
+    in_work_seconds = serializers.IntegerField()
+    average_waiting_seconds = serializers.IntegerField(allow_null=True)
+    average_in_work_seconds = serializers.IntegerField(allow_null=True)
+
+
+class EmployeeStatisticsListSerializer(serializers.Serializer[Any]):
+    results = EmployeeStatisticsSerializer(many=True)
+    counted_since = serializers.DateTimeField(
+        allow_null=True, help_text="When the time counter started; earlier time is unknown."
+    )
+
+
 class TaskDetailSerializer(TaskCardSerializer):
     description = serializers.CharField(allow_blank=True)
     author = NamedSerializer()
@@ -129,6 +157,7 @@ class TaskDetailSerializer(TaskCardSerializer):
     actions = TaskActionsSerializer(
         help_text="What the interface may offer. Every operation is checked again by the server."
     )
+    time = TaskTimeSerializer()
 
 
 class TaskCreateSerializer(serializers.Serializer[Any]):
