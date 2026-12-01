@@ -151,6 +151,21 @@ class UserView(APIView):
             )
         return _no_store(Response(_user_body(user)))
 
+    @extend_schema(
+        operation_id="users_delete",
+        responses={
+            204: None,
+            400: ErrorSerializer,
+            403: ErrorSerializer,
+            404: ErrorSerializer,
+        },
+        tags=["users"],
+    )
+    def delete(self, request: Request, user_id: UUID) -> Response:
+        actor = _actor(request)
+        users.delete_user(actor=actor, user=_get_user(actor, user_id))
+        return _no_store(Response(status=status.HTTP_204_NO_CONTENT))
+
 
 class UserBindingCodeView(APIView):
     """Issues a fresh Telegram binding code; the previous one stops working."""

@@ -180,6 +180,15 @@ class ProjectView(APIView):
             )
         return _respond(actor, project_id)
 
+    @extend_schema(
+        operation_id="projects_delete",
+        responses={204: None, **_ERRORS},
+        tags=["projects"],
+    )
+    def delete(self, request: Request, project_id: UUID) -> Response:
+        services.delete_project(actor=_actor(request), project_id=project_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class ProjectMembersView(APIView):
     @extend_schema(

@@ -923,6 +923,37 @@ export type DepartmentsCreateResponses = {
 
 export type DepartmentsCreateResponse = DepartmentsCreateResponses[keyof DepartmentsCreateResponses];
 
+export type DepartmentsDeleteData = {
+    body?: never;
+    path: {
+        department_id: string;
+    };
+    query?: {
+        /**
+         * The department that takes over the tasks and projects.
+         */
+        transfer_to?: string;
+    };
+    url: '/api/v1/departments/{department_id}';
+};
+
+export type DepartmentsDeleteErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type DepartmentsDeleteError = DepartmentsDeleteErrors[keyof DepartmentsDeleteErrors];
+
+export type DepartmentsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type DepartmentsDeleteResponse = DepartmentsDeleteResponses[keyof DepartmentsDeleteResponses];
+
 export type DepartmentsUpdateData = {
     body?: PatchedDepartmentUpdateRequest;
     path: {
@@ -1183,6 +1214,32 @@ export type ProjectsCreateResponses = {
 };
 
 export type ProjectsCreateResponse = ProjectsCreateResponses[keyof ProjectsCreateResponses];
+
+export type ProjectsDeleteData = {
+    body?: never;
+    path: {
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}';
+};
+
+export type ProjectsDeleteErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type ProjectsDeleteError = ProjectsDeleteErrors[keyof ProjectsDeleteErrors];
+
+export type ProjectsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type ProjectsDeleteResponse = ProjectsDeleteResponses[keyof ProjectsDeleteResponses];
 
 export type ProjectsUpdateData = {
     body?: PatchedProjectUpdateRequest;
@@ -2115,6 +2172,32 @@ export type UsersCreateResponses = {
 };
 
 export type UsersCreateResponse = UsersCreateResponses[keyof UsersCreateResponses];
+
+export type UsersDeleteData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}';
+};
+
+export type UsersDeleteErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type UsersDeleteError = UsersDeleteErrors[keyof UsersDeleteErrors];
+
+export type UsersDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type UsersDeleteResponse = UsersDeleteResponses[keyof UsersDeleteResponses];
 
 export type UsersUpdateData = {
     body?: PatchedUserUpdateRequestRequest;

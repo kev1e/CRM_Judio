@@ -38,20 +38,13 @@ test.describe("sign-in page", () => {
     await expect(page.locator("p[role=alert]")).toBeFocused();
   });
 
-  test("switches the theme and keeps it after a reload", async ({ page }) => {
+  test("is dark whatever the system prefers, with no switch to a light version", async ({
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/login");
-    const html = page.locator("html");
-    await expect(html).not.toHaveClass(/dark/);
-
-    await page.getByRole("button", { name: "Включить тёмную тему" }).click();
-    await expect(html).toHaveClass(/dark/);
-
-    await page.reload();
-    await expect(html).toHaveClass(/dark/);
-
-    await page.getByRole("button", { name: "Включить светлую тему" }).click();
-    await expect(html).not.toHaveClass(/dark/);
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect(page.getByRole("button", { name: /тему/ })).toHaveCount(0);
   });
 
   test("fits a phone screen without sideways scrolling", async ({ page }) => {

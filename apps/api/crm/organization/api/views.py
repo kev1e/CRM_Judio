@@ -2,13 +2,15 @@ from typing import Any, cast
 from uuid import UUID
 
 from django.http import Http404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from crm.common.actors import Actor
+from crm.common.exceptions import DomainError
 from crm.identity.api.serializers import ErrorSerializer
 from crm.identity.models import User
 from crm.organization import services
@@ -116,6 +118,31 @@ class DepartmentView(APIView):
                 actor=actor, department_id=department_id, active=data["is_active"]
             )
         return _respond(actor, department_id)
+
+    @extend_schema(
+        operation_id="departments_delete",
+        parameters=[
+            OpenApiParameter(
+                "transfer_to",
+                OpenApiTypes.UUID,
+                description="The department that takes over the tasks and projects.",
+            )
+        ],
+        responses={204: None, **_ERRORS},
+        tags=["departments"],
+    )
+    def delete(self, request: Request, department_id: UUID) -> Response:
+        actor = _actor(request)
+        _visible(actor, department_id)
+        raw = request.query_params.get("transfer_to")
+        try:
+            transfer_to = UUID(raw) if raw else None
+        except ValueError as error:
+            raise DomainError("invalid_transfer", "No such department to transfer to.") from error
+        services.delete_department(
+            actor=actor, department_id=department_id, transfer_to=transfer_to
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class DepartmentMembersView(APIView):

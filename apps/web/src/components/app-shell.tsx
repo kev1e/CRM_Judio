@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 
 import { Avatar, Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 export type NavKey =
   | "mine"
@@ -65,7 +64,6 @@ export async function AppShell({
             <Avatar name={me.user.display_name} className="size-9 text-xs" />
             <span className="truncate text-sm font-semibold">{me.user.display_name}</span>
           </span>
-          <ThemeToggle />
         </div>
         <nav aria-label={t("label")} className="overflow-x-auto md:overflow-y-auto">
           <ul className="flex gap-1 md:flex-col">

@@ -45,6 +45,9 @@ class User(AbstractBaseUser):
 
     is_active = models.BooleanField(default=True)
     deactivated_at = models.DateTimeField(null=True, blank=True)
+    # A deleted account is gone from every list for good. The row stays only
+    # because old tasks, comments and the audit log name their author.
+    deleted_at = models.DateTimeField(null=True, blank=True)
 
     # Incremented whenever the user's roles or their grants change (D020): anything
     # issued for an older version (sessions, caches, subscriptions) is stale.
@@ -99,6 +102,10 @@ class User(AbstractBaseUser):
                     | Q(is_active=False, deactivated_at__isnull=False)
                 ),
                 name="identity_user_deactivation_consistent",
+            ),
+            models.CheckConstraint(
+                condition=Q(deleted_at__isnull=True) | Q(is_active=False),
+                name="identity_user_deleted_is_inactive",
             ),
         ]
 

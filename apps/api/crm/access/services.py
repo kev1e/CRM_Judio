@@ -157,6 +157,24 @@ def sync_system_role(*, actor: Actor, user: User, role_key: str, should_hold: bo
         )
 
 
+def strip_roles(*, actor: Actor, user: User) -> list[str]:
+    """Take every role from an account that is being deleted. Called by the
+    service that deletes it, inside its transaction and after its own checks."""
+    links = UserRole.objects.filter(user_id=user.pk).select_related("role")
+    keys = sorted(link.role.key for link in links)
+    if keys:
+        links.delete()
+        bump_permissions_version([user.pk])
+        audit.record(
+            actor=actor,
+            action="role.revoked_all",
+            entity_type="user",
+            entity_id=str(user.pk),
+            metadata={"roles": keys},
+        )
+    return keys
+
+
 def is_administrator(user: User) -> bool:
     return UserRole.objects.filter(
         user_id=user.pk,

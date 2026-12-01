@@ -38,7 +38,7 @@ Fast work with minimal buttons and navigation. Favor sensible defaults and progr
 ## i18n & themes
 
 - Russian default; all UI strings sourced from translation catalogs (not hard-coded in JSX); support future locales and locale-aware number/date/money/timezone formatting.
-- Light and dark mode with persistent preference, accessible contrast.
+- One theme, the dark one (D043, 2026-12-01; replaces "light and dark mode"), accessible contrast.
 - Responsive layout for browser; Mini App is a separately optimized form flow.
 
 ## Design review checklist

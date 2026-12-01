@@ -34,7 +34,7 @@ class ProvisionedUser:
 def list_users(*, actor: Actor) -> QuerySet[User]:
     """Accounts the actor may see: all of them, or the members of managed departments."""
     scope = access.require_department_scope(actor, "user.read")
-    accounts = User.objects.order_by("display_name", "crm_login")
+    accounts = User.objects.filter(deleted_at__isnull=True).order_by("display_name", "crm_login")
     if scope.company:
         return accounts
     return accounts.filter(
@@ -154,6 +154,57 @@ def reactivate_user(*, actor: Actor, user: User) -> bool:
         )
     user.is_active, user.deactivated_at = True, None
     return True
+
+
+def delete_user(*, actor: Actor, user: User) -> None:
+    """Delete an employee: the account disappears from every list and cannot
+    come back (owner's decision D043).
+
+    It is deactivated first, by the same rules (open tasks are handed over, the
+    last administrator stays). Then it leaves its departments, projects and
+    roles, loses its Telegram binding and e-mail, and gives its login back, so
+    the name can be used for a new account. The row itself stays, nameable but
+    unreachable: old tasks, comments and the audit log still say who wrote them.
+    """
+    access.require_permission(actor, "user.deactivate", at_least=Scope.COMPANY)
+    if actor.user is not None and actor.user.pk == user.pk:
+        raise DomainError("cannot_delete_self", "You cannot delete your own account.")
+    with transaction.atomic():
+        deactivate_user(actor=actor, user=user)
+        target = User.objects.select_for_update().get(pk=user.pk)
+        if target.deleted_at is not None:
+            return
+        from crm.projects import services as projects
+
+        left_projects = projects.forget_user(actor=actor, user=target)
+        left_departments = organization.forget_user(actor=actor, user=target)
+        access.strip_roles(actor=actor, user=target)
+
+        former_login = target.crm_login
+        target.crm_login = f"deleted-{target.pk.hex}"
+        target.email = None
+        target.email_verified_at = None
+        target.email_verified_by = None
+        target.telegram_user_id = None
+        target.telegram_username = ""
+        target.telegram_bound_at = None
+        target.responsibility = ""
+        target.set_unusable_password()
+        target.deleted_at = timezone.now()
+        target.save()
+        audit.record(
+            actor=actor,
+            action="user.deleted",
+            entity_type="user",
+            entity_id=str(target.pk),
+            metadata={
+                "former_login": former_login,
+                "display_name": target.display_name,
+                "departments_left": left_departments,
+                "projects_left": left_projects,
+            },
+        )
+    user.refresh_from_db()
 
 
 def set_responsibility(*, actor: Actor, user: User, text: str) -> User:

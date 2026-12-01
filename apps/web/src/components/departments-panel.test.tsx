@@ -1,5 +1,5 @@
 import type { Department } from "@crm/contracts";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -151,5 +151,35 @@ describe("DepartmentsPanel", () => {
 
     expect(section("Продажи").queryByRole("combobox")).not.toBeInTheDocument();
     expect(section("Продажи").getByRole("button", { name: "Открыть отдел" })).toBeEnabled();
+  });
+
+  it("deletes a department, handing its work to another one when the server asks", async () => {
+    const user = userEvent.setup();
+    const support: Department = { ...sales, id: "d-support", name: "Поддержка", members: [] };
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({ error: { code: "department_not_empty", message: "x" } }, { status: 400 }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ results: [support] }));
+    renderWithIntl(
+      <DepartmentsPanel initialDepartments={[sales, support]} people={people} canManage />,
+    );
+
+    await user.click(section("Продажи").getByRole("button", { name: "Удалить отдел" }));
+    await user.click(section("Продажи").getByRole("button", { name: "Удалить навсегда" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Выберите отдел");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/v1/departments/d-sales");
+
+    await user.selectOptions(
+      section("Продажи").getByRole("combobox", { name: /Кому передать/ }),
+      "Поддержка",
+    );
+    await user.click(section("Продажи").getByRole("button", { name: "Удалить навсегда" }));
+
+    await waitFor(() => expect(screen.queryByRole("region", { name: /Продажи/ })).toBeNull());
+    const [url, init] = fetchMock.mock.calls[1] ?? [];
+    expect(url).toBe("/api/v1/departments/d-sales?transfer_to=d-support");
+    expect(init?.method).toBe("DELETE");
   });
 });

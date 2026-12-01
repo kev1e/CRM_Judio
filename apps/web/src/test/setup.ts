@@ -9,7 +9,7 @@ afterEach(() => {
   document.documentElement.className = "";
 });
 
-// jsdom has no matchMedia; next-themes needs it to read the OS colour scheme.
+// jsdom has no matchMedia; components that ask about the screen need one.
 Object.defineProperty(window, "matchMedia", {
   writable: true,
   value: vi.fn().mockImplementation((query: string) => ({

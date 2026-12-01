@@ -87,6 +87,9 @@ These are technical parameters or choices that the approved decisions leave open
 | Statistics: what a manager sees of an employee who also works in another department | Only the work in the departments that manager runs | Owner's confirmation |
 | Statistics: how time is measured | Calendar time (nights and weekends included), only while the task is on the board; history before 2026-11-30 is not known | Owner's confirmation |
 | Project zones: who edits them | Whoever runs the project: the manager of its department, and the administrator (D042) | Closed by D042 |
+| D043: who deletes | A project — whoever runs it (managers of its department, the administrator); a department and an employee — the administrator only | Owner's confirmation |
+| D043: a deleted employee in history | The name stays in old tasks, comments and the audit log; everything else about the account is erased | Owner's confirmation |
+| D043: tasks of a deleted department | Go to the department the administrator names; its managers then see them | Owner's confirmation |
 | D042: the emergency administrator account (REC-02) | Uses the same built-in role and therefore also reaches every task; whether it should be narrower is not decided | Production |
 | D042: number of administrators | Not limited by the system; every holder reads everything | Production |
 | Project zones: are participants added to a new project automatically | No. Only placed on the picture by their department once they take part; joining still needs the invitation flow | Owner's confirmation |

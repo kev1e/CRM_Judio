@@ -210,6 +210,56 @@ def set_project_active(*, actor: Actor, project_id: UUID, active: bool) -> Proje
     return project
 
 
+def delete_project(*, actor: Actor, project_id: UUID) -> None:
+    """Delete a project for good (owner's decision D043): the project, its
+    participants, zones and invitations disappear. Its tasks stay where they
+    are and simply stop belonging to a project."""
+    from crm.tasks import services as tasks
+
+    with transaction.atomic():
+        project = _managed(actor, project_id)
+        detached = tasks.detach_from_project(project.pk)
+        _log(
+            actor,
+            "project.deleted",
+            project,
+            name=project.name,
+            participants=project.members.count(),
+            tasks_detached=detached,
+        )
+        project.delete()
+
+
+def count_of_department(department_id: UUID) -> int:
+    return Project.objects.filter(owning_department_id=department_id).count()
+
+
+def move_to_department(*, source: UUID, target: UUID) -> int:
+    """Hand the projects of a department that is being deleted to another one.
+    Called by `organization.delete_department`, which has authorized the actor."""
+    return Project.objects.filter(owning_department_id=source).update(owning_department_id=target)
+
+
+def forget_department(department_id: UUID) -> int:
+    """Nobody takes part in a project on behalf of a department that is gone."""
+    ProjectInvitation.objects.filter(participation_department_id=department_id).delete()
+    removed, _ = ProjectMember.objects.filter(participation_department_id=department_id).delete()
+    return removed
+
+
+def forget_user(*, actor: Actor, user: User) -> int:
+    """Take an account that is being deleted out of every project. Called by
+    the service that deletes the account, inside its transaction."""
+    ProjectInvitation.objects.filter(user_id=user.pk).delete()
+    members = ProjectMember.objects.filter(user_id=user.pk).select_related("project")
+    count = 0
+    for member in members:
+        _log(actor, "project.member_removed", member.project, user_id=str(user.pk))
+        member.delete()
+        count += 1
+    return count
+
+
 # --- Participants -----------------------------------------------------------
 
 
