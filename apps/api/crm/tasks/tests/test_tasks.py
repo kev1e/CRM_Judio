@@ -115,7 +115,8 @@ def actions_on(task: Task) -> list[str]:
 
 def test_built_in_roles_match_the_catalogue(world: World) -> None:
     assert access.effective_grants(world.anna.user) == BASELINE_GRANTS  # type: ignore[arg-type]
-    assert access.effective_grants(world.olga.user) == DEPARTMENT_MANAGER_GRANTS  # type: ignore[arg-type]
+    manager_grants = {**BASELINE_GRANTS, **DEPARTMENT_MANAGER_GRANTS}
+    assert access.effective_grants(world.olga.user) == manager_grants  # type: ignore[arg-type]
     assert access.effective_grants(world.zoya.user) == {**BASELINE_GRANTS, **SUPERUSER_GRANTS}  # type: ignore[arg-type]
     # Q29: the superuser role reads everything and may do nothing more.
     assert SUPERUSER_GRANTS == {"task.read": Scope.COMPANY}

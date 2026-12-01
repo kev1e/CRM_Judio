@@ -1,4 +1,4 @@
-import { API_PATHS, type CompanyHead, type DepartmentList, type UserList } from "@crm/contracts";
+import { API_PATHS, type Structure, type UserList } from "@crm/contracts";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -30,34 +30,33 @@ export default async function StructurePage() {
   if (session.state === "anonymous") {
     redirect("/login");
   }
-  // The API decides who may see departments; without the right the page does not exist.
-  const list =
+  // Every employee sees the whole structure (D044); the API still decides.
+  const structure =
     session.state === "authenticated"
-      ? await fetchJson<DepartmentList>(API_PATHS.departments, cookieHeader)
+      ? await fetchJson<Structure>(API_PATHS.structure, cookieHeader)
       : null;
-  if (session.state !== "authenticated" || list === null) {
+  if (session.state !== "authenticated" || structure === null) {
     notFound();
   }
   const { permissions } = session.me;
-  // Only somebody who sees every account can tell who is in no department.
+  const canManage = permissions["department.manage"] === "company";
+  // Whoever changes the links needs every account to choose from.
   const users =
-    permissions["user.read"] === "company"
+    canManage && permissions["user.read"] === "company"
       ? await fetchJson<UserList>(API_PATHS.users, cookieHeader)
       : null;
-
-  const head = await fetchJson<CompanyHead>(API_PATHS.structureHead, cookieHeader);
-  const canManage = permissions["department.manage"] === "company";
 
   return (
     <AppShell me={session.me} active="structure">
       <main className="flex flex-col gap-6 p-4">
         <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
         <StructureTree
-          initialDepartments={list.results}
+          initialDepartments={structure.departments}
           users={users?.results ?? null}
+          initialUnplaced={structure.unplaced}
           canEdit={permissions["user.update"] === "company"}
           canManage={canManage}
-          initialHead={head ?? { title: "", user: null }}
+          initialHead={structure.head}
         />
       </main>
     </AppShell>

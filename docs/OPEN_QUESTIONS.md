@@ -87,6 +87,7 @@ These are technical parameters or choices that the approved decisions leave open
 | Statistics: what a manager sees of an employee who also works in another department | Only the work in the departments that manager runs | Owner's confirmation |
 | Statistics: how time is measured | Calendar time (nights and weekends included), only while the task is on the board; history before 2026-11-30 is not known | Owner's confirmation |
 | Project zones: who edits them | Whoever runs the project: the manager of its department, and the administrator (D042) | Closed by D042 |
+| D044: what the structure shows to everybody | Name, login, departments, role in the department and the "answers for" note; no e-mail, no Telegram, no tasks | Owner's confirmation |
 | D043: who deletes | A project — whoever runs it (managers of its department, the administrator); a department and an employee — the administrator only | Owner's confirmation |
 | D043: a deleted employee in history | The name stays in old tasks, comments and the audit log; everything else about the account is erased | Owner's confirmation |
 | D043: tasks of a deleted department | Go to the department the administrator names; its managers then see them | Owner's confirmation |

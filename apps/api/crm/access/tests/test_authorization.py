@@ -41,8 +41,13 @@ def test_user_without_roles_has_only_the_employee_baseline(make_user: UserFactor
     actor = Actor.for_user(make_user())
 
     assert services.effective_grants(actor.user) == BASELINE_GRANTS  # type: ignore[arg-type]
-    assert set(BASELINE_GRANTS.values()) == {Scope.OWN}
-    assert all(code.startswith("task.") for code in BASELINE_GRANTS)
+    tasks_only = {
+        code: scope for code, scope in BASELINE_GRANTS.items() if code != "structure.read"
+    }
+    assert set(tasks_only.values()) == {Scope.OWN}
+    assert all(code.startswith("task.") for code in tasks_only)
+    # D044: every employee sees the whole company structure.
+    assert BASELINE_GRANTS["structure.read"] is Scope.COMPANY
     for code in REGISTRY.keys() - BASELINE_GRANTS.keys():
         assert services.scope_for(actor, code) is None
         assert services.has_permission(actor, code, at_least=Scope.OWN) is False
