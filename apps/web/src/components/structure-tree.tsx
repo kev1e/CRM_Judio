@@ -334,6 +334,7 @@ export function StructureTree({
               </option>
             ))}
           </select>
+          <p className="text-left text-xs text-muted-foreground">{t("headAccountHint")}</p>
           <div className="flex justify-center gap-2">
             <button type="submit" disabled={busy} className={buttonClass}>
               {t("save")}
