@@ -90,6 +90,11 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D050: the author of a task set to somebody else | Does not see it afterwards and is not told when it is done (Q02 unchanged) | **Owner's confirmation** |
+| D050: where such a task lands | The assignee's primary department; the author's if the assignee has none | Owner's confirmation |
+| D050: the administrator | Also sets tasks to every department — the role holds every permission (D042), although the owner named only the head of the company | Owner's confirmation |
+| D050: a task through a project | Any participant of a project the author takes part in; the task is linked to that project | Owner's confirmation |
+| D050: priority, bot | An employee's task is always of normal priority; `/task` in the bot stays the manager's | Owner's confirmation |
 | D049: changing somebody else's name, login or picture | Not possible — each person changes only their own; the administrator still resets access by the existing procedures | Owner's confirmation |
 | D049: who sees a picture | Every signed-in employee | Owner's confirmation |
 | D048: what the head of the company does not get | The trash, the audit log, statuses, templates and any change — only reading of tasks, people, departments, projects, bonuses | Owner's confirmation |

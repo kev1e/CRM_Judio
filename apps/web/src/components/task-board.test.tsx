@@ -619,7 +619,9 @@ describe("TaskBoard", () => {
       }
       return Promise.resolve(Response.json({ results: [] }));
     });
-    renderWithIntl(<TaskBoard view="mine" statuses={statuses} initialCards={[]} canCreate />);
+    renderWithIntl(
+      <TaskBoard view="mine" statuses={statuses} initialCards={[]} canCreate canChooseDepartment />,
+    );
 
     await user.click(screen.getByRole("button", { name: "Новая задача" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Новая задача" }));
@@ -639,6 +641,131 @@ describe("TaskBoard", () => {
       assignee_id: "u",
       priority: "normal",
       task_type: "task",
+      due_at: null,
+    });
+  });
+
+  it("lets an employee set a task within their circle, and to another department through a project", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input);
+      if (url === "/api/v1/task-projects?member=true") {
+        return Promise.resolve(Response.json({ results: [{ id: "p", name: "Запуск" }] }));
+      }
+      if (url === "/api/v1/task-assignees") {
+        return Promise.resolve(
+          Response.json({ results: [{ id: "u-boss", name: "Ольга Смирнова" }] }),
+        );
+      }
+      if (url === "/api/v1/task-assignees?project_id=p") {
+        return Promise.resolve(
+          Response.json({ results: [{ id: "u-vera", name: "Вера Лаптева" }] }),
+        );
+      }
+      if (url === "/api/v1/tasks" && init?.method === "POST") {
+        return Promise.resolve(
+          Response.json({ id: "t-3", title: "Макет", task: null }, { status: 201 }),
+        );
+      }
+      return Promise.resolve(Response.json({ results: [] }));
+    });
+    renderWithIntl(<TaskBoard view="mine" statuses={statuses} initialCards={[]} canCreate />);
+
+    // Requests by a template stay with those who create tasks for departments.
+    expect(screen.queryByRole("button", { name: "Заявка по шаблону" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Новая задача" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Новая задача" }));
+    for (const label of ["Ответственный отдел", "Приоритет", "Тип", "Проект (необязательно)"]) {
+      expect(dialog.queryByLabelText(label)).toBeNull();
+    }
+    // Without a project: her own circle only.
+    const assignee = await dialog.findByLabelText("Исполнитель");
+    await within(assignee).findByRole("option", { name: "Ольга Смирнова" });
+    expect(within(assignee).queryByRole("option", { name: "Вера Лаптева" })).toBeNull();
+
+    // Through a project she takes part in: its participants.
+    await user.selectOptions(await dialog.findByLabelText("Через проект"), "Запуск");
+    await within(assignee).findByRole("option", { name: "Вера Лаптева" });
+    await user.type(dialog.getByLabelText("Название"), "Макет");
+    await user.selectOptions(assignee, "Вера Лаптева");
+    await user.click(dialog.getByRole("button", { name: "Создать задачу" }));
+
+    expect(
+      await screen.findByText(/Задача «Макет» создана и передана исполнителю\./),
+    ).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([input]) => String(input));
+    expect(urls).not.toContain("/api/v1/task-departments");
+    const [, init] = fetchMock.mock.calls.find(([, options]) => options?.method === "POST") ?? [];
+    expect(JSON.parse(String(init?.body))).toEqual({
+      title: "Макет",
+      description: "",
+      assignee_id: "u-vera",
+      due_at: null,
+      project_id: "p",
+    });
+  });
+
+  it("lets a manager set a task to the top without naming a department", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input);
+      if (url === "/api/v1/task-departments") {
+        return Promise.resolve(Response.json({ results: [{ id: "d", name: "Продажи" }] }));
+      }
+      if (url === "/api/v1/task-assignees?department_id=d") {
+        return Promise.resolve(
+          Response.json({ results: [{ id: "u-anna", name: "Анна Петрова" }] }),
+        );
+      }
+      if (url === "/api/v1/task-assignees") {
+        return Promise.resolve(
+          Response.json({ results: [{ id: "u-head", name: "Дмитрий Главный" }] }),
+        );
+      }
+      if (url === "/api/v1/tasks" && init?.method === "POST") {
+        return Promise.resolve(
+          Response.json({ id: "t-4", title: "Бюджет", task: null }, { status: 201 }),
+        );
+      }
+      return Promise.resolve(Response.json({ results: [] }));
+    });
+    renderWithIntl(
+      <TaskBoard
+        view="mine"
+        statuses={statuses}
+        initialCards={[]}
+        canCreate
+        canChooseDepartment
+        canSetToAnybody
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Новая задача" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Новая задача" }));
+    // Her own department first, with its people and the manager's fields.
+    await within(await dialog.findByLabelText("Исполнитель")).findByRole("option", {
+      name: "Анна Петрова",
+    });
+    expect(dialog.getByLabelText("Приоритет")).toBeInTheDocument();
+
+    await user.selectOptions(
+      dialog.getByLabelText("Ответственный отдел"),
+      "Руководителям или через проект",
+    );
+    await within(dialog.getByLabelText("Исполнитель")).findByRole("option", {
+      name: "Дмитрий Главный",
+    });
+    expect(dialog.queryByLabelText("Приоритет")).toBeNull();
+    await user.type(dialog.getByLabelText("Название"), "Бюджет");
+    await user.selectOptions(dialog.getByLabelText("Исполнитель"), "Дмитрий Главный");
+    await user.click(dialog.getByRole("button", { name: "Создать задачу" }));
+
+    await screen.findByText(/Задача «Бюджет» создана и передана исполнителю\./);
+    const [, init] = fetchMock.mock.calls.find(([, options]) => options?.method === "POST") ?? [];
+    expect(JSON.parse(String(init?.body))).toEqual({
+      title: "Бюджет",
+      description: "",
+      assignee_id: "u-head",
       due_at: null,
     });
   });

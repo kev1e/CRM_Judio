@@ -65,6 +65,11 @@ export default async function HomePage({
         statuses={statuses?.results ?? []}
         initialCards={tasks?.results ?? []}
         canCreate={Boolean(session.me.permissions["task.create"])}
+        canSetToAnybody={session.me.permissions["task.create"] === "managed_departments"}
+        canChooseDepartment={
+          session.me.permissions["task.create"] === "managed_departments" ||
+          session.me.permissions["task.create"] === "company"
+        }
         initialTaskId={params.task && UUID.test(params.task) ? params.task : undefined}
       />
     </AppShell>

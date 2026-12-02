@@ -1663,14 +1663,19 @@ paths:
   /api/v1/task-assignees:
     get:
       operationId: task_assignees
-      description: Employees a task of the given department may be assigned to (names
-        only).
+      description: |-
+        Whom a task may be assigned to (names only): the people of the given
+        department; or — without one (D050) — the caller's own circle, or the
+        participants of the given project the caller takes part in.
       parameters:
       - in: query
         name: department_id
         schema:
           type: string
-        required: true
+      - in: query
+        name: project_id
+        schema:
+          type: string
       tags:
       - tasks
       security:
@@ -1706,7 +1711,15 @@ paths:
   /api/v1/task-projects:
     get:
       operationId: task_projects
-      description: Open projects a task may be put into by the caller.
+      description: |-
+        Open projects a task may be put into by the caller. With `member=true`:
+        the projects the caller takes part in — through them a task is set to
+        somebody of another department (D050).
+      parameters:
+      - in: query
+        name: member
+        schema:
+          type: boolean
       tags:
       - tasks
       security:
@@ -4380,6 +4393,7 @@ components:
         department_id:
           type: string
           format: uuid
+          nullable: true
         assignee_id:
           type: string
           format: uuid
@@ -4401,7 +4415,6 @@ components:
           default: task
       required:
       - assignee_id
-      - department_id
       - title
     TaskCreated:
       type: object

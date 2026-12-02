@@ -109,9 +109,15 @@ export function TaskBoard({
   initialCards,
   initialTaskId,
   canCreate = false,
+  canChooseDepartment = false,
+  canSetToAnybody = false,
 }: {
   /** Whether to offer "Новая задача" (D037: managers). The API checks again. */
   canCreate?: boolean;
+  /** Creates tasks for departments (a manager and wider), not only "to anybody". */
+  canChooseDepartment?: boolean;
+  /** A department manager: the department list also offers "to anybody". */
+  canSetToAnybody?: boolean;
   view: BoardView;
   statuses: Status[];
   initialCards: TaskCard[];
@@ -219,13 +225,15 @@ export function TaskBoard({
         <h1 className="text-2xl font-semibold tracking-tight">{t(`titles.${view}`)}</h1>
         {isBoard && canCreate ? (
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setRequesting(true)}
-              className="h-10 rounded-lg border border-border bg-muted px-4 text-sm font-medium backdrop-blur hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {t("newRequest")}
-            </button>
+            {canChooseDepartment ? (
+              <button
+                type="button"
+                onClick={() => setRequesting(true)}
+                className="h-10 rounded-lg border border-border bg-muted px-4 text-sm font-medium backdrop-blur hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {t("newRequest")}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setCreating(true)}
@@ -377,7 +385,14 @@ export function TaskBoard({
           onChanged={() => void reload()}
         />
       ) : null}
-      {creating ? <NewTaskDialog onClose={() => setCreating(false)} onCreated={onCreated} /> : null}
+      {creating ? (
+        <NewTaskDialog
+          toAnybody={!canChooseDepartment}
+          offerAnybody={canSetToAnybody}
+          onClose={() => setCreating(false)}
+          onCreated={onCreated}
+        />
+      ) : null}
       {requesting ? (
         <NewRequestDialog onClose={() => setRequesting(false)} onCreated={onCreated} />
       ) : null}
