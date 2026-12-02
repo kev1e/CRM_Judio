@@ -255,10 +255,15 @@ export function NewTaskDialog({
                 </select>
               </label>
             ) : null}
-            {!anybody && projects.length > 0 ? (
+            {anybody ? null : (
               <label className="flex flex-col gap-1 text-sm font-medium">
                 {t("projectLabel")}
-                <select name="project_id" defaultValue="" className={fieldClass}>
+                <select
+                  name="project_id"
+                  defaultValue=""
+                  aria-describedby={projects.length === 0 ? "new-task-no-projects" : undefined}
+                  className={fieldClass}
+                >
                   <option value="">{t("noProject")}</option>
                   {projects.map((project) => (
                     <option key={project.id} value={project.id}>
@@ -266,8 +271,17 @@ export function NewTaskDialog({
                     </option>
                   ))}
                 </select>
+                {/* Always there, so that an empty list explains itself. */}
+                {projects.length === 0 ? (
+                  <span
+                    id="new-task-no-projects"
+                    className="text-xs font-normal text-muted-foreground"
+                  >
+                    {t("noProjectsHint")}
+                  </span>
+                ) : null}
               </label>
-            ) : null}
+            )}
             {anybody ? null : (
               <label className="flex flex-col gap-1 text-sm font-medium">
                 {t("priorityLabel")}
