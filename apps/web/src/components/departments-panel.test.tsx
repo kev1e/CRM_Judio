@@ -182,4 +182,35 @@ describe("DepartmentsPanel", () => {
     expect(url).toBe("/api/v1/departments/d-sales?transfer_to=d-support");
     expect(init?.method).toBe("DELETE");
   });
+
+  it("renames a department and explains a name that is taken", async () => {
+    const user = userEvent.setup();
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({ error: { code: "department_name_taken", message: "x" } }, { status: 400 }),
+      )
+      .mockResolvedValueOnce(Response.json({ ...sales, name: "Отдел продаж" }));
+    renderWithIntl(<DepartmentsPanel initialDepartments={[sales]} people={people} canManage />);
+
+    await user.click(section("Продажи").getByRole("button", { name: "Переименовать" }));
+    const field = section("Продажи").getByLabelText("Новое название отдела");
+    expect(field).toHaveValue("Продажи");
+    await user.clear(field);
+    await user.type(field, "Поддержка");
+    await user.click(section("Продажи").getByRole("button", { name: "Сохранить" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("уже есть");
+    // Refused: the form stays open with what was typed.
+    expect(section("Продажи").getByLabelText("Новое название отдела")).toHaveValue("Поддержка");
+
+    await user.clear(field);
+    await user.type(field, "Отдел продаж");
+    await user.click(section("Продажи").getByRole("button", { name: "Сохранить" }));
+
+    expect(await screen.findByRole("region", { name: /Отдел продаж/ })).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[1] ?? [];
+    expect(url).toBe("/api/v1/departments/d-sales");
+    expect(init?.method).toBe("PATCH");
+    expect(JSON.parse(String(init?.body))).toEqual({ name: "Отдел продаж" });
+    expect(screen.queryByLabelText("Новое название отдела")).toBeNull();
+  });
 });

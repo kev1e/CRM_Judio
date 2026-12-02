@@ -49,6 +49,7 @@ export function DepartmentsPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const createRef = useRef<HTMLFormElement>(null);
 
   async function remove(event: FormEvent<HTMLFormElement>, department: Department) {
@@ -179,6 +180,16 @@ export function DepartmentsPanel({
                 <button
                   type="button"
                   disabled={busy}
+                  onClick={() => setRenaming(renaming === department.id ? null : department.id)}
+                  className={buttonClass}
+                >
+                  {t("rename")}
+                </button>
+              ) : null}
+              {canManage ? (
+                <button
+                  type="button"
+                  disabled={busy}
                   onClick={() => void change(base, "PATCH", { is_active: !department.is_active })}
                   className={buttonClass}
                 >
@@ -196,6 +207,48 @@ export function DepartmentsPanel({
                 </button>
               ) : null}
             </div>
+
+            {renaming === department.id ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const name = String(new FormData(event.currentTarget).get("name") ?? "");
+                  void change(base, "PATCH", { name }).then((ok) => {
+                    if (ok) {
+                      setRenaming(null);
+                    }
+                  });
+                }}
+                className="flex flex-wrap items-end gap-3"
+              >
+                <label className="flex min-w-60 flex-1 flex-col gap-1 text-sm font-medium">
+                  {t("newNameLabel")}
+                  <input
+                    name="name"
+                    required
+                    maxLength={150}
+                    defaultValue={department.name}
+                    autoComplete="off"
+                    className={fieldClass}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                >
+                  {t("save")}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setRenaming(null)}
+                  className={buttonClass}
+                >
+                  {t("cancel")}
+                </button>
+              </form>
+            ) : null}
 
             {deleting === department.id ? (
               <form
