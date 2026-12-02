@@ -4,7 +4,8 @@ import type { Project } from "@crm/contracts";
 import { useTranslations } from "next-intl";
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import { Avatar, Icon } from "@/components/icons";
+import { Avatar } from "@/components/avatar";
+import { Icon } from "@/components/icons";
 import {
   badgePlace,
   buildMap,
@@ -30,7 +31,7 @@ function Faces({ people, max = 4 }: { people: Named[]; max?: number }) {
     <span className="flex items-center -space-x-1.5">
       {shown.map((one) => (
         <span key={one.id} title={one.name} className="rounded-full ring-2 ring-background">
-          <Avatar name={one.name} className="size-7 text-[10px]" />
+          <Avatar name={one.name} userId={one.id} className="size-7 text-[10px]" />
         </span>
       ))}
       {people.length > shown.length ? (
@@ -530,7 +531,7 @@ export function ParticipationMap({
                       className="flex flex-col gap-2 rounded-xl bg-card p-3 text-sm shadow-(--shadow-card)"
                     >
                       <span className="flex items-center gap-2 font-medium">
-                        <Avatar name={one.name} />
+                        <Avatar name={one.name} userId={one.id} />
                         {one.name}
                       </span>
                       <span className="flex flex-wrap gap-1.5">
@@ -568,7 +569,7 @@ export function ParticipationMap({
                   <tr key={one.id} className="border-t border-border">
                     <td className="px-3 py-2">
                       <span className="flex items-center gap-2">
-                        <Avatar name={one.name} />
+                        <Avatar name={one.name} userId={one.id} />
                         {one.name}
                       </span>
                     </td>
@@ -620,7 +621,11 @@ export function ParticipationMap({
                         ) : (
                           department.people.map((one) => (
                             <li key={one.id} className="flex items-center gap-2">
-                              <Avatar name={one.name} className="size-5 text-[9px]" />
+                              <Avatar
+                                name={one.name}
+                                userId={one.id}
+                                className="size-5 text-[9px]"
+                              />
                               {one.name}
                             </li>
                           ))
@@ -671,7 +676,11 @@ export function ParticipationMap({
                           </span>
                           {intersection.people.map((one) => (
                             <span key={one.id} className="flex items-center gap-2">
-                              <Avatar name={one.name} className="size-5 text-[9px]" />
+                              <Avatar
+                                name={one.name}
+                                userId={one.id}
+                                className="size-5 text-[9px]"
+                              />
                               {one.name}
                             </span>
                           ))}

@@ -1,7 +1,11 @@
+from collections.abc import Callable
 from typing import cast
+from uuid import UUID
 
+from django.http import StreamingHttpResponse
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import APIException
 from rest_framework.permissions import AllowAny
@@ -12,15 +16,19 @@ from rest_framework.views import APIView
 from crm.access import services as access
 from crm.common.actors import Actor
 from crm.common.http import client_ip, user_agent
-from crm.identity import auth, password_setup, sessions
+from crm.identity import auth, password_setup, profile, sessions
 from crm.identity.api import cookies
 from crm.identity.api.serializers import (
+    AvatarListSerializer,
+    AvatarUploadSerializer,
     ErrorSerializer,
     LoginProgressSerializer,
     LoginRequestSerializer,
     LoginStartedSerializer,
     MeSerializer,
+    PasswordChangeSerializer,
     PasswordSetupRequestSerializer,
+    ProfileUpdateSerializer,
 )
 from crm.identity.models import Session, User
 
@@ -141,22 +149,141 @@ class MeView(APIView):
         operation_id="auth_me", responses={200: MeSerializer, 401: ErrorSerializer}, tags=["auth"]
     )
     def get(self, request: Request) -> Response:
-        user = cast(User, request.user)
-        session = cast(Session, request.auth)
-        grants = access.effective_grants(user)
-        return _never_cache(
-            Response(
-                {
-                    "user": {
-                        "id": user.pk,
-                        "crm_login": user.crm_login,
-                        "display_name": user.display_name,
-                    },
-                    "session": {"expires_at": session.expires_at},
-                    "permissions": {code: scope.value for code, scope in sorted(grants.items())},
-                }
+        return _me(cast(User, request.user), cast(Session, request.auth))
+
+    @extend_schema(
+        operation_id="profile_update",
+        request=ProfileUpdateSerializer,
+        responses={200: MeSerializer, 400: ErrorSerializer, 401: ErrorSerializer},
+        tags=["auth"],
+    )
+    def patch(self, request: Request) -> Response:
+        """Change one's own name and/or login (D049)."""
+        serializer = ProfileUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = _own(
+            lambda: profile.update(
+                actor=Actor.for_user(cast(User, request.user)),
+                display_name=data.get("display_name"),
+                crm_login=data.get("crm_login"),
+                current_password=data.get("current_password"),
             )
         )
+        return _me(user, cast(Session, request.auth))
+
+
+def _me(user: User, session: Session) -> Response:
+    grants = access.effective_grants(user)
+    return _never_cache(
+        Response(
+            {
+                "user": {
+                    "id": user.pk,
+                    "crm_login": user.crm_login,
+                    "display_name": user.display_name,
+                    "avatar_version": user.avatar_version if user.avatar_key else None,
+                },
+                "session": {"expires_at": session.expires_at},
+                "permissions": {code: scope.value for code, scope in sorted(grants.items())},
+            }
+        )
+    )
+
+
+def _own[T](action: Callable[[], T]) -> T:
+    try:
+        return action()
+    except profile.ThrottledError as exc:
+        raise Throttled(exc.retry_after) from None
+
+
+class PasswordChangeView(APIView):
+    """Change one's own password; the current one is asked again (D049)."""
+
+    @extend_schema(
+        operation_id="profile_change_password",
+        request=PasswordChangeSerializer,
+        responses={204: None, 400: ErrorSerializer, 401: ErrorSerializer, 429: ErrorSerializer},
+        tags=["auth"],
+    )
+    def post(self, request: Request) -> Response:
+        serializer = PasswordChangeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        _own(
+            lambda: profile.change_password(
+                actor=Actor.for_user(cast(User, request.user)),
+                session=cast(Session, request.auth),
+                current_password=data["current_password"],
+                new_password=data["new_password"],
+            )
+        )
+        return _never_cache(Response(status=status.HTTP_204_NO_CONTENT))
+
+
+class OwnAvatarView(APIView):
+    @extend_schema(
+        operation_id="profile_set_avatar",
+        request=AvatarUploadSerializer,
+        responses={200: MeSerializer, 400: ErrorSerializer, 401: ErrorSerializer},
+        tags=["auth"],
+    )
+    def post(self, request: Request) -> Response:
+        serializer = AvatarUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = profile.set_avatar(
+            actor=Actor.for_user(cast(User, request.user)),
+            image_base64=serializer.validated_data["image"],
+        )
+        return _me(user, cast(Session, request.auth))
+
+    @extend_schema(
+        operation_id="profile_remove_avatar",
+        responses={200: MeSerializer, 401: ErrorSerializer},
+        tags=["auth"],
+    )
+    def delete(self, request: Request) -> Response:
+        user = profile.remove_avatar(actor=Actor.for_user(cast(User, request.user)))
+        return _me(user, cast(Session, request.auth))
+
+
+class AvatarListView(APIView):
+    """Who has a picture: the interface asks once and draws initials for the rest."""
+
+    @extend_schema(
+        operation_id="avatars_list",
+        responses={200: AvatarListSerializer, 401: ErrorSerializer},
+        tags=["users"],
+    )
+    def get(self, request: Request) -> Response:
+        found = profile.avatars(actor=Actor.for_user(cast(User, request.user)))
+        rows = [{"id": pk, "version": version} for pk, version in sorted(found.items())]
+        return _never_cache(Response({"results": rows}))
+
+
+class UserAvatarView(APIView):
+    @extend_schema(
+        operation_id="users_avatar",
+        responses={
+            200: OpenApiResponse(OpenApiTypes.BINARY, description="The picture (PNG or JPEG)."),
+            401: ErrorSerializer,
+            404: ErrorSerializer,
+        },
+        tags=["users"],
+    )
+    def get(self, request: Request, user_id: UUID) -> StreamingHttpResponse:
+        chunks, content_type = profile.open_avatar(
+            actor=Actor.for_user(cast(User, request.user)), user_id=user_id
+        )
+        response = StreamingHttpResponse(chunks, content_type=content_type)
+        # Served only as the image type that was checked, never as a page. The
+        # address carries the version, so the browser may keep it.
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+        response["Content-Disposition"] = "inline"
+        response["Cache-Control"] = "private, max-age=86400"
+        return response
 
 
 class LogoutView(APIView):

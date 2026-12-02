@@ -3,7 +3,8 @@
 import type { TaskCard as Card } from "@crm/contracts";
 import { useFormatter, useTranslations } from "next-intl";
 
-import { Avatar, Icon } from "@/components/icons";
+import { Avatar } from "@/components/avatar";
+import { Icon } from "@/components/icons";
 import { isOverdue } from "@/lib/tasks";
 
 const priorityTone: Record<Card["priority"], string> = {
@@ -109,7 +110,7 @@ export function TaskCardView({
         </span>
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate">{card.assignee.name}</span>
-          <Avatar name={card.assignee.name} />
+          <Avatar name={card.assignee.name} userId={card.assignee.id} />
         </span>
       </span>
     </button>

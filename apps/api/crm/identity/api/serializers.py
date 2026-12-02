@@ -24,6 +24,38 @@ class CurrentUserSerializer(serializers.Serializer[Any]):
     id = serializers.UUIDField()
     crm_login = serializers.CharField()
     display_name = serializers.CharField()
+    # Changes with every new picture; null when there is none.
+    avatar_version = serializers.IntegerField(allow_null=True)
+
+
+class ProfileUpdateSerializer(serializers.Serializer[Any]):
+    display_name = serializers.CharField(max_length=150, trim_whitespace=True, required=False)
+    crm_login = serializers.CharField(max_length=64, trim_whitespace=True, required=False)
+    # Needed only when the login changes.
+    current_password = serializers.CharField(
+        max_length=1024, trim_whitespace=False, write_only=True, required=False
+    )
+
+
+class PasswordChangeSerializer(serializers.Serializer[Any]):
+    current_password = serializers.CharField(
+        max_length=1024, trim_whitespace=False, write_only=True
+    )
+    new_password = serializers.CharField(max_length=1024, trim_whitespace=False, write_only=True)
+
+
+class AvatarUploadSerializer(serializers.Serializer[Any]):
+    # A PNG or JPEG, base64. The browser shrinks the picture before sending it.
+    image = serializers.CharField(max_length=420_000, trim_whitespace=True)
+
+
+class AvatarEntrySerializer(serializers.Serializer[Any]):
+    id = serializers.UUIDField()
+    version = serializers.IntegerField()
+
+
+class AvatarListSerializer(serializers.Serializer[Any]):
+    results = AvatarEntrySerializer(many=True)
 
 
 class LoginProgressSerializer(serializers.Serializer[Any]):

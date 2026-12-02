@@ -216,6 +216,7 @@ def test_me_returns_the_user_and_live_permissions(client: APIClient, employee: E
         "id": str(employee.user.pk),
         "crm_login": "anna.petrova",
         "display_name": employee.user.display_name,
+        "avatar_version": None,
     }
     assert body["permissions"] == OWN_TASKS
     assert body["session"]["expires_at"]

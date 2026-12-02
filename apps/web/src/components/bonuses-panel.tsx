@@ -4,7 +4,8 @@ import { API_PATHS, type Bonus, type BonusList, type BonusViewer } from "@crm/co
 import { useFormatter, useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 
-import { Avatar, Icon } from "@/components/icons";
+import { Avatar } from "@/components/avatar";
+import { Icon } from "@/components/icons";
 import { callApi } from "@/lib/api-client";
 
 const ERROR_KEYS = [
@@ -289,7 +290,11 @@ export function BonusesPanel({
                   </td>
                   <td className="px-4 py-3">
                     <span className="flex items-center gap-2">
-                      <Avatar name={bonus.employee.name} className="size-7 text-[0.65rem]" />
+                      <Avatar
+                        name={bonus.employee.name}
+                        userId={bonus.employee.id}
+                        className="size-7 text-[0.65rem]"
+                      />
                       {bonus.employee.name}
                     </span>
                   </td>
@@ -352,7 +357,11 @@ export function BonusesPanel({
                       onChange={(event) => void setSeesAll(viewer, event.currentTarget.checked)}
                       className="size-4 accent-(--primary)"
                     />
-                    <Avatar name={viewer.name} className="size-7 text-[0.65rem]" />
+                    <Avatar
+                      name={viewer.name}
+                      userId={viewer.id}
+                      className="size-7 text-[0.65rem]"
+                    />
                     {viewer.name}
                   </label>
                 </li>

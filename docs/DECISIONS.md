@@ -19,6 +19,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D013 | Employee own analytics, manager managed dept, superuser company; 5 KPIs; visual dashboard builder; Excel/CSV; extensible filters | APPROVED |
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
+| D049 | **Every employee, the administrator included, changes their own name, login, password and picture in the CRM** | APPROVED (2026-12-02, owner) |
 | D048 | **Whoever stands at the top of the company structure reads everything the departments have** — tasks, employees, departments, projects, bonuses — without the administrator role and without changing anything. Replaces "standing at the top grants nothing" | APPROVED (2026-12-02, owner) |
 | D047 | **Telegram: "the task is done" goes to the managers and to whoever set the task; every employee gets a morning list of their open tasks, the most important first** | APPROVED (2026-12-02, owner) |
 | D046 | **Bonuses have a size and a currency (rouble, dollar, euro), can be deleted, and the administrator chooses which managers read the bonuses of every department** | APPROVED (2026-12-01, owner) |
@@ -406,6 +407,16 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-12-02 — D049: one's own profile (owner's request)
+
+The owner: "let personal data be changed through the CRM: name, login, password, avatar — even for the administrator."
+
+- Screen «Мой профиль», opened from the name at the top of the menu. `PATCH /auth/me` (name, login), `POST /auth/me/password`, `POST`/`DELETE /auth/me/avatar`. Everything acts on the signed-in account only; there is no permission to grant and nobody changes somebody else's account this way.
+- **A new login and a new password ask for the current password again**: an open session alone is not enough. Wrong current passwords are slowed down per account (3 free, then 30 s doubling up to 15 min) and audited. The name and the picture need no password.
+- **Password:** the Q13 policy; must differ from the current one; the session it was changed in stays, every other session of the account ends and waiting sign-ins are cancelled. Sign-in still needs the approval in Telegram.
+- **Login:** the Q30 format, unique; the old login is free at once. Audited with before and after.
+- **Picture:** the browser crops the middle of the chosen file to a 256×256 JPEG (which also drops the camera's metadata) and sends it; the server accepts only a PNG or JPEG by signature, up to 300 KB, stores it in the file storage and serves it to any signed-in employee as exactly that image type (`nosniff`, a sandboxing CSP). `GET /avatars` tells the interface who has a picture; everybody else keeps initials. Shown in the menu, on task cards, in statistics, bonuses and the participation map. Deleting an account removes its picture.
+- Provisional, to be confirmed: the picture is visible to every employee; the administrator cannot change another person's name, login or picture here (only the note "answers for"); e-mail is not editable in the profile.
 ### 2026-12-02 — D048: the head of the company reads every department (owner's decision)
 
 The owner: "give the person who stands in «Компания» access to view the information of all departments; do not give him the administrator role; everything the departments have must be open to him."
