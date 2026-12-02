@@ -1,10 +1,13 @@
-import type { Me } from "@crm/contracts";
+import { API_PATHS, type AvatarList, type Me } from "@crm/contracts";
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { EnvironmentBadge } from "@/components/environment-badge";
-import { Avatar, Icon } from "@/components/icons";
+import { Avatar, AvatarsProvider, type AvatarVersions } from "@/components/avatar";
+import { Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
+import { getApiInternalUrl } from "@/lib/env";
 
 export type NavKey =
   | "mine"
@@ -19,13 +22,32 @@ export type NavKey =
   | "departments"
   | "structure"
   | "workflow"
-  | "templates";
+  | "templates"
+  | "profile";
 
 const linkClass =
   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm whitespace-nowrap hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 // Screens whose content lies directly on the scene; the rest sit on a sheet.
 const ON_SCENE: readonly NavKey[] = ["mine", "all", "archive", "trash"];
+
+/** Who has a picture. Without an answer everybody simply gets initials. */
+async function fetchAvatars(): Promise<AvatarVersions> {
+  try {
+    const response = await fetch(new URL(API_PATHS.avatars, getApiInternalUrl()), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(3000),
+      headers: { Accept: "application/json", Cookie: (await cookies()).toString() },
+    });
+    if (!response.ok) {
+      return {};
+    }
+    const list = (await response.json()) as AvatarList;
+    return Object.fromEntries(list.results.map((entry) => [entry.id, entry.version]));
+  } catch {
+    return {};
+  }
+}
 
 /**
  * The frame of every signed-in screen: sections on the left (on a phone, a
@@ -42,8 +64,10 @@ export async function AppShell({
   children: ReactNode;
 }) {
   const t = await getTranslations("nav");
+  const avatars = await fetchAvatars();
   const { permissions } = me;
-  const items: { key: NavKey; href: string; show: boolean }[] = [
+  // The profile is opened from the name at the top, not from this list.
+  const items: { key: Exclude<NavKey, "profile">; href: string; show: boolean }[] = [
     { key: "mine", href: "/", show: true },
     { key: "all", href: "/?view=all", show: permissions["task.read"] !== "own" },
     { key: "archive", href: "/?view=archive", show: true },
@@ -60,45 +84,52 @@ export async function AppShell({
   ];
 
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
-      <aside className="sidebar flex shrink-0 flex-col gap-3 p-3 md:sticky md:top-0 md:h-dvh md:w-60">
-        <div className="flex items-center justify-between gap-2 px-1 py-1">
-          <span className="flex min-w-0 items-center gap-2.5" title={me.user.crm_login}>
-            <Avatar name={me.user.display_name} className="size-9 text-xs" />
-            <span className="truncate text-sm font-semibold">{me.user.display_name}</span>
-          </span>
-        </div>
-        <EnvironmentBadge />
-        <nav aria-label={t("label")} className="overflow-x-auto md:overflow-y-auto">
-          <ul className="flex gap-1 md:flex-col">
-            {items
-              .filter((item) => item.show)
-              .map((item) => (
-                <li key={item.key}>
-                  {/* A full page load on purpose: every screen re-reads the session and the data. */}
-                  <a
-                    href={item.href}
-                    aria-current={item.key === active ? "page" : undefined}
-                    className={`${linkClass} ${item.key === active ? "bg-muted font-medium" : ""}`}
-                  >
-                    <Icon name={item.key} className="size-[18px]" />
-                    {t(item.key)}
-                  </a>
-                </li>
-              ))}
-          </ul>
-        </nav>
-        <div className="md:mt-auto">
-          <LogoutButton />
-        </div>
-      </aside>
-      {ON_SCENE.includes(active) ? (
-        <div className="on-scene min-w-0 flex-1">{children}</div>
-      ) : (
-        <div className="min-w-0 flex-1 p-2 md:p-4">
-          <div className="sheet min-h-full overflow-hidden">{children}</div>
-        </div>
-      )}
-    </div>
+    <AvatarsProvider versions={avatars}>
+      <div className="flex min-h-dvh flex-col md:flex-row">
+        <aside className="sidebar flex shrink-0 flex-col gap-3 p-3 md:sticky md:top-0 md:h-dvh md:w-60">
+          <div className="flex items-center justify-between gap-2 px-1 py-1">
+            <a
+              href="/profile"
+              title={t("profile")}
+              aria-current={active === "profile" ? "page" : undefined}
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Avatar name={me.user.display_name} userId={me.user.id} className="size-9 text-xs" />
+              <span className="truncate text-sm font-semibold">{me.user.display_name}</span>
+            </a>
+          </div>
+          <EnvironmentBadge />
+          <nav aria-label={t("label")} className="overflow-x-auto md:overflow-y-auto">
+            <ul className="flex gap-1 md:flex-col">
+              {items
+                .filter((item) => item.show)
+                .map((item) => (
+                  <li key={item.key}>
+                    {/* A full page load on purpose: every screen re-reads the session and the data. */}
+                    <a
+                      href={item.href}
+                      aria-current={item.key === active ? "page" : undefined}
+                      className={`${linkClass} ${item.key === active ? "bg-muted font-medium" : ""}`}
+                    >
+                      <Icon name={item.key} className="size-[18px]" />
+                      {t(item.key)}
+                    </a>
+                  </li>
+                ))}
+            </ul>
+          </nav>
+          <div className="md:mt-auto">
+            <LogoutButton />
+          </div>
+        </aside>
+        {ON_SCENE.includes(active) ? (
+          <div className="on-scene min-w-0 flex-1">{children}</div>
+        ) : (
+          <div className="min-w-0 flex-1 p-2 md:p-4">
+            <div className="sheet min-h-full overflow-hidden">{children}</div>
+          </div>
+        )}
+      </div>
+    </AvatarsProvider>
   );
 }

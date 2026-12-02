@@ -189,6 +189,14 @@ def delete_user(*, actor: Actor, user: User) -> None:
         target.telegram_username = ""
         target.telegram_bound_at = None
         target.responsibility = ""
+        if target.avatar_key:
+            from crm.files.storage import get_storage
+
+            former_avatar = target.avatar_key
+            transaction.on_commit(lambda: get_storage().delete(former_avatar))
+            target.avatar_key = ""
+            target.avatar_content_type = ""
+            target.avatar_version += 1
         target.set_unusable_password()
         target.deleted_at = timezone.now()
         target.save()

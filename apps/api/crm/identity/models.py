@@ -39,6 +39,13 @@ class User(AbstractBaseUser):
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
 
+    # The employee's own picture (D049): where it lies in the file storage, as
+    # what type it is served, and a counter that changes with every replacement
+    # so that browsers fetch the new one.
+    avatar_key = models.CharField(max_length=100, blank=True, default="")
+    avatar_content_type = models.CharField(max_length=20, blank=True, default="")
+    avatar_version = models.PositiveIntegerField(default=0)
+
     telegram_user_id = models.BigIntegerField(null=True, blank=True, unique=True)
     telegram_username = models.CharField(max_length=64, blank=True)
     telegram_bound_at = models.DateTimeField(null=True, blank=True)
@@ -343,6 +350,8 @@ class ThrottleKind(models.TextChoices):
     ENROLLMENT = "enrollment"  # binding codes tried by one Telegram account
     SETUP_LINK_USE = "setup_use"  # first-password links tried from one address
     SETUP_LINK_ISSUE = "setup_issue"  # first-password links requested for one account
+    # Wrong current passwords typed in one's own profile.
+    PASSWORD_CHECK = "pwd_check"  # noqa: S105 - the name of a counter, not a password
 
 
 class ThrottleCounter(models.Model):

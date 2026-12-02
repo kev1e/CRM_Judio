@@ -187,32 +187,3 @@ export function Icon({ name, className = "size-4" }: { name: IconName; className
     </svg>
   );
 }
-
-/** A round badge with a person's initials, coloured by their name. */
-export function Avatar({
-  name,
-  className = "size-6 text-[10px]",
-}: {
-  name: string;
-  className?: string;
-}) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-  let hash = 0;
-  for (const char of name) {
-    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360;
-  }
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${className}`}
-      style={{ backgroundColor: `hsl(${hash} 45% 45%)` }}
-    >
-      {initials}
-    </span>
-  );
-}

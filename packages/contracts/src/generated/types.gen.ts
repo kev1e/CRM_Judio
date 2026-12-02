@@ -20,6 +20,19 @@ export type AttachmentUploadRequest = {
     file: Blob | File;
 };
 
+export type AvatarEntry = {
+    id: string;
+    version: number;
+};
+
+export type AvatarList = {
+    results: Array<AvatarEntry>;
+};
+
+export type AvatarUploadRequest = {
+    image: string;
+};
+
 export type BindingCode = {
     /**
      * One-time Telegram binding code. Shown once.
@@ -140,6 +153,7 @@ export type CurrentUser = {
     id: string;
     crm_login: string;
     display_name: string;
+    avatar_version: number | null;
 };
 
 export type DeclineRequest = {
@@ -326,6 +340,11 @@ export type ParticipantAdded = {
     project: Project;
 };
 
+export type PasswordChangeRequest = {
+    current_password: string;
+    new_password: string;
+};
+
 export type PasswordSetupRequestRequest = {
     token: string;
 };
@@ -350,6 +369,11 @@ export type PatchedCompanyHeadUpdateRequest = {
 export type PatchedDepartmentUpdateRequest = {
     name?: string;
     is_active?: boolean;
+};
+
+export type PatchedProfileUpdateRequest = {
+    display_name?: string;
+    crm_login?: string;
 };
 
 export type PatchedProjectUpdateRequest = {
@@ -852,6 +876,12 @@ export type PasswordSetupRequestRequestWritable = {
     password: string;
 };
 
+export type PatchedProfileUpdateRequestWritable = {
+    display_name?: string;
+    crm_login?: string;
+    current_password?: string;
+};
+
 export type AuthLoginData = {
     body: LoginRequestRequestWritable;
     path?: never;
@@ -921,6 +951,89 @@ export type AuthMeResponses = {
 
 export type AuthMeResponse = AuthMeResponses[keyof AuthMeResponses];
 
+export type ProfileUpdateData = {
+    body?: PatchedProfileUpdateRequestWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/me';
+};
+
+export type ProfileUpdateErrors = {
+    400: Error;
+    401: Error;
+};
+
+export type ProfileUpdateError = ProfileUpdateErrors[keyof ProfileUpdateErrors];
+
+export type ProfileUpdateResponses = {
+    200: Me;
+};
+
+export type ProfileUpdateResponse = ProfileUpdateResponses[keyof ProfileUpdateResponses];
+
+export type ProfileRemoveAvatarData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/me/avatar';
+};
+
+export type ProfileRemoveAvatarErrors = {
+    401: Error;
+};
+
+export type ProfileRemoveAvatarError = ProfileRemoveAvatarErrors[keyof ProfileRemoveAvatarErrors];
+
+export type ProfileRemoveAvatarResponses = {
+    200: Me;
+};
+
+export type ProfileRemoveAvatarResponse = ProfileRemoveAvatarResponses[keyof ProfileRemoveAvatarResponses];
+
+export type ProfileSetAvatarData = {
+    body: AvatarUploadRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/me/avatar';
+};
+
+export type ProfileSetAvatarErrors = {
+    400: Error;
+    401: Error;
+};
+
+export type ProfileSetAvatarError = ProfileSetAvatarErrors[keyof ProfileSetAvatarErrors];
+
+export type ProfileSetAvatarResponses = {
+    200: Me;
+};
+
+export type ProfileSetAvatarResponse = ProfileSetAvatarResponses[keyof ProfileSetAvatarResponses];
+
+export type ProfileChangePasswordData = {
+    body: PasswordChangeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/me/password';
+};
+
+export type ProfileChangePasswordErrors = {
+    400: Error;
+    401: Error;
+    429: Error;
+};
+
+export type ProfileChangePasswordError = ProfileChangePasswordErrors[keyof ProfileChangePasswordErrors];
+
+export type ProfileChangePasswordResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type ProfileChangePasswordResponse = ProfileChangePasswordResponses[keyof ProfileChangePasswordResponses];
+
 export type AuthPasswordSetupData = {
     body: PasswordSetupRequestRequestWritable;
     path?: never;
@@ -942,6 +1055,25 @@ export type AuthPasswordSetupResponses = {
 };
 
 export type AuthPasswordSetupResponse = AuthPasswordSetupResponses[keyof AuthPasswordSetupResponses];
+
+export type AvatarsListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/avatars';
+};
+
+export type AvatarsListErrors = {
+    401: Error;
+};
+
+export type AvatarsListError = AvatarsListErrors[keyof AvatarsListErrors];
+
+export type AvatarsListResponses = {
+    200: AvatarList;
+};
+
+export type AvatarsListResponse = AvatarsListResponses[keyof AvatarsListResponses];
 
 export type BonusesListData = {
     body?: never;
@@ -2407,6 +2539,31 @@ export type UsersUpdateResponses = {
 };
 
 export type UsersUpdateResponse = UsersUpdateResponses[keyof UsersUpdateResponses];
+
+export type UsersAvatarData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/avatar';
+};
+
+export type UsersAvatarErrors = {
+    401: Error;
+    404: Error;
+};
+
+export type UsersAvatarError = UsersAvatarErrors[keyof UsersAvatarErrors];
+
+export type UsersAvatarResponses = {
+    /**
+     * The picture (PNG or JPEG).
+     */
+    200: Blob | File;
+};
+
+export type UsersAvatarResponse = UsersAvatarResponses[keyof UsersAvatarResponses];
 
 export type UsersBindingCodeData = {
     body?: never;

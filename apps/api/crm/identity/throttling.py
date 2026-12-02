@@ -53,6 +53,7 @@ POLICIES: dict[ThrottleKind, Policy] = {
     ThrottleKind.ENROLLMENT: Policy(5, 30, 15 * 60, 30 * 60),
     ThrottleKind.SETUP_LINK_USE: Policy(5, 30, 15 * 60, 30 * 60),
     ThrottleKind.SETUP_LINK_ISSUE: Policy(3, 60, 15 * 60, 30 * 60),
+    ThrottleKind.PASSWORD_CHECK: Policy(3, 30, 15 * 60, 30 * 60),
 }
 
 

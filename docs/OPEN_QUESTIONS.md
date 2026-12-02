@@ -90,6 +90,8 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D049: changing somebody else's name, login or picture | Not possible — each person changes only their own; the administrator still resets access by the existing procedures | Owner's confirmation |
+| D049: who sees a picture | Every signed-in employee | Owner's confirmation |
 | D047: when the morning list is sent | 09:00 `NOTIFICATION_TIME_ZONE`, Monday–Friday; set in `.env`, not on a screen | Owner's confirmation |
 | D047: who hears "task done" | Managers of the task's department, the author of the task, and the assignee if somebody else completed it | Owner's confirmation |
 | D047: a morning list for managers about their department | Not built: a manager gets only the list of tasks assigned to themselves | Owner's confirmation |

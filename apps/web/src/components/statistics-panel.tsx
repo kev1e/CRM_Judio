@@ -4,7 +4,7 @@ import type { EmployeeStatistics } from "@crm/contracts";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { Duration } from "@/components/duration";
-import { Avatar } from "@/components/icons";
+import { Avatar } from "@/components/avatar";
 
 function Tile({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
@@ -51,7 +51,7 @@ export function StatisticsPanel({
                 id={`statistics-${row.user.id}`}
                 className="flex items-center gap-2.5 text-base font-semibold"
               >
-                <Avatar name={row.user.name} className="size-8 text-xs" />
+                <Avatar name={row.user.name} userId={row.user.id} className="size-8 text-xs" />
                 {row.user.name}
                 {row.user.id === currentUserId ? (
                   <span className="text-sm font-normal text-muted-foreground">({t("you")})</span>
