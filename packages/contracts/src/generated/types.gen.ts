@@ -2018,7 +2018,7 @@ export type TasksListData = {
         /**
          * Default: mine.
          */
-        view?: 'all' | 'archive' | 'mine' | 'trash';
+        view?: 'all' | 'archive' | 'mine' | 'set' | 'trash';
     };
     url: '/api/v1/tasks';
 };

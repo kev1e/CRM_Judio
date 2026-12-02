@@ -19,6 +19,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D013 | Employee own analytics, manager managed dept, superuser company; 5 KPIs; visual dashboard builder; Excel/CSV; extensible filters | APPROVED |
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
+| D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
 | D050 | **Every employee and manager sets tasks within their own circle** — themselves, the people and managers of their own departments, the head of the company — **and to somebody of another department only through a project they both take part in. Only the head of the company sets tasks to every department.** Refines D037 | APPROVED (2026-12-02, owner; corrected the same day) |
 | D049 | **Every employee, the administrator included, changes their own name, login, password and picture in the CRM** | APPROVED (2026-12-02, owner) |
 | D048 | **Whoever stands at the top of the company structure reads everything the departments have** — tasks, employees, departments, projects, bonuses — without the administrator role and without changing anything. Replaces "standing at the top grants nothing" | APPROVED (2026-12-02, owner) |
@@ -408,6 +409,17 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-12-02 — D051: the author follows the task they set (owner's decision)
+
+After D050 an employee could set a task to their manager and then lost sight of it. Asked whether the author should see the tasks they set, read-only, and hear when they are done, the owner answered: "yes, do so".
+
+- `crm.tasks.policy`: for **reading** (`task.read`) the author of a task counts, next to the assignee, the managers of its department and company-wide readers. Everything that follows reading follows it too: comments, attachments (download), the request form, the history shown in the task window.
+- **Nothing else.** No action on the task comes from authorship: not editing, status, deadline, comments, files, reassigning, archiving or deleting. Each still needs its own permission in a scope that covers the task; the task window shows the author no buttons. A deleted task (in the trash) is not shown to the author.
+- A new screen «Поставленные мной» (`GET /tasks?view=set`): open tasks the viewer set to somebody else, as a board that cannot be dragged. Tasks set to oneself stay on «Мои задачи».
+- The "task done" notification (D047) now reaches the author; its link opens «Поставленные мной» for an employee and «Все задачи» for somebody with a wider view.
+- This replaces the sentence of Q02 "the creator does not receive persistent read access from authorship alone" and the line of CLAUDE.md that forbade it. Unchanged: authorship gives no **edit** access; project membership and belonging to a department give nothing.
+- Provisional, to be confirmed: the author cannot comment on the task they set; archived tasks they set appear in their «Архив».
+
 ### 2026-12-02 — D050: who sets tasks to whom (owner's decision, corrected the same day)
 
 First the owner asked that "an employee can set tasks to anybody — their manager, the responsible person of a project, the very top, themselves; the very top may choose any department and any assignee", then corrected it: **"a manager and an employee cannot set tasks to employees of other departments; to others tasks are set only through projects. Only the one who stands in the company sets tasks to all departments."** The rule as built:
@@ -418,7 +430,7 @@ First the owner asked that "an employee can set tasks to anybody — their manag
 - Such a task is an ordinary task of normal priority with an optional deadline. Priority and the "request" type stay with whoever creates tasks for departments (D037, `task.priority`, D040).
 - **A department manager**: for a managed department — as before (D037), its people and themselves, with priority and project; outside it — the same circle-or-project way as everybody, **plus the managers of the other departments** (owner, 2026-12-02: "let a manager give a task to the manager of another department"): such a task lands in that manager's primary department. Their employees are still reached only through a project, and naming another department is refused.
 - **The head of the company** (`company_head`, D048) gets `task.create` company-wide: any department and any active employee as the assignee. The administrator can do the same, because that role holds every permission (D042).
-- **Unchanged, and worth knowing:** setting a task gives no right to read it (Q02, CLAUDE.md "do not grant creator implicit access"). The author of a task set to somebody else does not see it afterwards and gets no "done" message; the screen says so. Changing that is a separate decision.
+- ~~Setting a task gives no right to read it~~ — changed the same day by D051: the author follows the task, read-only.
 - Web: «Новая задача» for everybody. Without the department right the window has title, assignee, «Через проект» (the author's projects; "without a project — own department and the top"), deadline, description. A manager's department list has the extra entry «Руководителям или через проект». «Заявка по шаблону» and the bot's `/task` stay with managers.
 - API: `POST /tasks` without `department_id` (optionally with `project_id`); `GET /task-assignees` without `department_id` lists the circle, with `project_id` — the project's participants; `GET /task-projects?member=true` — the author's projects.
 

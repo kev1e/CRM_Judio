@@ -7,8 +7,11 @@ For a task permission the scopes are cumulative:
   manages (only the task's own department counts, D008);
 * COMPANY — every task.
 
-Being the author, belonging to the task's department or to a project gives
-nothing (Q02). Everything is read from the database on each check (D020).
+**Reading** has one more ground (D051, replaces that part of Q02): whoever set
+a task may read it — the task, its comments, files and form — and nothing more;
+every action on it still needs its own permission in a scope that covers the
+task. Belonging to the task's department or to a project gives nothing.
+Everything is read from the database on each check (D020).
 """
 
 from django.db.models import Q, QuerySet
@@ -30,6 +33,9 @@ def _reach(actor: Actor, code: str) -> Q | None:
     if scope is Scope.COMPANY:
         return Q()
     own = Q(assignee_id=actor.user.pk)
+    if code == READ:
+        # D051: the author follows the tasks they set, read-only.
+        own |= Q(author_id=actor.user.pk)
     if scope is Scope.MANAGED_DEPARTMENTS:
         managed = access.managed_department_ids(actor.user)
         return own | Q(responsible_department_id__in=managed)
@@ -45,6 +51,8 @@ def allowed(actor: Actor, code: str, task: Task) -> bool:
         return True
     if task.assignee_id == actor.user.pk:
         return True
+    if code == READ and task.author_id == actor.user.pk:
+        return True  # D051
     return scope is Scope.MANAGED_DEPARTMENTS and (
         task.responsible_department_id in access.managed_department_ids(actor.user)
     )

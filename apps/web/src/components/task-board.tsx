@@ -66,6 +66,7 @@ function Draggable({
           : undefined
       }
       className={isDragging ? "opacity-80" : undefined}
+      data-draggable={disabled ? "no" : "yes"}
     >
       {children}
     </div>
@@ -135,7 +136,7 @@ export function TaskBoard({
   const [now] = useState(() => new Date());
   // A small movement starts a drag; a plain click still opens the card.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-  const isBoard = view === "mine" || view === "all";
+  const isBoard = view === "mine" || view === "set" || view === "all";
   // Groups of the "in work" statuses the viewer has unfolded (project or department).
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
 
@@ -160,11 +161,13 @@ export function TaskBoard({
     window.history.replaceState(null, "", url);
   }, [openId]);
 
-  async function reload() {
+  async function reload(): Promise<TaskList["results"] | null> {
     const result = await callApi<TaskList>(`${API_PATHS.tasks}?view=${view}`, { method: "GET" });
     if (result.ok) {
       setCards(result.data.results);
+      return result.data.results;
     }
+    return null;
   }
 
   async function move(taskId: string, toStatusId: string) {
@@ -215,8 +218,13 @@ export function TaskBoard({
   function onCreated(created: TaskCreated) {
     setCreating(false);
     setRequesting(false);
-    setNotice(created.task ? null : { kind: "createdForOther", title: created.title });
-    void reload();
+    setNotice(null);
+    void reload().then((list) => {
+      // Set to somebody else: it is not on this screen, so say where it went.
+      if (list !== null && !list.some((card) => card.id === created.id)) {
+        setNotice({ kind: "createdForOther", title: created.title });
+      }
+    });
   }
 
   return (
@@ -328,7 +336,11 @@ export function TaskBoard({
                                 </h3>
                                 {open
                                   ? group.cards.map((card) => (
-                                      <Draggable key={card.id} id={card.id} disabled={false}>
+                                      <Draggable
+                                        key={card.id}
+                                        id={card.id}
+                                        disabled={view === "set"}
+                                      >
                                         <TaskCardView
                                           card={card}
                                           onOpen={setOpenId}
@@ -342,7 +354,7 @@ export function TaskBoard({
                             );
                           })
                         : inColumn.map((card) => (
-                            <Draggable key={card.id} id={card.id} disabled={false}>
+                            <Draggable key={card.id} id={card.id} disabled={view === "set"}>
                               <TaskCardView
                                 card={card}
                                 onOpen={setOpenId}

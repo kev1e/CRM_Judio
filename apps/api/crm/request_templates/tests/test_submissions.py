@@ -246,14 +246,16 @@ def test_offers_list_the_form_and_the_callers_departments(world: World) -> None:
     assert set(for_admin.departments) == {world.sales, world.support}
 
 
-def test_creator_outside_the_department_gets_no_access_to_the_request(world: World) -> None:  # noqa: F811
+def test_creator_outside_the_department_reads_the_request_they_submitted(world: World) -> None:  # noqa: F811
     template = published(world)
 
     task = submit(world, template, actor=world.vera)
 
-    # Q02: creating gives no right to read — neither the task nor its form.
+    # D051: whoever submitted the request reads it and its form; a colleague of
+    # hers who did not submit it still sees nothing.
+    assert submissions.submitted_form(world.vera, task.pk) is not None
     with pytest.raises(DomainError) as error:
-        submissions.submitted_form(world.vera, task.pk)
+        submissions.submitted_form(world.pavel, task.pk)
     assert error.value.code == "task_not_found"
 
 

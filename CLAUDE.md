@@ -13,11 +13,11 @@ You are a principal full-stack engineer and software architect implementing an i
 
 - One company, initially <=20 employees; expandable design, not premature multi-tenancy.
 - YouGile-inspired speed and clarity: minimal clicks/navigation, personal boards, modal task details, separate edit mode, responsive layout in one dark theme (**D043, 2026-12-01: no light version**), Russian default with internationalization-ready architecture.
-- Staff see tasks **only when they are assignees**. Department managers see tasks of departments they *manage*; superusers see tasks across the company. **The administrator has every permission company-wide — all tasks, all projects, all settings (D042, owner's decision 2026-11-27; replaces "admin rights are separate from global visibility").**
+- Staff see tasks **only when they are assignees** — and, read-only, the tasks they set themselves (D051). Department managers see tasks of departments they *manage*; superusers see tasks across the company. **The administrator has every permission company-wide — all tasks, all projects, all settings (D042, owner's decision 2026-11-27; replaces "admin rights are separate from global visibility").**
 - Every task has exactly one responsible department; users can belong to several departments and have several roles.
 - Task/request is one entity with task type; task checklists are checkpoints, completion does **not** change task status.
 - A completed task stays in its column for a month (30 days, configurable) and is then archived automatically; until it is reopened it is read-only (**D041, 2026-11-27, replaces the earlier "immediate automatic archival" of D016**). Manual archive/unarchive action is restricted to authorized manager/superuser where applicable. Archive and soft-delete trash are separate.
-- Author, assignee, and department manager may edit task content **only when they already have permitted read access and appropriate edit permissions**. Changing assignee is reserved for manager/superuser in scope.
+- Whoever set a task may **read** it and is told when it is done (**D051, 2026-12-02**); authorship gives no right to change it. Author, assignee, and department manager may edit task content **only when they already have permitted read access and appropriate edit permissions**. Changing assignee is reserved for manager/superuser in scope.
 - Existing request instances keep the original published template version.
 - Telegram: authorized company employees create requests via bot wizard or Mini App, from supported private/group contexts; no CRM chat viewer, no mirroring group conversations, no request-linked chat transcripts. Telegram bot is also used for notifications and login confirmation.
 - Telegram username is a mutable login label, NOT an identity key. Bind user to immutable Telegram ID. Login: username+password+bot approval; verified email is recovery contact, reset/rebinding via administrator under controlled procedure.
@@ -58,7 +58,7 @@ Code + migrations (if any) + unit/integration/e2e tests + permission-negative ca
 
 ## Approved decisions 2026-11-19
 
-Q01–Q09 and Q30 are APPROVED in `docs/DECISIONS.md`. Read this log before coding record lifecycle. Do not auto-purge Trash, treat cancelled as completed, grant creator implicit access, or silently reassign tasks/statuses. The bundle contains test specifications, not executable application tests.
+Q01–Q09 and Q30 are APPROVED in `docs/DECISIONS.md`. Read this log before coding record lifecycle. Do not auto-purge Trash, treat cancelled as completed, grant the creator anything beyond reading the task they set (D051), or silently reassign tasks/statuses. The bundle contains test specifications, not executable application tests.
 
 ## Approved decisions 2026-11-19 (Q10–Q12)
 Cross-department project invitation must select participation department and validate approving manager or privileged superuser. Telegram first-time binding: admin/authorized manager provisioning + expiring one-time token + private bot verification of numeric ID. Telegram loss: administrator identity verification, revoke old link/challenges, re-enroll, audit; exact verification protocol is not approved. See `docs/DECISIONS.md` and `docs/OPEN_QUESTIONS.md`.

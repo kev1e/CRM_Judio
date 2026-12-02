@@ -193,7 +193,9 @@ def test_department_with_work_needs_an_heir(world: World) -> None:  # noqa: F811
     assert Project.objects.get(pk=project.pk).owning_department == world.support
     # The new department's manager now sees the task; the old one no longer manages.
     assert policy.readable(world.pavel).filter(pk=task.pk).exists()
-    assert not policy.readable(world.olga).filter(pk=task.pk).exists()
+    # Olga set the task, so she still reads it (D051) — and manages it no more.
+    assert policy.readable(world.olga).filter(pk=task.pk).exists()
+    assert not policy.allowed(world.olga, "task.priority", Task.objects.get(pk=task.pk))
     assert policy.readable(world.anna).filter(pk=task.pk).exists()  # still her task
     assert not DepartmentMembership.objects.filter(user_id=uid(world.anna)).exists()
     # Anna took part on behalf of Sales, which is gone.
