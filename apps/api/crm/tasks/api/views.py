@@ -188,38 +188,57 @@ class TaskDepartmentsView(APIView):
 
 
 class TaskProjectsView(APIView):
-    """Open projects a task may be put into by the caller."""
+    """Open projects a task may be put into by the caller. With `member=true`:
+    the projects the caller takes part in — through them a task is set to
+    somebody of another department (D050)."""
 
     @extend_schema(
         operation_id="task_projects",
+        parameters=[OpenApiParameter("member", bool, required=False)],
         responses={200: OptionsSerializer, 403: ErrorSerializer},
         tags=["tasks"],
     )
     def get(self, request: Request) -> Response:
-        projects = services.selectable_projects(_actor(request))
+        actor = _actor(request)
+        if request.query_params.get("member") == "true":
+            projects = services.member_projects(actor)
+        else:
+            projects = services.selectable_projects(actor)
         return _no_store({"results": [{"id": p.pk, "name": p.name} for p in projects]})
 
 
 class TaskAssigneesView(APIView):
     """Whom a task may be assigned to (names only): the people of the given
-    department, or — without one — everybody (D050)."""
+    department; or — without one (D050) — the caller's own circle, or the
+    participants of the given project the caller takes part in."""
 
     @extend_schema(
         operation_id="task_assignees",
-        parameters=[OpenApiParameter("department_id", str, required=False)],
+        parameters=[
+            OpenApiParameter("department_id", str, required=False),
+            OpenApiParameter("project_id", str, required=False),
+        ],
         responses={200: OptionsSerializer, 400: ErrorSerializer},
         tags=["tasks"],
     )
     def get(self, request: Request) -> Response:
+        actor = _actor(request)
         raw = request.query_params.get("department_id")
-        if raw is None:
-            people = services.anybody(_actor(request))
-        else:
+        raw_project = request.query_params.get("project_id")
+        if raw is not None:
             try:
                 department_id = UUID(raw)
             except ValueError:
                 raise DomainError("department_not_found", "No such open department.") from None
-            people = services.eligible_assignees(_actor(request), department_id)
+            people = services.eligible_assignees(actor, department_id)
+        elif raw_project:
+            try:
+                project_id = UUID(raw_project)
+            except ValueError:
+                raise DomainError("project_not_found", "No such open project.") from None
+            people = services.reachable(actor, project_id)
+        else:
+            people = services.reachable(actor)
         return _no_store({"results": [{"id": u.pk, "name": u.display_name} for u in people]})
 
 

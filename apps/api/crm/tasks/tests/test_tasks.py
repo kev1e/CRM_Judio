@@ -26,6 +26,8 @@ from crm.identity import users
 from crm.identity.models import User
 from crm.organization import services as org
 from crm.organization.models import Department
+from crm.projects import services as projects
+from crm.projects.models import Project
 from crm.tasks import policy, services
 from crm.tasks.models import Checkpoint, StatusTransition, Task, TaskStatus
 
@@ -319,31 +321,87 @@ def set_to(world: World, author: Actor, assignee: Actor, **extra: Any) -> Task:
     )
 
 
-def test_employee_sets_a_task_to_anybody(world: World) -> None:
-    # Anna (Sales) → her manager, a colleague of another department, herself.
-    to_manager = set_to(world, world.anna, world.olga)
-    to_other = set_to(world, world.anna, world.pavel)
-    to_self = set_to(world, world.anna, world.anna)
+def shared_project(world: World) -> Project:
+    """A Sales project Anna (Sales) and Vera (Support) both take part in."""
+    project = projects.create_project(
+        actor=world.admin, name="Запуск продукта", department_id=world.sales.pk
+    )
+    for who, department in ((world.anna, world.sales), (world.vera, world.support)):
+        projects.add_participant(
+            actor=world.admin, project_id=project.pk, user_id=uid(who), department_id=department.pk
+        )
+    return project
 
-    # The task lands in the primary department of whoever does it.
-    assert to_manager.responsible_department == world.sales
-    assert to_other.responsible_department == world.support
-    assert to_self.responsible_department == world.sales
-    assert {t.author for t in (to_manager, to_other, to_self)} == {world.anna.user}
-    assert {t.priority for t in (to_manager, to_other, to_self)} == {"normal"}
+
+def test_employee_sets_tasks_within_their_own_circle(
+    world: World, make_employee: EmployeeFactory
+) -> None:
+    head = Actor.for_user(make_employee("dima.head").user)
+    assert head.user is not None
+    org.set_company_head(actor=world.admin, user_id=head.user.pk)
+
+    # Anna (Sales): to her manager, to a colleague, to herself, to the top.
+    to_manager = set_to(world, world.anna, world.olga)
+    to_colleague = set_to(world, world.anna, world.boris)
+    to_self = set_to(world, world.anna, world.anna)
+    to_head = set_to(world, world.anna, head)
+    tasks = (to_manager, to_colleague, to_self, to_head)
+
+    assert {t.responsible_department for t in tasks} == {world.sales}
+    assert {t.author for t in tasks} == {world.anna.user}
+    assert {t.priority for t in tasks} == {"normal"}
+    assert {t.project for t in tasks} == {None}
     event = AuditEvent.objects.filter(action="task.created").latest("occurred_at")
     assert event.metadata["department_chosen"] is False
-
     # The assignee has it on their board; setting a task opens nothing (Q02).
-    assert policy.readable(world.pavel).filter(pk=to_other.pk).exists()
-    assert not policy.readable(world.anna).filter(pk=to_other.pk).exists()
+    assert policy.readable(head).filter(pk=to_head.pk).exists()
     assert not policy.readable(world.anna).filter(pk=to_manager.pk).exists()
     assert policy.readable(world.anna).filter(pk=to_self.pk).exists()
-    # Her own manager sees what she set for herself and for the manager.
-    assert policy.readable(world.olga).filter(pk__in=[to_self.pk, to_manager.pk]).count() == 2
 
-    names = {user.crm_login for user in services.anybody(world.anna)}
-    assert {"anna", "olga", "pavel", "vera", "root.admin"} <= names
+    assert {user.crm_login for user in services.reachable(world.anna)} == {
+        "anna",
+        "boris",
+        "olga",
+        "dima.head",
+    }
+
+
+def test_another_departments_people_are_reached_only_through_a_project(world: World) -> None:
+    # Anna and Olga (Sales) → Pavel and Vera (Support): not without a project.
+    for author, target in ((world.anna, world.vera), (world.olga, world.pavel)):
+        with pytest.raises(DomainError) as error:
+            set_to(world, author, target)
+        assert error.value.code == "assignee_not_reachable"
+    assert not Task.objects.exists()
+
+    project = shared_project(world)
+    assert [p.name for p in services.member_projects(world.anna)] == ["Запуск продукта"]
+    assert {u.crm_login for u in services.reachable(world.anna, project.pk)} == {"anna", "vera"}
+
+    task = set_to(world, world.anna, world.vera, project_id=project.pk)
+    assert task.project == project
+    assert task.responsible_department == world.support  # the assignee's department
+    assert policy.readable(world.vera).filter(pk=task.pk).exists()
+    # Somebody of her own circle may get a task of the project as well.
+    assert set_to(world, world.anna, world.olga, project_id=project.pk).project == project
+
+    # Not a participant of the project: Pavel is not reached through it, and
+    # Olga — who is not in the project — cannot use it at all.
+    with pytest.raises(DomainError) as error:
+        set_to(world, world.anna, world.pavel, project_id=project.pk)
+    assert error.value.code == "assignee_not_reachable"
+    for call_ in (
+        lambda: set_to(world, world.boris, world.vera, project_id=project.pk),
+        lambda: services.reachable(world.boris, project.pk),
+    ):
+        with pytest.raises(DomainError) as error:
+            call_()
+        assert error.value.code == "project_not_found"
+    # A closed project is no way either.
+    projects.set_project_active(actor=world.admin, project_id=project.pk, active=False)
+    with pytest.raises(DomainError) as error:
+        set_to(world, world.anna, world.vera, project_id=project.pk)
+    assert error.value.code == "project_not_found"
 
 
 def test_what_an_employee_may_not_put_into_such_a_task(world: World) -> None:
@@ -356,22 +414,25 @@ def test_what_an_employee_may_not_put_into_such_a_task(world: World) -> None:
     users.deactivate_user(actor=world.admin, user=world.boris.user)
     with pytest.raises(DomainError) as error:
         set_to(world, world.anna, world.boris)
-    assert error.value.code == "assignee_not_eligible"
+    assert error.value.code == "assignee_not_reachable"
     with pytest.raises(PermissionDeniedError):
         set_to(world, world.boris, world.anna)  # a deactivated account sets nothing
     assert not Task.objects.exists()
 
 
-def test_task_to_somebody_without_a_department(
+def test_somebody_in_no_department_sets_tasks_only_to_themselves_and_the_top(
     world: World, make_employee: EmployeeFactory
 ) -> None:
-    head = Actor.for_user(make_employee("dima.head").user)  # in no department
+    head = Actor.for_user(make_employee("dima.head").user)
+    assert head.user is not None
+    org.set_company_head(actor=world.admin, user_id=head.user.pk)
     newcomer = Actor.for_user(make_employee("new.person").user)
 
-    # It goes to the author's department; the head still finds it on their board.
-    task = set_to(world, world.anna, head)
-    assert task.responsible_department == world.sales
-    assert policy.readable(head).filter(pk=task.pk).exists()
+    assert {u.crm_login for u in services.reachable(newcomer)} == {"new.person", "dima.head"}
+    with pytest.raises(DomainError) as error:
+        set_to(world, newcomer, world.anna)
+    assert error.value.code == "assignee_not_reachable"
+    # Neither of them has a department the task could belong to.
     with pytest.raises(DomainError) as error:
         set_to(world, newcomer, head)
     assert error.value.code == "department_required"
@@ -398,15 +459,15 @@ def test_manager_sets_tasks_to_the_department_to_themselves_and_to_the_top(
     assert {to_employee.responsible_department, to_self.responsible_department} == {world.sales}
     assert to_self.assignee == world.olga.user
 
-    # Outside it, the same way as everybody (D050): to the head of the company
-    # and to a manager of another department — without naming a department.
+    # To the head of the company — without naming a department.
     to_head = set_to(world, world.olga, head)
-    to_other = set_to(world, world.olga, world.pavel)
     assert to_head.assignee == head.user
     assert to_head.responsible_department == world.sales  # the head is in no department
-    assert to_other.responsible_department == world.support
     assert policy.readable(head).filter(pk=to_head.pk).exists()
-    # Naming somebody else's department stays closed to her.
+    # Another department stays closed to her, named or not.
+    with pytest.raises(DomainError) as error:
+        set_to(world, world.olga, world.pavel)
+    assert error.value.code == "assignee_not_reachable"
     with pytest.raises(PermissionDeniedError):
         services.create_task(
             actor=world.olga,

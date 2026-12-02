@@ -1947,6 +1947,7 @@ export type TaskAssigneesData = {
     path?: never;
     query?: {
         department_id?: string;
+        project_id?: string;
     };
     url: '/api/v1/task-assignees';
 };
@@ -1979,7 +1980,9 @@ export type TaskDepartmentsResponse = TaskDepartmentsResponses[keyof TaskDepartm
 export type TaskProjectsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        member?: boolean;
+    };
     url: '/api/v1/task-projects';
 };
 

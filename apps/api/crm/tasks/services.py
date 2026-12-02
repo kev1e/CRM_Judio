@@ -31,7 +31,7 @@ from crm.common.actors import Actor
 from crm.common.exceptions import DomainError, PermissionDeniedError
 from crm.identity.models import User
 from crm.notifications import services as notifications
-from crm.organization.models import Department, DepartmentMembership
+from crm.organization.models import CompanyHead, Department, DepartmentMembership
 from crm.projects import services as projects
 from crm.projects.models import Project
 from crm.tasks import policy, timeline
@@ -196,14 +196,59 @@ def assignable_departments(actor: Actor) -> QuerySet[Department]:
     return departments.filter(pk__in=scope.department_ids)
 
 
-def anybody(actor: Actor) -> QuerySet[User]:
-    """D050: everybody a task can be set to by an employee — every active
-    colleague and the employee themselves (names only)."""
-    if actor.user is None or not access.has_permission(actor, "task.create", at_least=Scope.OWN):
-        raise PermissionDeniedError()
+def _everybody() -> QuerySet[User]:
     return User.objects.filter(is_active=True, deleted_at__isnull=True).order_by(
         "display_name", "crm_login"
     )
+
+
+def _own_circle(user: User) -> QuerySet[User]:
+    """D050: the people an employee or a manager sets tasks to without a
+    project — themselves, everybody of their own departments (colleagues and
+    the managers of those departments; for a manager, the managed departments
+    too) and whoever stands at the top of the company."""
+    own_departments = Department.objects.filter(
+        Q(memberships__user_id=user.pk) | Q(managers__user_id=user.pk), is_active=True
+    )
+    head_id = CompanyHead.objects.filter(pk=CompanyHead.SINGLETON_ID).values("user_id")
+    return (
+        _everybody()
+        .filter(
+            Q(pk=user.pk)
+            | Q(pk__in=head_id)
+            | Q(department_memberships__department__in=own_departments)
+            | Q(managed_departments__department__in=own_departments)
+        )
+        .distinct()
+    )
+
+
+def member_projects(actor: Actor) -> QuerySet[Project]:
+    """Open projects the actor takes part in: the only way to set a task to
+    somebody of another department (D050)."""
+    if actor.user is None or not access.has_permission(actor, "task.create", at_least=Scope.OWN):
+        raise PermissionDeniedError()
+    return Project.objects.filter(is_active=True, members__user_id=actor.user.pk).order_by("name")
+
+
+def _member_project(actor: Actor, project_id: UUID) -> Project:
+    project = member_projects(actor).filter(pk=project_id).first()
+    if project is None:
+        # A project the author does not take part in does not exist for this.
+        raise DomainError("project_not_found", "No such open project.")
+    return project
+
+
+def reachable(actor: Actor, project_id: UUID | None = None) -> QuerySet[User]:
+    """Whom the actor may set a task to without naming a department (names
+    only): their own circle, or — through a project they take part in — the
+    participants of that project."""
+    if actor.user is None or not access.has_permission(actor, "task.create", at_least=Scope.OWN):
+        raise PermissionDeniedError()
+    if project_id is None:
+        return _own_circle(actor.user)
+    project = _member_project(actor, project_id)
+    return _everybody().filter(project_memberships__project=project).distinct()
 
 
 def _home_department(assignee: User, author: User) -> Department:
@@ -246,7 +291,7 @@ def eligible_assignees(actor: Actor, department_id: UUID) -> QuerySet[User]:
         return User.objects.none()
     if access.scope_for(actor, "task.create") is Scope.COMPANY:
         # D050: a company-wide author is not bound to the department's people.
-        return anybody(actor)
+        return _everybody()
     return _eligible_users(department_id).order_by("display_name")
 
 
@@ -275,9 +320,13 @@ def create_task(
       anybody with a wider grant) — `department_id` is named, the assignee is one
       of that department's people, the priority and the type are the author's
       choice.
-    * **To anybody** (D050: every employee) — no department is named; the task
-      goes to any active colleague or to the author themselves and lands in the
-      assignee's primary department. It is an ordinary task of normal priority:
+    * **Without naming a department** (D050: every employee and manager) — the
+      task goes to somebody of the author's own circle (themselves, the people
+      and managers of their departments, the head of the company) or, through a
+      project the author takes part in, to a participant of that project; it
+      lands in the assignee's primary department and, when set through a
+      project, belongs to that project. To an employee of another department
+      there is no other way. It is an ordinary task of normal priority:
       the priority stays the manager's to set, requests stay the manager's to
       submit. Setting a task gives the author no right to read it afterwards
       (Q02).
@@ -310,9 +359,21 @@ def create_task(
             else:
                 assignee = _eligible_assignee(department, assignee_id)
         else:
-            assignee = _active_employee(assignee_id)
+            # D050: the own circle, or a participant of a shared project.
+            project = _member_project(actor, project_id) if project_id else None
+            found = reachable(actor, project_id).filter(pk=assignee_id).first()
+            if found is None and project is not None:
+                found = _own_circle(actor.user).filter(pk=assignee_id).first()
+            if found is None:
+                raise DomainError(
+                    "assignee_not_reachable",
+                    "A task to somebody of another department is set through a project "
+                    "you both take part in.",
+                )
+            assignee = found
             department = _home_department(assignee, actor.user)
-        project = _selectable_project(actor, project_id) if project_id else None
+        if managed:
+            project = _selectable_project(actor, project_id) if project_id else None
         first_status = (
             TaskStatus.objects.filter(is_active=True, category=StatusCategory.NEW)
             .order_by("position")

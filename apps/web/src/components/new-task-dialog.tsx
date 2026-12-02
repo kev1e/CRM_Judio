@@ -11,6 +11,7 @@ import { fromLocalInput } from "@/lib/tasks";
 const ERRORS = [
   "invalid_title",
   "assignee_not_eligible",
+  "assignee_not_reachable",
   "department_not_found",
   "project_not_found",
   "validation_error",
@@ -53,9 +54,14 @@ export function NewTaskDialog({
   const [departmentId, setDepartmentId] = useState("");
   const [assignees, setAssignees] = useState<Option[]>([]);
   const [projects, setProjects] = useState<Option[]>([]);
+  // Projects the author takes part in, and the one chosen as the way to
+  // somebody of another department.
+  const [ownProjects, setOwnProjects] = useState<Option[]>([]);
+  const [viaProject, setViaProject] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
-  // No department is named: the task goes to anybody and takes their department.
+  // No department is named: the task goes to somebody of the author's own
+  // circle or, through a project, to a participant of it.
   const anybody = toAnybody || departmentId === ANYBODY;
 
   useEffect(() => {
@@ -92,11 +98,29 @@ export function NewTaskDialog({
   }, [toAnybody]);
 
   useEffect(() => {
+    if (!toAnybody && !offerAnybody) {
+      return;
+    }
+    let active = true;
+    void callApi<Options>(`${API_PATHS.taskProjects}?member=true`, { method: "GET" }).then(
+      (result) => {
+        if (active && result.ok) {
+          setOwnProjects(result.data.results);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [toAnybody, offerAnybody]);
+
+  useEffect(() => {
     if (!anybody && !departmentId) {
       return;
     }
     let active = true;
-    const query = anybody ? "" : `?department_id=${departmentId}`;
+    const viaQuery = viaProject ? `?project_id=${viaProject}` : "";
+    const query = anybody ? viaQuery : `?department_id=${departmentId}`;
     void callApi<Options>(`${API_PATHS.taskAssignees}${query}`, {
       method: "GET",
     }).then((result) => {
@@ -107,7 +131,7 @@ export function NewTaskDialog({
     return () => {
       active = false;
     };
-  }, [departmentId, anybody]);
+  }, [departmentId, anybody, viaProject]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -122,7 +146,9 @@ export function NewTaskDialog({
         assignee_id: String(data.get("assignee_id") ?? ""),
         due_at: fromLocalInput(String(data.get("due_at") ?? "")),
         ...(anybody
-          ? {}
+          ? viaProject
+            ? { project_id: viaProject }
+            : {}
           : {
               department_id: departmentId,
               priority: String(data.get("priority") ?? "normal"),
@@ -209,6 +235,26 @@ export function NewTaskDialog({
                 ))}
               </select>
             </label>
+            {anybody && ownProjects.length > 0 ? (
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                {t("viaProjectLabel")}
+                <select
+                  value={viaProject}
+                  onChange={(event) => {
+                    setAssignees([]);
+                    setViaProject(event.target.value);
+                  }}
+                  className={fieldClass}
+                >
+                  <option value="">{t("viaNoProject")}</option>
+                  {ownProjects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             {!anybody && projects.length > 0 ? (
               <label className="flex flex-col gap-1 text-sm font-medium">
                 {t("projectLabel")}

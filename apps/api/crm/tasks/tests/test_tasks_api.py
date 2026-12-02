@@ -304,8 +304,17 @@ def test_employee_sets_a_task_to_anybody_but_names_no_department(
 
     # D050: without a department — to anybody, the manager included.
     assert anna.get("/api/v1/auth/me").json()["permissions"]["task.create"] == "own"
+    # Her own department's people; Vera is in no department with her.
     names = {row["name"] for row in anna.get("/api/v1/task-assignees").json()["results"]}
-    assert {team[name].user.display_name for name in ("olga", "anna", "boris", "vera")} <= names
+    assert names == {team[name].user.display_name for name in ("olga", "anna", "boris")}
+    assert anna.get("/api/v1/task-projects?member=true").json()["results"] == []
+    outside = {"title": "Чужой", "assignee_id": str(team["vera"].user.pk)}
+    refused = call(anna, "post", "/api/v1/tasks", outside)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (
+        400,
+        "assignee_not_reachable",
+    )
+    assert anna.get("/api/v1/task-assignees?project_id=nope").status_code == 404
     body = {"title": "Согласовать отпуск", "assignee_id": str(team["olga"].user.pk)}
     created = call(anna, "post", "/api/v1/tasks", body)
     assert created.status_code == 201
