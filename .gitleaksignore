@@ -1,0 +1,7 @@
+# Findings of the secret scan that are not secrets. One fingerprint per line:
+# <commit>:<file>:<rule>:<line>.
+#
+# 2026-12-02 — a made-up password used only as test data in the profile tests
+# (later replaced by a value built in code). Not a credential of anything.
+071afdb5127d4891be739500b9e8f9748bf014c5:apps/web/src/components/profile-panel.test.tsx:generic-api-key:143
+071afdb5127d4891be739500b9e8f9748bf014c5:apps/api/crm/identity/tests/test_profile.py:generic-api-key:18
