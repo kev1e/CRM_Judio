@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 // Small line icons drawn here, so the interface carries no icon font or image.
 const PATHS = {
+  set: <path d="M4.5 12h13M13 6.5l5.5 5.5-5.5 5.5" />,
   mine: (
     <>
       <rect x="4" y="3.5" width="16" height="17" rx="3" />

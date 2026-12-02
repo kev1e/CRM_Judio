@@ -441,7 +441,7 @@ describe("TaskBoard", () => {
     renderWithIntl(<TaskBoard view="mine" statuses={statuses} initialCards={[]} />);
 
     expect(screen.queryByRole("button", { name: "Новая задача" })).toBeNull();
-    expect(screen.getByText(/Задачи ставит руководитель отдела/)).toBeInTheDocument();
+    expect(screen.getByText("Задач пока нет.")).toBeInTheDocument();
   });
 
   it("lets a manager delete a comment after a confirmation", async () => {
@@ -768,5 +768,14 @@ describe("TaskBoard", () => {
       assignee_id: "u-head",
       due_at: null,
     });
+  });
+
+  it("shows the tasks set to others as a board that cannot be dragged", () => {
+    renderWithIntl(<TaskBoard view="set" statuses={statuses} initialCards={[card()]} />);
+
+    expect(screen.getByRole("heading", { name: "Поставленные мной" })).toBeInTheDocument();
+    // Columns as on the board, but the cards are only for following.
+    expect(document.querySelectorAll("[data-draggable='no']").length).toBeGreaterThan(0);
+    expect(document.querySelector("[data-draggable='yes']")).toBeNull();
   });
 });

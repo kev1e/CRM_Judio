@@ -1763,6 +1763,7 @@ paths:
           - all
           - archive
           - mine
+          - set
           - trash
         description: 'Default: mine.'
       tags:

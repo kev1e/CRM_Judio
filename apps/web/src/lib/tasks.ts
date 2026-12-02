@@ -1,7 +1,7 @@
 import type { Status, TaskCard } from "@crm/contracts";
 
-export type BoardView = "mine" | "all" | "archive" | "trash";
-export const BOARD_VIEWS: readonly BoardView[] = ["mine", "all", "archive", "trash"];
+export type BoardView = "mine" | "set" | "all" | "archive" | "trash";
+export const BOARD_VIEWS: readonly BoardView[] = ["mine", "set", "all", "archive", "trash"];
 
 export function toBoardView(value: string | undefined): BoardView {
   return (BOARD_VIEWS as readonly string[]).includes(value ?? "") ? (value as BoardView) : "mine";

@@ -141,6 +141,7 @@ def board(actor: Actor, *, view: str) -> QuerySet[Task]:
     """Tasks for one of the screens. The read scope is always applied first.
 
     mine    — active tasks assigned to the actor (the personal board);
+    set     — active tasks the actor set to somebody else (D051: to follow them);
     all     — every active task the actor may see;
     archive — archived tasks (Q24: open to every employee, within their scope);
     trash   — deleted tasks, only where the actor may restore them.
@@ -154,6 +155,10 @@ def board(actor: Actor, *, view: str) -> QuerySet[Task]:
         return tasks.filter(
             assignee_id=actor.user.pk, archived_at__isnull=True, deleted_at__isnull=True
         )
+    if view == "set":
+        return tasks.filter(
+            author_id=actor.user.pk, archived_at__isnull=True, deleted_at__isnull=True
+        ).exclude(assignee_id=actor.user.pk)
     if view == "all":
         return tasks.filter(archived_at__isnull=True, deleted_at__isnull=True)
     if view == "archive":

@@ -86,12 +86,15 @@ def test_outsiders_neither_comment_nor_read(world: World, who: str) -> None:  # 
     assert Comment.objects.count() == 1
 
 
-def test_author_of_the_task_without_access_cannot_comment(world: World) -> None:  # noqa: F811
-    # Q02: authorship gives nothing. Vera (Support) creates a task for Sales.
+def test_author_of_the_task_reads_its_comments_and_does_not_write(world: World) -> None:  # noqa: F811
+    # D051: Vera (Support) set a task for Sales — she follows it, read-only.
     task = make_task(world, author=world.vera)
-    with pytest.raises(DomainError) as error:
+    services.add_comment(actor=world.anna, task_id=task.pk, body="Начала")
+
+    assert [c.body for c in services.comments(world.vera, task)] == ["Начала"]
+    with pytest.raises(PermissionDeniedError):
         services.add_comment(actor=world.vera, task_id=task.pk, body="Как дела?")
-    assert error.value.code == "task_not_found"
+    assert Comment.objects.count() == 1
 
 
 def test_superuser_reads_comments_but_does_not_write(world: World) -> None:  # noqa: F811

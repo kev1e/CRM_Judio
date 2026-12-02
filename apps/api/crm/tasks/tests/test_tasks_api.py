@@ -92,10 +92,8 @@ def test_statuses_describe_the_board_and_its_moves(team: dict[str, Employee]) ->
     assert board["В работе"]["id"] in board["Нужно сделать"]["next_status_ids"]  # type: ignore[operator]
 
 
-def test_creator_who_cannot_read_the_task_gets_only_a_receipt(
-    team: dict[str, Employee], sales: Department
-) -> None:
-    # Q02: Vera (another department) creates a task for Anna.
+def test_creator_follows_the_task_they_set(team: dict[str, Employee], sales: Department) -> None:
+    # D051: Vera (another department) creates a task for Anna and keeps seeing it.
     vera = sign_in(team["vera"])
 
     created = new_task(vera, sales, team["anna"])
@@ -103,9 +101,15 @@ def test_creator_who_cannot_read_the_task_gets_only_a_receipt(
     assert created.status_code == 201
     body = created.json()
     assert body["title"] == "Подготовить предложение"
-    assert body["task"] is None
-    assert vera.get(f"/api/v1/tasks/{body['id']}").status_code == 404
-    assert vera.get("/api/v1/tasks?view=all").json()["results"] == []
+    assert body["task"]["id"] == body["id"]
+    assert not any(body["task"]["actions"].values())  # read-only
+    assert vera.get(f"/api/v1/tasks/{body['id']}").status_code == 200
+    assert [row["id"] for row in vera.get("/api/v1/tasks?view=set").json()["results"]] == [
+        body["id"]
+    ]
+    assert vera.get("/api/v1/tasks?view=mine").json()["results"] == []
+    # A colleague who did not set it still has nothing.
+    assert sign_in(team["boris"]).get("/api/v1/tasks?view=set").json()["results"] == []
 
 
 def test_card_and_detail_carry_what_the_board_needs(
@@ -318,8 +322,8 @@ def test_employee_sets_a_task_to_anybody_but_names_no_department(
     body = {"title": "Согласовать отпуск", "assignee_id": str(team["olga"].user.pk)}
     created = call(anna, "post", "/api/v1/tasks", body)
     assert created.status_code == 201
-    # She set it and may not read it (Q02): the answer says so instead of the task.
-    assert created.json()["task"] is None
+    # D051: she set it, so the answer carries the task — for reading only.
+    assert not any(created.json()["task"]["actions"].values())
     task = Task.objects.get()
     assert (task.assignee, task.author) == (team["olga"].user, team["anna"].user)
     assert task.responsible_department == sales

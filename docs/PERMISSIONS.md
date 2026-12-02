@@ -202,7 +202,7 @@ Catalogue (`task.*`), with cumulative scopes: `own` = tasks assigned to the user
 
 | Permission | Every employee (no role) | Department manager | Superuser role | Administrator role |
 |---|---|---|---|---|
-| `task.read` | own | managed | **company** | — |
+| `task.read` | own, and the tasks one set (D051) | managed | **company** | — |
 | `task.create` | own circle or through a shared project, no department (D050) | yes | — | — |
 | `task.update` (title, description) | own | managed | — | — |
 | `task.status` (incl. completion) | own | managed | — | — |

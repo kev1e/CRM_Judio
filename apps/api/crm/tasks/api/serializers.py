@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from crm.tasks.models import Priority, StatusCategory, TaskType
 
-VIEWS = ["mine", "all", "archive", "trash"]
+VIEWS = ["mine", "set", "all", "archive", "trash"]
 
 
 class StatusSerializer(serializers.Serializer[Any]):

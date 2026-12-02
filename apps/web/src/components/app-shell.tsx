@@ -11,6 +11,7 @@ import { getApiInternalUrl } from "@/lib/env";
 
 export type NavKey =
   | "mine"
+  | "set"
   | "all"
   | "archive"
   | "trash"
@@ -29,7 +30,7 @@ const linkClass =
   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm whitespace-nowrap hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 // Screens whose content lies directly on the scene; the rest sit on a sheet.
-const ON_SCENE: readonly NavKey[] = ["mine", "all", "archive", "trash"];
+const ON_SCENE: readonly NavKey[] = ["mine", "set", "all", "archive", "trash"];
 
 /** Who has a picture. Without an answer everybody simply gets initials. */
 async function fetchAvatars(): Promise<AvatarVersions> {
@@ -69,6 +70,8 @@ export async function AppShell({
   // The profile is opened from the name at the top, not from this list.
   const items: { key: Exclude<NavKey, "profile">; href: string; show: boolean }[] = [
     { key: "mine", href: "/", show: true },
+    // D051: tasks the viewer set to others, to follow them.
+    { key: "set", href: "/?view=set", show: Boolean(permissions["task.create"]) },
     { key: "all", href: "/?view=all", show: permissions["task.read"] !== "own" },
     { key: "archive", href: "/?view=archive", show: true },
     { key: "trash", href: "/?view=trash", show: Boolean(permissions["task.delete"]) },

@@ -171,17 +171,32 @@ def test_visibility_follows_assignee_department_manager_and_superuser(world: Wor
     assert not sees(Actor.system("worker"))
 
 
-def test_the_author_gets_no_access_from_authorship(world: World) -> None:
-    # Q02: Vera asks Sales for something; she receives the task back but cannot open it.
+def test_the_author_reads_the_task_they_set_and_changes_nothing(world: World) -> None:
+    # D051 (replaces that part of Q02): Vera asks Sales for something and follows it.
     task = make_task(world, author=world.vera)
 
     assert task.author == world.vera.user
-    assert not policy.allowed(world.vera, "task.read", task)
+    assert policy.allowed(world.vera, "task.read", task)
+    assert services.get_task(world.vera, task.pk) == task
+    assert set(services.board(world.vera, view="set")) == {task}
+    assert set(services.board(world.vera, view="mine")) == set()
+    # Reading is all: not one action on the task is hers.
+    assert not any(policy.actions(world.vera, task).values())
+    with pytest.raises(PermissionDeniedError):
+        services.update_content(actor=world.vera, task_id=task.pk, title="Другое")
+    with pytest.raises(PermissionDeniedError):
+        services.change_status(actor=world.vera, task_id=task.pk, status_id=status("В работе").pk)
+    # A colleague of hers who did not set it sees nothing, as before.
+    assert not policy.allowed(world.pavel, "task.read", task)
+    # A task set to oneself is on "mine", not on "set by me".
+    own = set_to(world, world.anna, world.anna)
+    assert own not in services.board(world.anna, view="set")
+    # In the trash it is gone for the author too.
+    services.trash_task(actor=world.olga, task_id=task.pk)
     with pytest.raises(DomainError) as error:
         services.get_task(world.vera, task.pk)
     assert error.value.code == "task_not_found"
-    with pytest.raises(DomainError):
-        services.update_content(actor=world.vera, task_id=task.pk, title="Другое")
+    assert set(services.board(world.vera, view="set")) == set()
 
 
 def test_manager_of_one_department_does_not_see_another_even_through_a_shared_employee(
@@ -212,7 +227,8 @@ def test_boards_show_only_what_the_viewer_may_see(world: World) -> None:
 
 
 def test_rights_change_at_once_when_the_manager_is_removed(world: World) -> None:
-    task = make_task(world, assignee=world.boris)
+    # Set by the administrator, so that Olga sees it only as the manager.
+    task = make_task(world, author=world.admin, assignee=world.boris)
     assert services.get_task(world.olga, task.pk) == task
 
     org.remove_manager(actor=world.admin, department_id=world.sales.pk, user_id=uid(world.olga))
@@ -353,10 +369,13 @@ def test_employee_sets_tasks_within_their_own_circle(
     assert {t.project for t in tasks} == {None}
     event = AuditEvent.objects.filter(action="task.created").latest("occurred_at")
     assert event.metadata["department_chosen"] is False
-    # The assignee has it on their board; setting a task opens nothing (Q02).
+    # The assignee has it on their board.
     assert policy.readable(head).filter(pk=to_head.pk).exists()
-    assert not policy.readable(world.anna).filter(pk=to_manager.pk).exists()
-    assert policy.readable(world.anna).filter(pk=to_self.pk).exists()
+    # D051: she follows what she set, read-only.
+    assert policy.readable(world.anna).filter(pk=to_manager.pk).exists()
+    assert not any(policy.actions(world.anna, to_manager).values())
+    assert set(services.board(world.anna, view="set")) == {to_manager, to_colleague, to_head}
+    assert set(services.board(world.anna, view="mine")) == {to_self}
 
     assert {user.crm_login for user in services.reachable(world.anna)} == {
         "anna",

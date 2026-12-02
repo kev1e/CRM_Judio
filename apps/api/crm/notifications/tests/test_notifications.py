@@ -391,7 +391,7 @@ def test_completion_is_announced(world: World) -> None:  # noqa: F811
 
 
 def test_completion_tells_whoever_set_the_task_too(world: World) -> None:  # noqa: F811
-    """D047: the author hears that the task is done — if they may still read it."""
+    """D047, D051: the author hears that the task is done."""
     # The administrator sets a Sales task for Anna; Vera (who creates tasks for
     # any department without seeing them, Q02) sets another one.
     by_admin = make_task(world, author=world.admin)
@@ -410,9 +410,10 @@ def test_completion_tells_whoever_set_the_task_too(world: World) -> None:  # noq
     ]
     assert outbox(task=by_vera) == [
         ("task_completed", "olga", "sent"),
-        ("task_completed", "vera", "skipped"),  # she may not read the task
+        ("task_completed", "vera", "sent"),  # D051: the author follows the task
     ]
-    assert Notification.objects.get(task=by_vera, recipient=world.vera.user).reason == "no_access"
+    told = next(m for m in FakeGateway.messages if m.chat_id == chat(world.vera))
+    assert told.url.endswith(f"/?view=set&task={by_vera.pk}")  # her "set by me" list
 
 
 def test_manager_completing_a_task_tells_the_assignee(world: World) -> None:  # noqa: F811

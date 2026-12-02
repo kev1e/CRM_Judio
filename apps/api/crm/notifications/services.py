@@ -28,6 +28,8 @@ from django.db import IntegrityError, transaction
 from django.db.models import Case, F, IntegerField, QuerySet, Value, When
 from django.utils import timezone
 
+from crm.access import services as access
+from crm.access.permissions import Scope
 from crm.common.actors import Actor
 from crm.identity.models import User
 from crm.notifications.models import Kind, Notification, Status
@@ -286,7 +288,17 @@ def _task_message(notification: Notification, recipient: User, task: Task) -> tu
     if task.archived_at is not None:
         view = "view=archive&"
     else:
-        view = "" if task.assignee_id == recipient.pk else "view=all&"
+        if task.assignee_id == recipient.pk:
+            view = ""
+        elif (
+            task.author_id == recipient.pk
+            and access.scope_for(Actor.for_user(recipient), policy.READ) is Scope.OWN
+        ):
+            # D051: an employee finds a task they set in "set by me"; a manager
+            # or anybody with a wider view — among all tasks, as before.
+            view = "view=set&"
+        else:
+            view = "view=all&"
     return text, f"{settings.WEB_PUBLIC_URL}/?{view}task={task.pk}"
 
 
