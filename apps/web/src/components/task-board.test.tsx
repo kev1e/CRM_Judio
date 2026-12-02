@@ -750,7 +750,7 @@ describe("TaskBoard", () => {
 
     await user.selectOptions(
       dialog.getByLabelText("Ответственный отдел"),
-      "Руководству или через проект",
+      "Руководителям или через проект",
     );
     await within(dialog.getByLabelText("Исполнитель")).findByRole("option", {
       name: "Дмитрий Главный",

@@ -367,8 +367,13 @@ def test_employee_sets_tasks_within_their_own_circle(
 
 
 def test_another_departments_people_are_reached_only_through_a_project(world: World) -> None:
-    # Anna and Olga (Sales) → Pavel and Vera (Support): not without a project.
-    for author, target in ((world.anna, world.vera), (world.olga, world.pavel)):
+    # Sales → Support: not without a project. Neither an employee to anybody
+    # there, nor a manager to an employee there.
+    for author, target in (
+        (world.anna, world.vera),
+        (world.anna, world.pavel),
+        (world.olga, world.vera),
+    ):
         with pytest.raises(DomainError) as error:
             set_to(world, author, target)
         assert error.value.code == "assignee_not_reachable"
@@ -464,9 +469,20 @@ def test_manager_sets_tasks_to_the_department_to_themselves_and_to_the_top(
     assert to_head.assignee == head.user
     assert to_head.responsible_department == world.sales  # the head is in no department
     assert policy.readable(head).filter(pk=to_head.pk).exists()
-    # Another department stays closed to her, named or not.
+    # Manager to manager, across departments: the task lands in his department.
+    to_manager = set_to(world, world.olga, world.pavel)
+    assert to_manager.responsible_department == world.support
+    assert policy.readable(world.pavel).filter(pk=to_manager.pk).exists()
+    assert {u.crm_login for u in services.reachable(world.olga)} == {
+        "olga",
+        "anna",
+        "boris",
+        "pavel",
+        "dima.head",
+    }
+    # His employees, and naming his department, stay closed to her.
     with pytest.raises(DomainError) as error:
-        set_to(world, world.olga, world.pavel)
+        set_to(world, world.olga, world.vera)
     assert error.value.code == "assignee_not_reachable"
     with pytest.raises(PermissionDeniedError):
         services.create_task(

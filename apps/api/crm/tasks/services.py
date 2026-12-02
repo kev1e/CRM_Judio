@@ -206,21 +206,22 @@ def _own_circle(user: User) -> QuerySet[User]:
     """D050: the people an employee or a manager sets tasks to without a
     project — themselves, everybody of their own departments (colleagues and
     the managers of those departments; for a manager, the managed departments
-    too) and whoever stands at the top of the company."""
+    too) and whoever stands at the top of the company. A department manager
+    additionally reaches the managers of the other departments."""
     own_departments = Department.objects.filter(
         Q(memberships__user_id=user.pk) | Q(managers__user_id=user.pk), is_active=True
     )
     head_id = CompanyHead.objects.filter(pk=CompanyHead.SINGLETON_ID).values("user_id")
-    return (
-        _everybody()
-        .filter(
-            Q(pk=user.pk)
-            | Q(pk__in=head_id)
-            | Q(department_memberships__department__in=own_departments)
-            | Q(managed_departments__department__in=own_departments)
-        )
-        .distinct()
+    circle = (
+        Q(pk=user.pk)
+        | Q(pk__in=head_id)
+        | Q(department_memberships__department__in=own_departments)
+        | Q(managed_departments__department__in=own_departments)
     )
+    if access.managed_department_ids(user):
+        # Manager to manager, across departments (owner, 2026-12-02).
+        circle |= Q(managed_departments__department__is_active=True)
+    return _everybody().filter(circle).distinct()
 
 
 def member_projects(actor: Actor) -> QuerySet[Project]:
