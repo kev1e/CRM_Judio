@@ -665,15 +665,6 @@ def test_administrator_names_the_top_of_the_structure_and_attaches_an_account(
     assert org.company_head(actor=admin_actor).user is None
 
 
-def test_standing_at_the_top_gives_no_rights(admin_actor: Actor, employee: Employee) -> None:
-    before = access.effective_grants(employee.user)
-    org.set_company_head(actor=admin_actor, title="Директор", user_id=employee.user.pk)
-
-    assert access.effective_grants(employee.user) == before
-    with pytest.raises(PermissionDeniedError):
-        org.company_head(actor=Actor.for_user(employee.user))
-
-
 def test_the_top_refuses_bad_values(
     admin_actor: Actor, make_user: UserFactory, administrator: User
 ) -> None:
@@ -769,3 +760,101 @@ def test_structure_is_closed_to_outsiders(
         org.structure(actor=Actor.for_user(former.user))
     with pytest.raises(PermissionDeniedError):
         org.structure(actor=Actor.system("worker"))
+
+
+# --- The head of the company reads everything (D048) --------------------------
+
+
+def test_head_of_the_company_reads_every_department_and_changes_nothing(
+    admin_actor: Actor,
+    make_employee: EmployeeFactory,
+    sales: Department,
+    support: Department,
+    manager: Employee,
+) -> None:
+    from datetime import date
+    from decimal import Decimal
+
+    from crm.access.permissions import COMPANY_HEAD_GRANTS
+    from crm.bonuses import services as bonuses
+    from crm.projects import services as projects
+    from crm.tasks import policy
+    from crm.tasks import services as tasks
+
+    anna = make_employee("anna")
+    org.add_member(actor=admin_actor, department_id=sales.pk, user_id=anna.user.pk)
+    head = make_employee("dima.head")  # in no department, holds no role
+    actor = Actor.for_user(head.user)
+    task = tasks.create_task(
+        actor=Actor.for_user(manager.user),
+        title="Отчёт",
+        department_id=sales.pk,
+        assignee_id=anna.user.pk,
+    )
+    project = projects.create_project(actor=admin_actor, name="Сайт", department_id=support.pk)
+    bonuses.award(
+        actor=admin_actor,
+        employee_id=anna.user.pk,
+        awarded_on=date(2026, 11, 20),
+        reason="За отчёт",
+        amount=Decimal(100),
+        currency="RUB",
+    )
+    assert not policy.readable(actor).exists()
+    assert not projects.visible_projects(actor).exists()
+
+    org.set_company_head(actor=admin_actor, user_id=head.user.pk)
+
+    assert access.effective_grants(head.user) == {**BASELINE_GRANTS, **COMPANY_HEAD_GRANTS}
+    assert list(policy.readable(actor)) == [task]
+    assert list(projects.visible_projects(actor)) == [project]
+    assert bonuses.visible(actor).count() == 1
+    assert org.visible_departments(actor=actor).count() == 2
+    assert users.list_users(actor=actor).filter(pk=anna.user.pk).exists()
+    assert AuditEvent.objects.filter(action="role.assigned", metadata__role="company_head").exists()
+
+    # Reading is all. Nothing can be changed, given or removed by it.
+    with pytest.raises(PermissionDeniedError):
+        tasks.archive_task(actor=actor, task_id=task.pk)
+    with pytest.raises(PermissionDeniedError):
+        tasks.create_task(
+            actor=actor, title="Новая", department_id=sales.pk, assignee_id=anna.user.pk
+        )
+    with pytest.raises(PermissionDeniedError):
+        projects.rename_project(actor=actor, project_id=project.pk, name="Другое")
+    assert not bonuses.can_award(actor)
+    with pytest.raises(PermissionDeniedError):
+        org.create_department(actor=actor, name="Свой отдел")
+    with pytest.raises(PermissionDeniedError):
+        users.deactivate_user(actor=actor, user=anna.user)
+
+    client = sign_in(head)
+    assert client.get("/api/v1/departments").status_code == 200
+    assert client.get("/api/v1/users").status_code == 200
+    assert len(client.get("/api/v1/projects").json()["results"]) == 1
+    assert client.get("/api/v1/projects").json()["results"][0]["can_manage"] is False
+
+
+def test_the_role_follows_whoever_stands_at_the_top(
+    admin_actor: Actor, make_employee: EmployeeFactory, sales: Department
+) -> None:
+    from crm.tasks import policy
+
+    first, second = make_employee("first.head"), make_employee("second.head")
+    org.set_company_head(actor=admin_actor, user_id=first.user.pk)
+    org.set_company_head(actor=admin_actor, title="Директор")  # the caption alone changes nothing
+    assert first.user.role_links.filter(role__key="company_head").exists()
+
+    org.set_company_head(actor=admin_actor, user_id=second.user.pk)
+    assert not first.user.role_links.filter(role__key="company_head").exists()
+    assert second.user.role_links.filter(role__key="company_head").exists()
+    assert access.effective_grants(first.user) == BASELINE_GRANTS
+
+    org.set_company_head(actor=admin_actor, user_id=None)
+    assert not second.user.role_links.exists()
+    assert not policy.readable(Actor.for_user(second.user)).exists()
+
+    # A deleted account leaves the top and loses the role with it.
+    org.set_company_head(actor=admin_actor, user_id=first.user.pk)
+    users.delete_user(actor=admin_actor, user=first.user)
+    assert not first.user.role_links.exists()

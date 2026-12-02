@@ -22,6 +22,7 @@ from django.db.models import QuerySet
 from crm.access import services as access
 from crm.access.permissions import (
     BONUS_VIEWER_ROLE_KEY,
+    COMPANY_HEAD_ROLE_KEY,
     DEPARTMENT_MANAGER_ROLE_KEY,
     Scope,
 )
@@ -383,7 +384,10 @@ def forget_user(*, actor: Actor, user: User) -> int:
     memberships = DepartmentMembership.objects.filter(user_id=user.pk)
     member_ids = [str(pk) for pk in memberships.values_list("department_id", flat=True)]
     memberships.delete()
-    CompanyHead.objects.filter(user_id=user.pk).update(user=None)
+    if CompanyHead.objects.filter(user_id=user.pk).update(user=None):
+        access.sync_system_role(
+            actor=actor, user=user, role_key=COMPANY_HEAD_ROLE_KEY, should_hold=False
+        )
     access.bump_permissions_version([user.pk])
     if managed_ids or member_ids:
         audit.record(
@@ -531,7 +535,9 @@ def set_company_head(
 ) -> CompanyHead:
     """Change the caption at the top of the structure and/or the account attached to it.
 
-    Only a picture of the company: the attached person gets no right from it.
+    D048: the attached account reads everything the departments have (the
+    built-in `company_head` role). The role follows the account: it is taken
+    from the previous one and given to the new one in the same transaction.
     """
     _require_manage(actor)
     with transaction.atomic():
@@ -544,11 +550,21 @@ def set_company_head(
             if len(clean) > HEAD_TITLE_MAX_LENGTH:
                 raise DomainError("invalid_head_title", "The caption is too long.")
             head.title = clean
+        previous = head.user
         if not isinstance(user_id, _Keep):
             head.user = None if user_id is None else _active_user(user_id)
         after = {"title": head.title, "user_id": str(head.user_id) if head.user_id else None}
         if after != before:
             head.save()
+            if after["user_id"] != before["user_id"]:
+                for holder, should_hold in ((previous, False), (head.user, True)):
+                    if holder is not None:
+                        access.sync_system_role(
+                            actor=actor,
+                            user=holder,
+                            role_key=COMPANY_HEAD_ROLE_KEY,
+                            should_hold=should_hold,
+                        )
             audit.record(
                 actor=actor,
                 action="structure.head_changed",
