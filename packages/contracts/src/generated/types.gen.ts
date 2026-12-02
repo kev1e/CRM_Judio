@@ -641,7 +641,7 @@ export type TaskCard = {
 export type TaskCreateRequest = {
     title: string;
     description?: string;
-    department_id: string;
+    department_id?: string | null;
     assignee_id: string;
     priority?: PriorityEnum;
     due_at?: string | null;
@@ -1945,8 +1945,8 @@ export type StructureHeadUpdateResponse = StructureHeadUpdateResponses[keyof Str
 export type TaskAssigneesData = {
     body?: never;
     path?: never;
-    query: {
-        department_id: string;
+    query?: {
+        department_id?: string;
     };
     url: '/api/v1/task-assignees';
 };

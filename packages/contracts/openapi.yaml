@@ -1663,14 +1663,14 @@ paths:
   /api/v1/task-assignees:
     get:
       operationId: task_assignees
-      description: Employees a task of the given department may be assigned to (names
-        only).
+      description: |-
+        Whom a task may be assigned to (names only): the people of the given
+        department, or — without one — everybody (D050).
       parameters:
       - in: query
         name: department_id
         schema:
           type: string
-        required: true
       tags:
       - tasks
       security:
@@ -4380,6 +4380,7 @@ components:
         department_id:
           type: string
           format: uuid
+          nullable: true
         assignee_id:
           type: string
           format: uuid
@@ -4401,7 +4402,6 @@ components:
           default: task
       required:
       - assignee_id
-      - department_id
       - title
     TaskCreated:
       type: object

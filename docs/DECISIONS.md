@@ -19,6 +19,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D013 | Employee own analytics, manager managed dept, superuser company; 5 KPIs; visual dashboard builder; Excel/CSV; extensible filters | APPROVED |
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
+| D050 | **Every employee sets a task to anybody** — a colleague, their own manager, the head of the company, themselves; **the head of the company names any department and any assignee.** Refines D037 | APPROVED (2026-12-02, owner) |
 | D049 | **Every employee, the administrator included, changes their own name, login, password and picture in the CRM** | APPROVED (2026-12-02, owner) |
 | D048 | **Whoever stands at the top of the company structure reads everything the departments have** — tasks, employees, departments, projects, bonuses — without the administrator role and without changing anything. Replaces "standing at the top grants nothing" | APPROVED (2026-12-02, owner) |
 | D047 | **Telegram: "the task is done" goes to the managers and to whoever set the task; every employee gets a morning list of their open tasks, the most important first** | APPROVED (2026-12-02, owner) |
@@ -48,7 +49,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D040 | **Requests by template are submitted by managers** (not by every employee). Refines D006 and Q21 in line with D037 | APPROVED (2026-11-26) |
 | D039 | Task attachments are stored in **object storage** (S3-compatible), not on the VPS disk. Supersedes the storage location of Q16; the other parts of Q16 (allowed formats, 100 MB per file, no mandatory antivirus) stand. The provider, its jurisdiction and backup arrangements are OPEN | APPROVED (2026-11-26) |
 | D038 | **Comments can be deleted, by the manager** of the task's responsible department. The author alone cannot delete. **No time limit** for editing one's own comment | APPROVED (2026-11-26) |
-| D037 | **A manager creates tasks; the assignee may be a manager or an employee.** Replaces the provisional rule "any employee creates a task for any department" | APPROVED (2026-11-26) |
+| D037 | **A manager creates tasks; the assignee may be a manager or an employee** (**since D050, 2026-12-02: every employee also sets plain tasks to anybody; choosing the department stays the manager's**). Replaces the provisional rule "any employee creates a task for any department" | APPROVED (2026-11-26) |
 | D036 | A newly provisioned employee **chooses their own password on a one-time CRM page after binding Telegram**. The administrator never knows or sets an employee's password. Details and safeguards below | APPROVED (2026-11-25) |
 | D033 | **Python 3.14.10** is the primary version for development, staging and production. **Python 3.15.2** is used only for an additional compatibility run in CI. A move to 3.15 may be proposed after the critical dependencies (Celery, kombu, billiard, redis-py, pytest-django, drf-spectacular) officially declare support | APPROVED (2026-11-19) |
 | D034 | Source control: private GitHub repository `kev1e/CRM_Judio`; development is local and synchronised through Git. No secrets or real credentials in the repository | APPROVED (2026-11-19) |
@@ -406,6 +407,17 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-02 — D050: tasks to anybody (owner's decision)
+
+The owner: "an employee must be able to set tasks to anybody — their manager, the responsible person of a project, the very top, themselves; the very top may choose any department and any assignee."
+
+- `task.create` is now a baseline right of every employee in the `own` scope. In that scope a task is created **without naming a department**: the assignee is any active employee (the author included); the task lands in the assignee's primary department — it is work of the person who does it, and their manager sees it. An assignee in no department (the head of the company, a new account) gets it in the author's primary department; if neither has one, the task is refused (`department_required`).
+- Such a task is an ordinary task of normal priority with an optional deadline. Priority, project and the "request" type stay with whoever creates tasks for departments (D037, `task.priority`, `task.project`, D040).
+- **The head of the company** (`company_head`, D048) gets `task.create` company-wide: any department, and — like every company-wide author, the administrator included — **any active employee as the assignee**, not only the department's own people. A department manager still assigns within the department's people when naming a department, and may also use the "to anybody" way.
+- **Unchanged, and worth knowing:** setting a task gives no right to read it (Q02, CLAUDE.md "do not grant creator implicit access"). An employee who sets a task to their manager does not see it afterwards and gets no "done" message; the screen says so when the task is created. Changing that is a separate decision.
+- Web: the «Новая задача» button is there for everybody; without the department right the window has only title, assignee, deadline and description. «Заявка по шаблону» stays with managers. The bot's `/task` still needs the department right.
+- API: `POST /tasks` without `department_id`; `GET /task-assignees` without `department_id` lists everybody.
 
 ### 2026-12-02 — D049: one's own profile (owner's request)
 

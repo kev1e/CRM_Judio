@@ -167,7 +167,7 @@ Permission catalogue so far (codes are added together with the feature that chec
 | `role.manage` | company | **No** — administrator only |
 | `role.assign` | company | **No** — administrator only |
 | `audit.read` | managed departments, company | Yes (Q14: a superuser needs this separate grant) |
-| `task.create` | managed departments, company | Yes. D037: held by the department manager for managed departments; not by an ordinary employee |
+| `task.create` | own, managed departments, company | Yes. Baseline `own` for every employee (D050): a plain task to anybody, no department named. D037: the department manager names a managed department; company-wide (administrator, head of the company) — any department and any assignee |
 | `task.comment.delete` | managed departments, company | Yes. D038: held by the department manager; the comment's author alone cannot delete |
 | — (submitting a request by a template) | — | Not a separate permission: `task.create` in the department **and** the template being available in that department (Q21, D040). The answers of a request are read with `task.read` of that task and with nothing else |
 | `template.manage` | company | **No** — administrator only (Q21). Create, edit, publish, retire request templates and choose their departments. Shows no request and no task |
@@ -203,7 +203,7 @@ Catalogue (`task.*`), with cumulative scopes: `own` = tasks assigned to the user
 | Permission | Every employee (no role) | Department manager | Superuser role | Administrator role |
 |---|---|---|---|---|
 | `task.read` | own | managed | **company** | — |
-| `task.create` | — (D037) | yes | — | — |
+| `task.create` | to anybody, no department (D050) | yes | — | — |
 | `task.update` (title, description) | own | managed | — | — |
 | `task.status` (incl. completion) | own | managed | — | — |
 | `task.deadline` | own | managed | — | — |

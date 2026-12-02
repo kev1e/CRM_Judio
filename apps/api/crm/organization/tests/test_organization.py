@@ -817,9 +817,7 @@ def test_head_of_the_company_reads_every_department_and_changes_nothing(
     with pytest.raises(PermissionDeniedError):
         tasks.archive_task(actor=actor, task_id=task.pk)
     with pytest.raises(PermissionDeniedError):
-        tasks.create_task(
-            actor=actor, title="Новая", department_id=sales.pk, assignee_id=anna.user.pk
-        )
+        tasks.change_priority(actor=actor, task_id=task.pk, priority="urgent")
     with pytest.raises(PermissionDeniedError):
         projects.rename_project(actor=actor, project_id=project.pk, name="Другое")
     assert not bonuses.can_award(actor)

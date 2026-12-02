@@ -619,7 +619,9 @@ describe("TaskBoard", () => {
       }
       return Promise.resolve(Response.json({ results: [] }));
     });
-    renderWithIntl(<TaskBoard view="mine" statuses={statuses} initialCards={[]} canCreate />);
+    renderWithIntl(
+      <TaskBoard view="mine" statuses={statuses} initialCards={[]} canCreate canChooseDepartment />,
+    );
 
     await user.click(screen.getByRole("button", { name: "Новая задача" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Новая задача" }));
@@ -639,6 +641,54 @@ describe("TaskBoard", () => {
       assignee_id: "u",
       priority: "normal",
       task_type: "task",
+      due_at: null,
+    });
+  });
+
+  it("lets an employee set a plain task to anybody, without a department", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input);
+      if (url === "/api/v1/task-assignees") {
+        return Promise.resolve(
+          Response.json({
+            results: [
+              { id: "u-boss", name: "Ольга Смирнова" },
+              { id: "u-me", name: "Анна Петрова" },
+            ],
+          }),
+        );
+      }
+      if (url === "/api/v1/tasks" && init?.method === "POST") {
+        return Promise.resolve(
+          Response.json({ id: "t-3", title: "Согласовать отпуск", task: null }, { status: 201 }),
+        );
+      }
+      return Promise.resolve(Response.json({ results: [] }));
+    });
+    renderWithIntl(<TaskBoard view="mine" statuses={statuses} initialCards={[]} canCreate />);
+
+    // Requests by a template stay with those who create tasks for departments.
+    expect(screen.queryByRole("button", { name: "Заявка по шаблону" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Новая задача" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Новая задача" }));
+    for (const label of ["Ответственный отдел", "Приоритет", "Тип", "Проект (необязательно)"]) {
+      expect(dialog.queryByLabelText(label)).toBeNull();
+    }
+    await user.type(dialog.getByLabelText("Название"), "Согласовать отпуск");
+    await user.selectOptions(await dialog.findByLabelText("Исполнитель"), "Ольга Смирнова");
+    await user.click(dialog.getByRole("button", { name: "Создать задачу" }));
+
+    expect(
+      await screen.findByText(/Задача «Согласовать отпуск» создана и передана исполнителю\./),
+    ).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([input]) => String(input));
+    expect(urls).not.toContain("/api/v1/task-departments");
+    const [, init] = fetchMock.mock.calls.find(([, options]) => options?.method === "POST") ?? [];
+    expect(JSON.parse(String(init?.body))).toEqual({
+      title: "Согласовать отпуск",
+      description: "",
+      assignee_id: "u-boss",
       due_at: null,
     });
   });

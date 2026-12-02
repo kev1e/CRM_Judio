@@ -201,20 +201,25 @@ class TaskProjectsView(APIView):
 
 
 class TaskAssigneesView(APIView):
-    """Employees a task of the given department may be assigned to (names only)."""
+    """Whom a task may be assigned to (names only): the people of the given
+    department, or — without one — everybody (D050)."""
 
     @extend_schema(
         operation_id="task_assignees",
-        parameters=[OpenApiParameter("department_id", str, required=True)],
+        parameters=[OpenApiParameter("department_id", str, required=False)],
         responses={200: OptionsSerializer, 400: ErrorSerializer},
         tags=["tasks"],
     )
     def get(self, request: Request) -> Response:
-        try:
-            department_id = UUID(request.query_params.get("department_id", ""))
-        except ValueError:
-            raise DomainError("department_not_found", "No such open department.") from None
-        people = services.eligible_assignees(_actor(request), department_id)
+        raw = request.query_params.get("department_id")
+        if raw is None:
+            people = services.anybody(_actor(request))
+        else:
+            try:
+                department_id = UUID(raw)
+            except ValueError:
+                raise DomainError("department_not_found", "No such open department.") from None
+            people = services.eligible_assignees(_actor(request), department_id)
         return _no_store({"results": [{"id": u.pk, "name": u.display_name} for u in people]})
 
 

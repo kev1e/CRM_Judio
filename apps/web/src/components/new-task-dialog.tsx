@@ -24,10 +24,19 @@ const fieldClass =
 
 type Option = Options["results"][number];
 
+/**
+ * A new task. Whoever creates tasks for departments (a manager, the head of the
+ * company, the administrator) chooses the department, the project, the priority
+ * and the type. Everybody else sets a plain task to anybody — `toAnybody`: only
+ * the title, the assignee, the deadline and the description; the task goes to
+ * the assignee's department by itself.
+ */
 export function NewTaskDialog({
+  toAnybody = false,
   onClose,
   onCreated,
 }: {
+  toAnybody?: boolean;
   onClose: () => void;
   onCreated: (created: TaskCreated) => void;
 }) {
@@ -42,6 +51,9 @@ export function NewTaskDialog({
   const [error, setError] = useState<ErrorKey | null>(null);
 
   useEffect(() => {
+    if (toAnybody) {
+      return;
+    }
     let active = true;
     void callApi<Options>(API_PATHS.taskDepartments, { method: "GET" }).then((result) => {
       if (!active) {
@@ -54,9 +66,12 @@ export function NewTaskDialog({
     return () => {
       active = false;
     };
-  }, []);
+  }, [toAnybody]);
 
   useEffect(() => {
+    if (toAnybody) {
+      return;
+    }
     let active = true;
     void callApi<Options>(API_PATHS.taskProjects, { method: "GET" }).then((result) => {
       if (active && result.ok) {
@@ -66,14 +81,15 @@ export function NewTaskDialog({
     return () => {
       active = false;
     };
-  }, []);
+  }, [toAnybody]);
 
   useEffect(() => {
-    if (!departmentId) {
+    if (!toAnybody && !departmentId) {
       return;
     }
     let active = true;
-    void callApi<Options>(`${API_PATHS.taskAssignees}?department_id=${departmentId}`, {
+    const query = toAnybody ? "" : `?department_id=${departmentId}`;
+    void callApi<Options>(`${API_PATHS.taskAssignees}${query}`, {
       method: "GET",
     }).then((result) => {
       if (active) {
@@ -83,7 +99,7 @@ export function NewTaskDialog({
     return () => {
       active = false;
     };
-  }, [departmentId]);
+  }, [departmentId, toAnybody]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,12 +111,16 @@ export function NewTaskDialog({
       body: {
         title: String(data.get("title") ?? ""),
         description: String(data.get("description") ?? ""),
-        department_id: departmentId,
         assignee_id: String(data.get("assignee_id") ?? ""),
-        priority: String(data.get("priority") ?? "normal"),
-        project_id: String(data.get("project_id") ?? "") || null,
-        task_type: String(data.get("task_type") ?? "task"),
         due_at: fromLocalInput(String(data.get("due_at") ?? "")),
+        ...(toAnybody
+          ? {}
+          : {
+              department_id: departmentId,
+              priority: String(data.get("priority") ?? "normal"),
+              project_id: String(data.get("project_id") ?? "") || null,
+              task_type: String(data.get("task_type") ?? "task"),
+            }),
       },
     });
     setBusy(false);
@@ -120,7 +140,7 @@ export function NewTaskDialog({
       <h2 id="new-task-title" className="text-xl font-semibold">
         {t("title")}
       </h2>
-      {departments !== null && departments.length === 0 ? (
+      {!toAnybody && departments !== null && departments.length === 0 ? (
         <>
           <p className="text-muted-foreground">{t("noDepartments")}</p>
           <button
@@ -145,30 +165,33 @@ export function NewTaskDialog({
             {t("titleLabel")}
             <input name="title" required maxLength={200} autoFocus className={fieldClass} />
           </label>
+          {toAnybody ? <p className="text-sm text-muted-foreground">{t("anybodyHint")}</p> : null}
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              {t("departmentLabel")}
-              <select
-                value={departmentId}
-                onChange={(event) => {
-                  setAssignees([]);
-                  setDepartmentId(event.target.value);
-                }}
-                required
-                className={fieldClass}
-              >
-                {(departments ?? []).map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {toAnybody ? null : (
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                {t("departmentLabel")}
+                <select
+                  value={departmentId}
+                  onChange={(event) => {
+                    setAssignees([]);
+                    setDepartmentId(event.target.value);
+                  }}
+                  required
+                  className={fieldClass}
+                >
+                  {(departments ?? []).map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="flex flex-col gap-1 text-sm font-medium">
               {t("assigneeLabel")}
               <select name="assignee_id" required defaultValue="" className={fieldClass}>
                 <option value="" disabled>
-                  {assignees.length === 0 ? t("noAssignees") : t("chooseAssignee")}
+                  {assignees.length === 0 && !toAnybody ? t("noAssignees") : t("chooseAssignee")}
                 </option>
                 {assignees.map((person) => (
                   <option key={person.id} value={person.id}>
@@ -177,7 +200,7 @@ export function NewTaskDialog({
                 ))}
               </select>
             </label>
-            {projects.length > 0 ? (
+            {!toAnybody && projects.length > 0 ? (
               <label className="flex flex-col gap-1 text-sm font-medium">
                 {t("projectLabel")}
                 <select name="project_id" defaultValue="" className={fieldClass}>
@@ -190,27 +213,31 @@ export function NewTaskDialog({
                 </select>
               </label>
             ) : null}
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              {t("priorityLabel")}
-              <select name="priority" defaultValue="normal" className={fieldClass}>
-                {(["low", "normal", "high", "urgent"] as const).map((priority) => (
-                  <option key={priority} value={priority}>
-                    {tBoard(`priority.${priority}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {toAnybody ? null : (
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                {t("priorityLabel")}
+                <select name="priority" defaultValue="normal" className={fieldClass}>
+                  {(["low", "normal", "high", "urgent"] as const).map((priority) => (
+                    <option key={priority} value={priority}>
+                      {tBoard(`priority.${priority}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="flex flex-col gap-1 text-sm font-medium">
               {t("dueLabel")}
               <input name="due_at" type="datetime-local" className={fieldClass} />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              {t("typeLabel")}
-              <select name="task_type" defaultValue="task" className={fieldClass}>
-                <option value="task">{t("typeTask")}</option>
-                <option value="request">{t("typeRequest")}</option>
-              </select>
-            </label>
+            {toAnybody ? null : (
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                {t("typeLabel")}
+                <select name="task_type" defaultValue="task" className={fieldClass}>
+                  <option value="task">{t("typeTask")}</option>
+                  <option value="request">{t("typeRequest")}</option>
+                </select>
+              </label>
+            )}
           </div>
           <label className="flex flex-col gap-1 text-sm font-medium">
             {t("descriptionLabel")}

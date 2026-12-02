@@ -266,7 +266,8 @@ def test_choices_for_a_new_task(team: dict[str, Employee], sales: Department) ->
 
     departments = vera.get("/api/v1/task-departments").json()["results"]
     assert departments == [{"id": str(sales.pk), "name": "Продажи"}]
-    people = vera.get(f"/api/v1/task-assignees?department_id={sales.pk}").json()["results"]
+    olga = sign_in(team["olga"])
+    people = olga.get(f"/api/v1/task-assignees?department_id={sales.pk}").json()["results"]
     assert sorted(person["name"] for person in people) == sorted(
         team[name].user.display_name for name in ("olga", "anna", "boris")
     )
@@ -290,12 +291,28 @@ def test_invalid_task_is_refused_with_a_stable_code(
     assert not Task.objects.exists()
 
 
-def test_employee_cannot_create_a_task(team: dict[str, Employee], sales: Department) -> None:
-    # D037: creating tasks is the manager's.
+def test_employee_sets_a_task_to_anybody_but_names_no_department(
+    team: dict[str, Employee], sales: Department
+) -> None:
     anna = sign_in(team["anna"])
 
+    # D037 still holds for the department: naming one is the manager's.
     assert new_task(anna, sales, team["anna"]).status_code == 403
     assert anna.get("/api/v1/task-departments").status_code == 403
     assert anna.get(f"/api/v1/task-assignees?department_id={sales.pk}").status_code == 403
-    assert "task.create" not in anna.get("/api/v1/auth/me").json()["permissions"]
     assert not Task.objects.exists()
+
+    # D050: without a department — to anybody, the manager included.
+    assert anna.get("/api/v1/auth/me").json()["permissions"]["task.create"] == "own"
+    names = {row["name"] for row in anna.get("/api/v1/task-assignees").json()["results"]}
+    assert {team[name].user.display_name for name in ("olga", "anna", "boris", "vera")} <= names
+    body = {"title": "Согласовать отпуск", "assignee_id": str(team["olga"].user.pk)}
+    created = call(anna, "post", "/api/v1/tasks", body)
+    assert created.status_code == 201
+    # She set it and may not read it (Q02): the answer says so instead of the task.
+    assert created.json()["task"] is None
+    task = Task.objects.get()
+    assert (task.assignee, task.author) == (team["olga"].user, team["anna"].user)
+    assert task.responsible_department == sales
+    assert call(anna, "post", "/api/v1/tasks", {**body, "priority": "urgent"}).status_code == 403
+    assert Task.objects.count() == 1

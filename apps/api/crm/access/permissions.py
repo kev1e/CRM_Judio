@@ -48,8 +48,10 @@ _TASK = (
     PermissionDef("task.read", "See tasks.", _ANY_SCOPE),
     PermissionDef(
         "task.create",
-        "Create tasks (D037: a manager, for a managed department).",
-        _DEPARTMENT_OR_COMPANY,
+        "Create tasks. OWN (every employee, D050): set a task to any colleague or to "
+        "oneself, the department follows the assignee. MANAGED_DEPARTMENTS / COMPANY "
+        "(D037): additionally choose the department, the priority and the project.",
+        _ANY_SCOPE,
     ),
     PermissionDef("task.update", "Edit a task's title and description.", _ANY_SCOPE),
     PermissionDef("task.status", "Move a task between statuses, including completion.", _ANY_SCOPE),
@@ -206,9 +208,11 @@ DEPARTMENT_MANAGER_GRANTS: dict[str, Scope] = dict.fromkeys(
 ADMINISTRATOR_GRANTS: dict[str, Scope] = {p.code: Scope.COMPANY for p in _ALL}
 
 # What every active employee may do without any role (D002, Q19): work with the
-# tasks assigned to them. Creating tasks is the manager's (D037).
+# tasks assigned to them, and set a task to anybody (D050). Choosing the
+# department and the priority of a new task stays the manager's (D037).
 _BASELINE_TASK_GRANTS: dict[str, Scope] = dict.fromkeys(
     (
+        "task.create",
         "task.read",
         "task.update",
         "task.status",
@@ -240,7 +244,16 @@ BONUS_VIEWER_GRANTS: dict[str, Scope] = {"bonus.read": Scope.COMPANY}
 # account attached to the top of the tree.
 COMPANY_HEAD_ROLE_KEY = "company_head"
 COMPANY_HEAD_GRANTS: dict[str, Scope] = dict.fromkeys(
-    ("task.read", "user.read", "department.read", "project.read", "bonus.read"),
+    (
+        "task.read",
+        "user.read",
+        "department.read",
+        "project.read",
+        "bonus.read",
+        # D050: sets a task for any department and to anybody. Still changes
+        # nothing in the tasks of others.
+        "task.create",
+    ),
     Scope.COMPANY,
 )
 

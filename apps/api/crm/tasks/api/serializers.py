@@ -165,7 +165,8 @@ class TaskCreateSerializer(serializers.Serializer[Any]):
     description = serializers.CharField(
         max_length=20000, allow_blank=True, required=False, default=""
     )
-    department_id = serializers.UUIDField()
+    # Omitted (D050): the task is set to anybody and takes the assignee's department.
+    department_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     assignee_id = serializers.UUIDField()
     priority = serializers.ChoiceField(choices=Priority.choices, required=False, default="normal")
     due_at = serializers.DateTimeField(required=False, allow_null=True, default=None)

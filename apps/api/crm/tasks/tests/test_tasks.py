@@ -295,19 +295,126 @@ def test_assignee_must_be_an_active_member_of_the_responsible_department(world: 
 # --- D037: who creates tasks and for whom -----------------------------------
 
 
-def test_only_a_manager_creates_tasks(world: World) -> None:
-    assert "task.create" not in BASELINE_GRANTS
+def test_only_a_manager_chooses_the_department_of_a_new_task(world: World) -> None:
+    # D050: every employee sets tasks (the baseline, own scope); choosing the
+    # department stays with whoever creates tasks in it (D037).
+    assert BASELINE_GRANTS["task.create"] is Scope.OWN
     assert DEPARTMENT_MANAGER_GRANTS["task.create"] is Scope.MANAGED_DEPARTMENTS
-    # An employee cannot create a task, not even for themselves; nor can the
-    # read-only superuser.
     for actor in (world.anna, world.zoya):
         with pytest.raises(PermissionDeniedError):
-            make_task(world, author=actor)
+            make_task(world, author=actor)  # names the Sales department
         with pytest.raises(PermissionDeniedError):
             services.assignable_departments(actor)
         with pytest.raises(PermissionDeniedError):
             services.eligible_assignees(actor, world.sales.pk)
     assert not Task.objects.exists()
+
+
+# --- Tasks to anybody (D050) -------------------------------------------------
+
+
+def set_to(world: World, author: Actor, assignee: Actor, **extra: Any) -> Task:
+    return services.create_task(
+        actor=author, title="Согласовать отпуск", assignee_id=uid(assignee), **extra
+    )
+
+
+def test_employee_sets_a_task_to_anybody(world: World) -> None:
+    # Anna (Sales) → her manager, a colleague of another department, herself.
+    to_manager = set_to(world, world.anna, world.olga)
+    to_other = set_to(world, world.anna, world.pavel)
+    to_self = set_to(world, world.anna, world.anna)
+
+    # The task lands in the primary department of whoever does it.
+    assert to_manager.responsible_department == world.sales
+    assert to_other.responsible_department == world.support
+    assert to_self.responsible_department == world.sales
+    assert {t.author for t in (to_manager, to_other, to_self)} == {world.anna.user}
+    assert {t.priority for t in (to_manager, to_other, to_self)} == {"normal"}
+    event = AuditEvent.objects.filter(action="task.created").latest("occurred_at")
+    assert event.metadata["department_chosen"] is False
+
+    # The assignee has it on their board; setting a task opens nothing (Q02).
+    assert policy.readable(world.pavel).filter(pk=to_other.pk).exists()
+    assert not policy.readable(world.anna).filter(pk=to_other.pk).exists()
+    assert not policy.readable(world.anna).filter(pk=to_manager.pk).exists()
+    assert policy.readable(world.anna).filter(pk=to_self.pk).exists()
+    # Her own manager sees what she set for herself and for the manager.
+    assert policy.readable(world.olga).filter(pk__in=[to_self.pk, to_manager.pk]).count() == 2
+
+    names = {user.crm_login for user in services.anybody(world.anna)}
+    assert {"anna", "olga", "pavel", "vera", "root.admin"} <= names
+
+
+def test_what_an_employee_may_not_put_into_such_a_task(world: World) -> None:
+    for extra in ({"priority": "urgent"}, {"task_type": "request"}):
+        with pytest.raises(PermissionDeniedError):
+            set_to(world, world.anna, world.olga, **extra)
+    with pytest.raises(PermissionDeniedError):
+        set_to(world, Actor.system("worker"), world.olga)
+    assert world.boris.user is not None
+    users.deactivate_user(actor=world.admin, user=world.boris.user)
+    with pytest.raises(DomainError) as error:
+        set_to(world, world.anna, world.boris)
+    assert error.value.code == "assignee_not_eligible"
+    with pytest.raises(PermissionDeniedError):
+        set_to(world, world.boris, world.anna)  # a deactivated account sets nothing
+    assert not Task.objects.exists()
+
+
+def test_task_to_somebody_without_a_department(
+    world: World, make_employee: EmployeeFactory
+) -> None:
+    head = Actor.for_user(make_employee("dima.head").user)  # in no department
+    newcomer = Actor.for_user(make_employee("new.person").user)
+
+    # It goes to the author's department; the head still finds it on their board.
+    task = set_to(world, world.anna, head)
+    assert task.responsible_department == world.sales
+    assert policy.readable(head).filter(pk=task.pk).exists()
+    with pytest.raises(DomainError) as error:
+        set_to(world, newcomer, head)
+    assert error.value.code == "department_required"
+
+
+def test_head_of_the_company_names_any_department_and_anybody(
+    world: World, make_employee: EmployeeFactory
+) -> None:
+    head = Actor.for_user(make_employee("dima.head").user)
+    with pytest.raises(PermissionDeniedError):
+        services.create_task(
+            actor=head, title="Отчёт", department_id=world.sales.pk, assignee_id=uid(world.anna)
+        )
+    assert head.user is not None
+    org.set_company_head(actor=world.admin, user_id=head.user.pk)
+
+    assert {d.name for d in services.assignable_departments(head)} == {"Продажи", "Поддержка"}
+    # Any department with anybody — even somebody who is not in it.
+    task = services.create_task(
+        actor=head,
+        title="Отчёт",
+        department_id=world.support.pk,
+        assignee_id=uid(world.anna),
+        priority="high",
+    )
+    assert (task.responsible_department, task.assignee) == (world.support, world.anna.user)
+    assert (
+        AuditEvent.objects.filter(action="task.created")
+        .latest("occurred_at")
+        .metadata["department_chosen"]
+    )
+    assert {"anna", "pavel"} <= {
+        user.crm_login for user in services.eligible_assignees(head, world.sales.pk)
+    }
+    # A manager stays within the department's own people.
+    with pytest.raises(DomainError) as error:
+        services.create_task(
+            actor=world.olga,
+            title="Чужой",
+            department_id=world.sales.pk,
+            assignee_id=uid(world.vera),
+        )
+    assert error.value.code == "assignee_not_eligible"
 
 
 def test_manager_creates_tasks_only_for_a_managed_department(world: World) -> None:
@@ -382,7 +489,7 @@ def test_task_cannot_be_addressed_to_a_closed_department(world: World) -> None:
 
 
 def test_eligible_assignees_are_the_active_members(world: World) -> None:
-    names = [user.crm_login for user in services.eligible_assignees(world.vera, world.sales.pk)]
+    names = [user.crm_login for user in services.eligible_assignees(world.olga, world.sales.pk)]
 
     assert sorted(names) == ["anna", "boris", "olga"]
 
