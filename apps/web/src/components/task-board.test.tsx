@@ -623,7 +623,7 @@ describe("TaskBoard", () => {
       <TaskBoard view="mine" statuses={statuses} initialCards={[]} canCreate canChooseDepartment />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Новая задача" }));
+    await user.click(screen.getAllByRole("button", { name: "Новая задача" })[0] as HTMLElement);
     const dialog = within(await screen.findByRole("dialog", { name: "Новая задача" }));
     await user.type(dialog.getByLabelText("Название"), "Счёт для клиента");
     await user.selectOptions(await dialog.findByLabelText("Исполнитель"), "Анна Петрова");
@@ -673,7 +673,7 @@ describe("TaskBoard", () => {
 
     // Requests by a template stay with those who create tasks for departments.
     expect(screen.queryByRole("button", { name: "Заявка по шаблону" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Новая задача" }));
+    await user.click(screen.getAllByRole("button", { name: "Новая задача" })[0] as HTMLElement);
     const dialog = within(await screen.findByRole("dialog", { name: "Новая задача" }));
     for (const label of ["Ответственный отдел", "Приоритет", "Тип", "Проект (необязательно)"]) {
       expect(dialog.queryByLabelText(label)).toBeNull();
@@ -740,7 +740,7 @@ describe("TaskBoard", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Новая задача" }));
+    await user.click(screen.getAllByRole("button", { name: "Новая задача" })[0] as HTMLElement);
     const dialog = within(await screen.findByRole("dialog", { name: "Новая задача" }));
     // Her own department first, with its people and the manager's fields.
     await within(await dialog.findByLabelText("Исполнитель")).findByRole("option", {
@@ -777,5 +777,26 @@ describe("TaskBoard", () => {
     // Columns as on the board, but the cards are only for following.
     expect(document.querySelectorAll("[data-draggable='no']").length).toBeGreaterThan(0);
     expect(document.querySelector("[data-draggable='yes']")).toBeNull();
+  });
+
+  it("ends the first to-do column with a button that starts a new task", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(() => Promise.resolve(Response.json({ results: [] })));
+    renderWithIntl(<TaskBoard view="mine" statuses={statuses} initialCards={[card()]} canCreate />);
+
+    // One in the header and one in the column where new tasks appear — nowhere else.
+    const buttons = screen.getAllByRole("button", { name: "Новая задача" });
+    expect(buttons).toHaveLength(2);
+    const first = statuses.find((status) => status.category === "new");
+    const column = screen.getByRole("region", { name: new RegExp(first?.name ?? "") });
+    await user.click(within(column).getByRole("button", { name: "Новая задача" }));
+
+    expect(await screen.findByRole("dialog", { name: "Новая задача" })).toBeInTheDocument();
+  });
+
+  it("has no such button for somebody who may not create tasks", () => {
+    renderWithIntl(<TaskBoard view="mine" statuses={statuses} initialCards={[card()]} />);
+
+    expect(screen.queryByRole("button", { name: "Новая задача" })).toBeNull();
   });
 });

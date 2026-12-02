@@ -20,6 +20,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { NewRequestDialog } from "@/components/new-request-dialog";
+import { Icon } from "@/components/icons";
 import { NewTaskDialog } from "@/components/new-task-dialog";
 import { TaskCardView } from "@/components/task-card";
 import { TaskModal } from "@/components/task-modal";
@@ -77,11 +78,16 @@ function Column({
   status,
   count,
   highlight,
+  addLabel,
+  onAdd,
   children,
 }: {
   status: Status;
   count: number;
   highlight: boolean;
+  /** With both, the column ends with a button that starts a new task. */
+  addLabel?: string;
+  onAdd?: () => void;
   children: ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status.id });
@@ -100,6 +106,17 @@ function Column({
         <span className="font-normal text-muted-foreground">{count}</span>
       </h2>
       {children}
+      {onAdd && addLabel ? (
+        <button
+          type="button"
+          onClick={onAdd}
+          // Looks like a link under the cards; it opens the new-task window.
+          className="flex min-h-9 w-fit items-center gap-1.5 rounded px-1.5 text-left text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <Icon name="plus" className="size-4" />
+          {addLabel}
+        </button>
+      ) : null}
     </section>
   );
 }
@@ -137,6 +154,7 @@ export function TaskBoard({
   // A small movement starts a drag; a plain click still opens the card.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const isBoard = view === "mine" || view === "set" || view === "all";
+  const firstStatusId = statuses.find((status) => status.category === "new")?.id;
   // Groups of the "in work" statuses the viewer has unfolded (project or department).
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
 
@@ -300,6 +318,14 @@ export function TaskBoard({
                       status={status}
                       count={inColumn.length}
                       highlight={allowed}
+                      // New tasks start in the first "to do" status: the button
+                      // stands in the column where the task will appear.
+                      addLabel={t("newTask")}
+                      onAdd={
+                        canCreate && status.id === firstStatusId
+                          ? () => setCreating(true)
+                          : undefined
+                      }
                     >
                       {status.group_by_project && status.show_project
                         ? // The administrator set this status to be divided by
