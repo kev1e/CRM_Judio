@@ -94,8 +94,9 @@ class CompanyHead(models.Model):
     """The top of the company structure: one row. A caption written by the
     administrator and, optionally, the account of the person it stands for.
 
-    Presentation only: standing at the top grants nothing — rights come from
-    roles and from managing departments, never from this row.
+    D048: the attached account reads everything the departments have — the
+    built-in `company_head` role is given and taken together with this link
+    (`organization.services.set_company_head`). It changes nothing by that.
     """
 
     SINGLETON_ID = 1

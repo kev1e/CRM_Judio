@@ -19,6 +19,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D013 | Employee own analytics, manager managed dept, superuser company; 5 KPIs; visual dashboard builder; Excel/CSV; extensible filters | APPROVED |
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
+| D048 | **Whoever stands at the top of the company structure reads everything the departments have** — tasks, employees, departments, projects, bonuses — without the administrator role and without changing anything. Replaces "standing at the top grants nothing" | APPROVED (2026-12-02, owner) |
 | D047 | **Telegram: "the task is done" goes to the managers and to whoever set the task; every employee gets a morning list of their open tasks, the most important first** | APPROVED (2026-12-02, owner) |
 | D046 | **Bonuses have a size and a currency (rouble, dollar, euro), can be deleted, and the administrator chooses which managers read the bonuses of every department** | APPROVED (2026-12-01, owner) |
 | D045 | **Bonuses («Премии»)**: a record of who got a bonus, when and what for. Managers (for employees of the departments they manage) and the administrator add them; employees read | APPROVED (2026-12-01, owner) |
@@ -405,6 +406,16 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-12-02 — D048: the head of the company reads every department (owner's decision)
+
+The owner: "give the person who stands in «Компания» access to view the information of all departments; do not give him the administrator role; everything the departments have must be open to him."
+
+- A built-in role `company_head` with `task.read`, `user.read`, `department.read`, `bonus.read` and a new `project.read`, all company-wide. It is held exactly by the account attached to the top of the tree: `set_company_head` takes it from the previous account and gives it to the new one in the same transaction; detaching, deleting the account or replacing it removes it. The account already attached on the server gets it by the migration `organization.0003_company_head_role`.
+- What opens: «Все задачи» with the tasks of every department (their comments, files and request forms follow `task.read`), the archive, «Сотрудники», «Отделы», every project and the participation map, «Статистика» of everybody, «Премии» of everybody.
+- **Reading only.** Creating, editing, reassigning, completing, deleting, managing departments or accounts, running projects, giving bonuses — none of it comes with the role; the screens show no such buttons, and the services refuse.
+- `project.read` (company only): seeing every project without running any. `projects.visible_projects` honours it; `can_manage` does not.
+- Replaces the 2026-11-27 note "standing at the top grants nothing".
+
 ### 2026-12-02 — D047: "task done" to the manager and the morning list (owner's request)
 
 The owner: "after an employee moves a task to Done, the manager must get a notification that the task is done; and morning notifications about the tasks to do, sorted from the most important to the least."
@@ -523,7 +534,7 @@ The owner chose, out of six sketches, the Euler picture "departments and shared 
 ### 2026-11-27 — Company structure: a drawn tree, its top, and editing in place (owner's requests)
 
 - "It must be drawn as a tree": the screen draws top → departments → managers → employees with connecting lines.
-- "Put … at the very top, later I want to attach his account": the top of the tree is one stored row, `organization_company_head` — a caption written by the administrator and an optional account. **The caption is data, typed on the screen; it is not written into the code or a migration.** Standing at the top grants nothing (tested): rights still come only from roles and from managing departments. Changing it is `department.manage`, audited as `structure.head_changed`.
+- "Put … at the very top, later I want to attach his account": the top of the tree is one stored row, `organization_company_head` — a caption written by the administrator and an optional account. **The caption is data, typed on the screen; it is not written into the code or a migration.** ~~Standing at the top grants nothing~~ (**since D048, 2026-12-02, the attached account reads every department**). Changing it is `department.manage`, audited as `structure.head_changed`.
 - "I add an employee and it happens automatically, and I can edit the links": links are still derived from departments, and the administrator now changes them in the tree itself — add an employee to a department, move to another department (added there as the primary one, then removed from the old one), make a manager, make designated, take off managing, remove from the department. These are the existing department operations (`department.manage`, same audit events); no new rule of access. The link to «Отделы» was removed from the tree.
 - Not built: drawing a link between two arbitrary people that does not follow from a department. It would be a second source of truth next to the departments that define access.
 

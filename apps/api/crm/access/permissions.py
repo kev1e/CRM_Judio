@@ -165,6 +165,11 @@ _ALL = (
         _DEPARTMENT_OR_COMPANY,
     ),
     PermissionDef(
+        "project.read",
+        "See every project of the company and who takes part in it, without running any.",
+        _COMPANY_ONLY,
+    ),
+    PermissionDef(
         "project.invitation.approve",
         "Decide invitations of a department's employees into other departments' projects "
         "(D018, Q10; a superuser only with this separate grant, Q29).",
@@ -228,6 +233,16 @@ BASELINE_GRANTS: dict[str, Scope] = {
 # lost when its holder stops managing departments.
 BONUS_VIEWER_ROLE_KEY = "bonus_viewer"
 BONUS_VIEWER_GRANTS: dict[str, Scope] = {"bonus.read": Scope.COMPANY}
+
+# D048: whoever stands at the top of the company structure reads everything the
+# departments have — tasks, employees, departments, projects, bonuses — and
+# changes nothing by that. The role is built in and is held exactly by the
+# account attached to the top of the tree.
+COMPANY_HEAD_ROLE_KEY = "company_head"
+COMPANY_HEAD_GRANTS: dict[str, Scope] = dict.fromkeys(
+    ("task.read", "user.read", "department.read", "project.read", "bonus.read"),
+    Scope.COMPANY,
+)
 
 SUPERUSER_ROLE_KEY = "superuser"
 # Q29: company-wide READ of tasks and nothing else. Every action on a task needs

@@ -27,6 +27,7 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from crm.access import services as access
+from crm.access.permissions import Scope
 from crm.audit import services as audit
 from crm.common.actors import Actor
 from crm.common.exceptions import DomainError, PermissionDeniedError
@@ -42,6 +43,8 @@ from crm.projects.models import (
 )
 
 MANAGE = "project.manage"
+# D048: seeing every project without running any (the head of the company).
+READ_ALL = "project.read"
 APPROVE = "project.invitation.approve"
 
 
@@ -90,7 +93,7 @@ def visible_projects(actor: Actor) -> QuerySet[Project]:
     if actor.user is None:
         return Project.objects.none()
     scope = access.department_scope(actor, MANAGE)
-    if scope.company:
+    if scope.company or access.has_permission(actor, READ_ALL, at_least=Scope.COMPANY):
         return Project.objects.all()
     reach = Q(members__user=actor.user)
     if scope.department_ids:
