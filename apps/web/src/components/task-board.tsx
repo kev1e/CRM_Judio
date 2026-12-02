@@ -110,11 +110,14 @@ export function TaskBoard({
   initialTaskId,
   canCreate = false,
   canChooseDepartment = false,
+  canSetToAnybody = false,
 }: {
   /** Whether to offer "Новая задача" (D037: managers). The API checks again. */
   canCreate?: boolean;
   /** Creates tasks for departments (a manager and wider), not only "to anybody". */
   canChooseDepartment?: boolean;
+  /** A department manager: the department list also offers "to anybody". */
+  canSetToAnybody?: boolean;
   view: BoardView;
   statuses: Status[];
   initialCards: TaskCard[];
@@ -385,6 +388,7 @@ export function TaskBoard({
       {creating ? (
         <NewTaskDialog
           toAnybody={!canChooseDepartment}
+          offerAnybody={canSetToAnybody}
           onClose={() => setCreating(false)}
           onCreated={onCreated}
         />

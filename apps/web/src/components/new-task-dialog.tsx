@@ -24,6 +24,9 @@ const fieldClass =
 
 type Option = Options["results"][number];
 
+/** The entry of the department list that means "no department, anybody". */
+const ANYBODY = "anybody";
+
 /**
  * A new task. Whoever creates tasks for departments (a manager, the head of the
  * company, the administrator) chooses the department, the project, the priority
@@ -33,10 +36,13 @@ type Option = Options["results"][number];
  */
 export function NewTaskDialog({
   toAnybody = false,
+  offerAnybody = false,
   onClose,
   onCreated,
 }: {
   toAnybody?: boolean;
+  /** A manager: besides the managed departments, the same "to anybody" way. */
+  offerAnybody?: boolean;
   onClose: () => void;
   onCreated: (created: TaskCreated) => void;
 }) {
@@ -49,6 +55,8 @@ export function NewTaskDialog({
   const [projects, setProjects] = useState<Option[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
+  // No department is named: the task goes to anybody and takes their department.
+  const anybody = toAnybody || departmentId === ANYBODY;
 
   useEffect(() => {
     if (toAnybody) {
@@ -61,12 +69,12 @@ export function NewTaskDialog({
       }
       const list = result.ok ? result.data.results : [];
       setDepartments(list);
-      setDepartmentId(list[0]?.id ?? "");
+      setDepartmentId(list[0]?.id ?? (offerAnybody ? ANYBODY : ""));
     });
     return () => {
       active = false;
     };
-  }, [toAnybody]);
+  }, [toAnybody, offerAnybody]);
 
   useEffect(() => {
     if (toAnybody) {
@@ -84,11 +92,11 @@ export function NewTaskDialog({
   }, [toAnybody]);
 
   useEffect(() => {
-    if (!toAnybody && !departmentId) {
+    if (!anybody && !departmentId) {
       return;
     }
     let active = true;
-    const query = toAnybody ? "" : `?department_id=${departmentId}`;
+    const query = anybody ? "" : `?department_id=${departmentId}`;
     void callApi<Options>(`${API_PATHS.taskAssignees}${query}`, {
       method: "GET",
     }).then((result) => {
@@ -99,7 +107,7 @@ export function NewTaskDialog({
     return () => {
       active = false;
     };
-  }, [departmentId, toAnybody]);
+  }, [departmentId, anybody]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,7 +121,7 @@ export function NewTaskDialog({
         description: String(data.get("description") ?? ""),
         assignee_id: String(data.get("assignee_id") ?? ""),
         due_at: fromLocalInput(String(data.get("due_at") ?? "")),
-        ...(toAnybody
+        ...(anybody
           ? {}
           : {
               department_id: departmentId,
@@ -140,7 +148,7 @@ export function NewTaskDialog({
       <h2 id="new-task-title" className="text-xl font-semibold">
         {t("title")}
       </h2>
-      {!toAnybody && departments !== null && departments.length === 0 ? (
+      {!toAnybody && !offerAnybody && departments !== null && departments.length === 0 ? (
         <>
           <p className="text-muted-foreground">{t("noDepartments")}</p>
           <button
@@ -165,7 +173,7 @@ export function NewTaskDialog({
             {t("titleLabel")}
             <input name="title" required maxLength={200} autoFocus className={fieldClass} />
           </label>
-          {toAnybody ? <p className="text-sm text-muted-foreground">{t("anybodyHint")}</p> : null}
+          {anybody ? <p className="text-sm text-muted-foreground">{t("anybodyHint")}</p> : null}
           <div className="grid gap-4 sm:grid-cols-2">
             {toAnybody ? null : (
               <label className="flex flex-col gap-1 text-sm font-medium">
@@ -184,6 +192,7 @@ export function NewTaskDialog({
                       {department.name}
                     </option>
                   ))}
+                  {offerAnybody ? <option value={ANYBODY}>{t("anybodyOption")}</option> : null}
                 </select>
               </label>
             )}
@@ -191,7 +200,7 @@ export function NewTaskDialog({
               {t("assigneeLabel")}
               <select name="assignee_id" required defaultValue="" className={fieldClass}>
                 <option value="" disabled>
-                  {assignees.length === 0 && !toAnybody ? t("noAssignees") : t("chooseAssignee")}
+                  {assignees.length === 0 && !anybody ? t("noAssignees") : t("chooseAssignee")}
                 </option>
                 {assignees.map((person) => (
                   <option key={person.id} value={person.id}>
@@ -200,7 +209,7 @@ export function NewTaskDialog({
                 ))}
               </select>
             </label>
-            {!toAnybody && projects.length > 0 ? (
+            {!anybody && projects.length > 0 ? (
               <label className="flex flex-col gap-1 text-sm font-medium">
                 {t("projectLabel")}
                 <select name="project_id" defaultValue="" className={fieldClass}>
@@ -213,7 +222,7 @@ export function NewTaskDialog({
                 </select>
               </label>
             ) : null}
-            {toAnybody ? null : (
+            {anybody ? null : (
               <label className="flex flex-col gap-1 text-sm font-medium">
                 {t("priorityLabel")}
                 <select name="priority" defaultValue="normal" className={fieldClass}>
@@ -229,7 +238,7 @@ export function NewTaskDialog({
               {t("dueLabel")}
               <input name="due_at" type="datetime-local" className={fieldClass} />
             </label>
-            {toAnybody ? null : (
+            {anybody ? null : (
               <label className="flex flex-col gap-1 text-sm font-medium">
                 {t("typeLabel")}
                 <select name="task_type" defaultValue="task" className={fieldClass}>

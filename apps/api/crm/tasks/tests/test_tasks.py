@@ -377,6 +377,45 @@ def test_task_to_somebody_without_a_department(
     assert error.value.code == "department_required"
 
 
+def test_manager_sets_tasks_to_the_department_to_themselves_and_to_the_top(
+    world: World, make_employee: EmployeeFactory
+) -> None:
+    head = Actor.for_user(make_employee("dima.head").user)
+    assert head.user is not None
+    org.set_company_head(actor=world.admin, user_id=head.user.pk)
+
+    # Her own department: an employee of it, and herself — with a priority.
+    to_employee = services.create_task(
+        actor=world.olga,
+        title="Отчёт",
+        department_id=world.sales.pk,
+        assignee_id=uid(world.anna),
+        priority="high",
+    )
+    to_self = services.create_task(
+        actor=world.olga, title="План", department_id=world.sales.pk, assignee_id=uid(world.olga)
+    )
+    assert {to_employee.responsible_department, to_self.responsible_department} == {world.sales}
+    assert to_self.assignee == world.olga.user
+
+    # Outside it, the same way as everybody (D050): to the head of the company
+    # and to a manager of another department — without naming a department.
+    to_head = set_to(world, world.olga, head)
+    to_other = set_to(world, world.olga, world.pavel)
+    assert to_head.assignee == head.user
+    assert to_head.responsible_department == world.sales  # the head is in no department
+    assert to_other.responsible_department == world.support
+    assert policy.readable(head).filter(pk=to_head.pk).exists()
+    # Naming somebody else's department stays closed to her.
+    with pytest.raises(PermissionDeniedError):
+        services.create_task(
+            actor=world.olga,
+            title="Чужой отдел",
+            department_id=world.support.pk,
+            assignee_id=uid(world.pavel),
+        )
+
+
 def test_head_of_the_company_names_any_department_and_anybody(
     world: World, make_employee: EmployeeFactory
 ) -> None:

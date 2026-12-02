@@ -692,4 +692,69 @@ describe("TaskBoard", () => {
       due_at: null,
     });
   });
+
+  it("lets a manager step outside the managed departments and set a task to anybody", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input);
+      if (url === "/api/v1/task-departments") {
+        return Promise.resolve(Response.json({ results: [{ id: "d", name: "Продажи" }] }));
+      }
+      if (url === "/api/v1/task-assignees?department_id=d") {
+        return Promise.resolve(
+          Response.json({ results: [{ id: "u-anna", name: "Анна Петрова" }] }),
+        );
+      }
+      if (url === "/api/v1/task-assignees") {
+        return Promise.resolve(
+          Response.json({ results: [{ id: "u-head", name: "Дмитрий Главный" }] }),
+        );
+      }
+      if (url === "/api/v1/tasks" && init?.method === "POST") {
+        return Promise.resolve(
+          Response.json({ id: "t-4", title: "Бюджет", task: null }, { status: 201 }),
+        );
+      }
+      return Promise.resolve(Response.json({ results: [] }));
+    });
+    renderWithIntl(
+      <TaskBoard
+        view="mine"
+        statuses={statuses}
+        initialCards={[]}
+        canCreate
+        canChooseDepartment
+        canSetToAnybody
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Новая задача" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Новая задача" }));
+    // Her own department first, with its people and the manager's fields.
+    await within(await dialog.findByLabelText("Исполнитель")).findByRole("option", {
+      name: "Анна Петрова",
+    });
+    expect(dialog.getByLabelText("Приоритет")).toBeInTheDocument();
+
+    await user.selectOptions(
+      dialog.getByLabelText("Ответственный отдел"),
+      "Не мой отдел — любому сотруднику",
+    );
+    await within(dialog.getByLabelText("Исполнитель")).findByRole("option", {
+      name: "Дмитрий Главный",
+    });
+    expect(dialog.queryByLabelText("Приоритет")).toBeNull();
+    await user.type(dialog.getByLabelText("Название"), "Бюджет");
+    await user.selectOptions(dialog.getByLabelText("Исполнитель"), "Дмитрий Главный");
+    await user.click(dialog.getByRole("button", { name: "Создать задачу" }));
+
+    await screen.findByText(/Задача «Бюджет» создана и передана исполнителю\./);
+    const [, init] = fetchMock.mock.calls.find(([, options]) => options?.method === "POST") ?? [];
+    expect(JSON.parse(String(init?.body))).toEqual({
+      title: "Бюджет",
+      description: "",
+      assignee_id: "u-head",
+      due_at: null,
+    });
+  });
 });
