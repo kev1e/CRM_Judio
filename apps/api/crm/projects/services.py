@@ -1,25 +1,29 @@
-"""Projects, their participants and cross-department invitations
-(S4; D003, D004, D018, Q10, Q29).
+"""Projects, their departments, participants and cross-department invitations
+(S4; D003, D004, D018, Q10, Q29, D054, D056).
 
-* A project belongs to one department; the managers of that department run it
-  (`project.manage` in the managed departments) — and so does every other
-  department manager who takes part in the project (D054): all of them edit
-  it on equal terms.
+* A project has no main department (D056). It lists the departments that take
+  part in it; the managers of every one of them run the project on equal terms
+  (`project.manage` in the managed departments), and so does every other
+  department manager who is a participant (D054).
+* Whoever creates a project picks its departments; the managers of each picked
+  department are told. Departments are added and removed later the same way.
 * A manager adds an employee of a department they manage directly. An employee
   of any other department is only *invited*: nothing is granted until a manager
   of the department the employee takes part from approves
   (`project.invitation.approve`), or a superuser holding that separate
-  permission company-wide (Q29).
+  permission company-wide (Q29). The department a participant comes from
+  becomes one of the project's departments.
 * The requester names the department of participation; it must be one of the
   employee's current departments, both when asked and when decided (Q10).
 * Taking part in a project shows the project and its participants. It never
   shows a task (D003): task access is decided by `crm.tasks.policy` alone.
 
-Who sees a project: its participants, the managers of its department, the
+Who sees a project: its participants, the managers of its departments, the
 managers of a department somebody takes part from, and holders of a company-wide
 `project.manage`.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -38,6 +42,7 @@ from crm.organization.models import Department, DepartmentMembership
 from crm.projects.models import (
     InvitationState,
     Project,
+    ProjectDepartment,
     ProjectInvitation,
     ProjectMember,
     ProjectZone,
@@ -71,7 +76,7 @@ def _log(actor: Actor, action: str, project: Project, **metadata: object) -> Non
         action=action,
         entity_type="project",
         entity_id=str(project.pk),
-        metadata={"department_id": str(project.owning_department_id), **metadata},
+        metadata=dict(metadata),
     )
 
 
@@ -99,16 +104,22 @@ def visible_projects(actor: Actor) -> QuerySet[Project]:
         return Project.objects.all()
     reach = Q(members__user=actor.user)
     if scope.department_ids:
-        reach |= Q(owning_department_id__in=scope.department_ids)
+        reach |= Q(departments__department_id__in=scope.department_ids)
         reach |= Q(members__participation_department_id__in=scope.department_ids)
     return Project.objects.filter(reach).distinct()
 
 
 def can_manage(actor: Actor, project: Project) -> bool:
-    """Whether the actor runs the project: a manager of its department, or a
-    manager of any department who takes part in it (D054)."""
+    """Whether the actor runs the project: a manager of one of its departments
+    (D056), or a manager of any department who takes part in it (D054)."""
     scope = access.department_scope(actor, MANAGE)
-    if scope.covers(project.owning_department_id):
+    if scope.company:
+        return True
+    if not scope.department_ids:
+        return False
+    if ProjectDepartment.objects.filter(
+        project=project, department_id__in=scope.department_ids, department__is_active=True
+    ).exists():
         return True
     return bool(
         actor.user is not None
@@ -140,7 +151,7 @@ def invitations_to_decide(actor: Actor) -> QuerySet[ProjectInvitation]:
     """Pending invitations the actor may approve or decline."""
     scope = access.department_scope(actor, APPROVE)
     pending = ProjectInvitation.objects.filter(state=InvitationState.PENDING).select_related(
-        "project__owning_department", "user", "participation_department", "requested_by"
+        "project", "user", "participation_department", "requested_by"
     )
     if scope.company:
         return pending
@@ -165,22 +176,95 @@ def candidates(actor: Actor) -> QuerySet[User]:
 # --- Projects ---------------------------------------------------------------
 
 
-def create_project(*, actor: Actor, name: str, department_id: UUID) -> Project:
-    access.require_in_department(actor, MANAGE, department_id)
+def departments_to_choose(actor: Actor) -> QuerySet[Department]:
+    """Open departments somebody who runs projects may put into a project."""
+    if not access.department_scope(actor, MANAGE):
+        raise PermissionDeniedError()
+    return Department.objects.filter(is_active=True).order_by("name")
+
+
+def _link(project: Project, department_id: UUID) -> bool:
+    """Make the department one of the project's. Returns whether it was new."""
+    _, created = ProjectDepartment.objects.get_or_create(
+        project=project, department_id=department_id
+    )
+    return created
+
+
+def create_project(*, actor: Actor, name: str, department_ids: Iterable[UUID]) -> Project:
+    """Create a project with the departments that take part in it (D056). A
+    manager includes at least one department they manage; the managers of every
+    chosen department are told."""
+    scope = access.require_department_scope(actor, MANAGE)
     creator = _user(actor)
     clean = _clean_name(name)
-    if not Department.objects.filter(pk=department_id, is_active=True).exists():
+    chosen = list(dict.fromkeys(department_ids))
+    if not chosen:
+        raise DomainError("departments_required", "Choose at least one department.")
+    departments = list(Department.objects.filter(pk__in=chosen, is_active=True))
+    if len(departments) != len(chosen):
         raise DomainError("department_not_found", "No such open department.")
+    if not scope.company and not scope.covers_any(chosen):
+        raise DomainError("own_department_required", "Include at least one department you manage.")
     try:
         with transaction.atomic():
-            project = Project.objects.create(
-                name=clean, owning_department_id=department_id, created_by=creator
+            project = Project.objects.create(name=clean, created_by=creator)
+            for department in departments:
+                _link(project, department.pk)
+            _log(
+                actor,
+                "project.created",
+                project,
+                department_ids=sorted(str(one.pk) for one in departments),
             )
-            _log(actor, "project.created", project)
+            for department in departments:
+                _notifications().project_department_added(
+                    project=project, department=department, actor=actor
+                )
     except IntegrityError as error:
         raise DomainError(
             "project_name_taken", "A project with this name already exists."
         ) from error
+    return project
+
+
+def add_department(*, actor: Actor, project_id: UUID, department_id: UUID) -> Project:
+    """Bring one more department into the project; its managers are told."""
+    with transaction.atomic():
+        project = _managed(actor, project_id)
+        _open(project)
+        department = Department.objects.filter(pk=department_id, is_active=True).first()
+        if department is None:
+            raise DomainError("department_not_found", "No such open department.")
+        if _link(project, department.pk):
+            _log(actor, "project.department_added", project, department_id=str(department.pk))
+            _notifications().project_department_added(
+                project=project, department=department, actor=actor
+            )
+    return project
+
+
+def remove_department(*, actor: Actor, project_id: UUID, department_id: UUID) -> Project:
+    """Take a department out of the project. Not while its people take part,
+    and not the last one."""
+    with transaction.atomic():
+        project = _managed(actor, project_id)
+        link = ProjectDepartment.objects.filter(
+            project=project, department_id=department_id
+        ).first()
+        if link is None:
+            raise DomainError("department_not_found", "The department is not in the project.")
+        if ProjectMember.objects.filter(
+            project=project, participation_department_id=department_id
+        ).exists():
+            raise DomainError(
+                "department_has_participants",
+                "Remove the department's participants from the project first.",
+            )
+        if project.departments.count() == 1:
+            raise DomainError("last_department", "A project keeps at least one department.")
+        link.delete()
+        _log(actor, "project.department_removed", project, department_id=str(department_id))
     return project
 
 
@@ -244,18 +328,10 @@ def delete_project(*, actor: Actor, project_id: UUID) -> None:
         project.delete()
 
 
-def count_of_department(department_id: UUID) -> int:
-    return Project.objects.filter(owning_department_id=department_id).count()
-
-
-def move_to_department(*, source: UUID, target: UUID) -> int:
-    """Hand the projects of a department that is being deleted to another one.
-    Called by `organization.delete_department`, which has authorized the actor."""
-    return Project.objects.filter(owning_department_id=source).update(owning_department_id=target)
-
-
 def forget_department(department_id: UUID) -> int:
-    """Nobody takes part in a project on behalf of a department that is gone."""
+    """A department that is being deleted leaves every project, and nobody
+    takes part on its behalf any more. A project stays even without it."""
+    ProjectDepartment.objects.filter(department_id=department_id).delete()
     ProjectInvitation.objects.filter(participation_department_id=department_id).delete()
     removed, _ = ProjectMember.objects.filter(participation_department_id=department_id).delete()
     return removed
@@ -316,6 +392,7 @@ def add_participant(
                 participation_department_id=department_id,
                 added_by=requester,
             )
+            _link(project, department_id)
             _log(
                 actor,
                 "project.member_added",
@@ -408,6 +485,7 @@ def approve_invitation(*, actor: Actor, invitation_id: UUID) -> ProjectMember:
                 "added_by": invitation.requested_by,
             },
         )
+        _link(project, invitation.participation_department_id)
         _log(
             actor,
             "project.invitation_approved",

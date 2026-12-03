@@ -36,6 +36,7 @@ def test_schema_contains_only_own_tables() -> None:
         "organization_department",
         "organization_department_manager",
         "organization_department_membership",
+        "projects_department",
         "projects_invitation",
         "projects_member",
         "projects_project",

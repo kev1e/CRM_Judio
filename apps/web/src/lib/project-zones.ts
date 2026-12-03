@@ -25,16 +25,19 @@ export type Diagram = { departments: Named[]; regions: Region[] };
  */
 export function buildDiagram(project: Project): Diagram {
   const departmentOf = new Map(project.members.map((m) => [m.user.id, m.department]));
-  const departments = new Map<string, Named>([[project.department.id, project.department]]);
+  const departments = new Map<string, Named>(project.departments.map((d) => [d.id, d]));
   for (const member of project.members) {
     departments.set(member.department.id, member.department);
   }
-  // The project's own department first, the others by name.
-  const ordered = [...departments.values()].sort(
-    (a, b) =>
-      Number(b.id === project.department.id) - Number(a.id === project.department.id) ||
-      a.name.localeCompare(b.name, "ru"),
-  );
+  // D056: no department is the main one. The project's departments go as the
+  // server lists them (by name), then any other a participant comes from.
+  const listed = new Set(project.departments.map((d) => d.id));
+  const ordered = [
+    ...project.departments,
+    ...[...departments.values()]
+      .filter((d) => !listed.has(d.id))
+      .sort((a, b) => a.name.localeCompare(b.name, "ru")),
+  ];
   const index = new Map(ordered.map((department, position) => [department.id, position]));
 
   const regions = new Map<string, Region>();
@@ -63,8 +66,12 @@ export function buildDiagram(project: Project): Diagram {
     for (const member of zone.members) {
       placed.add(member.user.id);
     }
-    // A zone nobody stands in yet belongs to the project's own department.
-    region(ids.length > 0 ? ids : [project.department.id]).zones.push({
+    // A zone nobody stands in yet is drawn in the project's first department.
+    const home = ids.length > 0 ? ids : ordered.slice(0, 1).map((d) => d.id);
+    if (home.length === 0) {
+      continue;
+    }
+    region(home).zones.push({
       id: zone.id,
       name: zone.name,
       people: zone.members.map((m) => ({ ...m.user, is_responsible: m.is_responsible })),

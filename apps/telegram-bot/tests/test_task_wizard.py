@@ -184,9 +184,9 @@ def give(olga: Dialogue, staff: dict[str, Any]) -> list[str]:  # noqa: F811
 def test_project_is_chosen_with_a_button(staff: dict[str, Any]) -> None:  # noqa: F811
     actor = Actor.for_user(staff["olga"].user)
     launch = projects.create_project(
-        actor=actor, name="Запуск продукта", department_id=staff["sales"].pk
+        actor=actor, name="Запуск продукта", department_ids=[staff["sales"].pk]
     )
-    closed = projects.create_project(actor=actor, name="Старый", department_id=staff["sales"].pk)
+    closed = projects.create_project(actor=actor, name="Старый", department_ids=[staff["sales"].pk])
     projects.set_project_active(actor=actor, project_id=closed.pk, active=False)
     olga = Dialogue(staff["olga"])
 
@@ -203,7 +203,7 @@ def test_project_is_chosen_with_a_button(staff: dict[str, Any]) -> None:  # noqa
 
 def test_task_can_be_left_without_a_project(staff: dict[str, Any]) -> None:  # noqa: F811
     actor = Actor.for_user(staff["olga"].user)
-    projects.create_project(actor=actor, name="Запуск продукта", department_id=staff["sales"].pk)
+    projects.create_project(actor=actor, name="Запуск продукта", department_ids=[staff["sales"].pk])
     olga = Dialogue(staff["olga"])
 
     give(olga, staff)
@@ -217,7 +217,7 @@ def test_task_can_be_left_without_a_project(staff: dict[str, Any]) -> None:  # n
 def test_project_closed_before_the_confirmation_is_refused(staff: dict[str, Any]) -> None:  # noqa: F811
     actor = Actor.for_user(staff["olga"].user)
     launch = projects.create_project(
-        actor=actor, name="Запуск продукта", department_id=staff["sales"].pk
+        actor=actor, name="Запуск продукта", department_ids=[staff["sales"].pk]
     )
     olga = Dialogue(staff["olga"])
     give(olga, staff)

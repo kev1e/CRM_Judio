@@ -18,7 +18,7 @@ const dina = { id: "u-dina", name: "Дина Орлова" };
 const launch: Project = {
   id: "p-1",
   name: "Запуск продукта",
-  department: sales,
+  departments: [sales],
   is_active: true,
   members: [
     { user: anna, department: sales, is_active: true },

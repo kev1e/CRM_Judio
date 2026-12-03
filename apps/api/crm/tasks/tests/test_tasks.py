@@ -340,7 +340,7 @@ def set_to(world: World, author: Actor, assignee: Actor, **extra: Any) -> Task:
 def shared_project(world: World) -> Project:
     """A Sales project Anna (Sales) and Vera (Support) both take part in."""
     project = projects.create_project(
-        actor=world.admin, name="Запуск продукта", department_id=world.sales.pk
+        actor=world.admin, name="Запуск продукта", department_ids=[world.sales.pk]
     )
     for who, department in ((world.anna, world.sales), (world.vera, world.support)):
         projects.add_participant(

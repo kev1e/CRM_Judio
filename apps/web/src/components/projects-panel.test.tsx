@@ -17,7 +17,7 @@ const vera: Candidate = { id: "u-vera", name: "Вера Орлова", departmen
 const launch: Project = {
   id: "p-1",
   name: "Запуск продукта",
-  department: sales,
+  departments: [sales],
   is_active: true,
   members: [],
   zones: [],
@@ -28,7 +28,6 @@ const launch: Project = {
 const veraInvitation: ProjectInvitation = {
   id: "i-1",
   project: { id: "p-1", name: "Запуск продукта" },
-  project_department: sales,
   user: { id: "u-vera", name: "Вера Орлова" },
   department: support,
   requested_by: { id: "u-olga", name: "Ольга Смирнова" },
@@ -40,7 +39,9 @@ function list(overrides: Partial<ProjectList> = {}): ProjectList {
 }
 
 function show(initial: ProjectList, candidates: Candidate[] = [anna, vera]) {
-  renderWithIntl(<ProjectsPanel initial={initial} departments={[sales]} candidates={candidates} />);
+  renderWithIntl(
+    <ProjectsPanel initial={initial} departments={[sales, support]} candidates={candidates} />,
+  );
 }
 
 function lastCall() {
@@ -58,20 +59,23 @@ afterEach(() => {
 });
 
 describe("ProjectsPanel", () => {
-  it("creates a project for a managed department", async () => {
+  it("creates a project with the departments that take part", async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValueOnce(Response.json(launch, { status: 201 }));
     show(list({ results: [] }));
     expect(screen.getByText("Проектов пока нет.")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Название проекта"), "Запуск продукта");
+    const pick = within(screen.getByRole("group", { name: "Отделы, которые участвуют в проекте" }));
+    await user.click(pick.getByRole("checkbox", { name: "Продажи" }));
+    await user.click(pick.getByRole("checkbox", { name: "Поддержка" }));
     await user.click(screen.getByRole("button", { name: "Создать" }));
 
     expect(await screen.findByRole("region", { name: "Запуск продукта" })).toBeInTheDocument();
     expect(lastCall()).toEqual({
       url: "/api/v1/projects",
       method: "POST",
-      body: { name: "Запуск продукта", department_id: "d-sales" },
+      body: { name: "Запуск продукта", department_ids: ["d-sales", "d-support"] },
     });
   });
 
@@ -138,7 +142,7 @@ describe("ProjectsPanel", () => {
     const inbox = within(screen.getByRole("region", { name: "Приглашения вашим сотрудникам" }));
     expect(
       inbox.getByText(
-        "Ольга Смирнова приглашает сотрудника Вера Орлова (отдел «Поддержка») в проект «Запуск продукта» отдела «Продажи».",
+        "Ольга Смирнова приглашает сотрудника Вера Орлова (отдел «Поддержка») в проект «Запуск продукта».",
       ),
     ).toBeInTheDocument();
 
@@ -234,5 +238,26 @@ describe("ProjectsPanel", () => {
     expect(url).toBe("/api/v1/projects/p-1");
     expect(init?.method).toBe("DELETE");
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Запуск продукта"));
+  });
+
+  it("shows the departments of a project and lets whoever runs it change them", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValueOnce(Response.json({ ...launch, departments: [sales, support] }));
+    show(list());
+
+    const card = within(screen.getByRole("region", { name: "Запуск продукта" }));
+    expect(card.getByText("Отделы: Продажи")).toBeInTheDocument();
+    await user.selectOptions(card.getByRole("combobox", { name: "Добавить отдел" }), "Поддержка");
+    await user.click(card.getByRole("button", { name: "Добавить отдел" }));
+
+    expect(await card.findByText("Отделы: Продажи, Поддержка")).toBeInTheDocument();
+    expect(lastCall()).toEqual({
+      url: "/api/v1/projects/p-1/departments",
+      method: "POST",
+      body: { department_id: "d-support" },
+    });
+    expect(
+      card.getByRole("button", { name: "Убрать отдел из проекта: Поддержка" }),
+    ).toBeInTheDocument();
   });
 });

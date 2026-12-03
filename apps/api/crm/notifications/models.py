@@ -19,6 +19,7 @@ class Kind(models.TextChoices):
     INVITATION_DECIDED = "invitation_decided", "Project invitation decided"
     PROJECT_JOINED = "project_joined", "Added to a project"
     EMPLOYEE_SHARED = "employee_shared", "An employee was also put into another department"
+    PROJECT_DEPARTMENT_ADDED = "project_department_added", "A department was put into a project"
 
 
 class Status(models.TextChoices):
@@ -27,6 +28,15 @@ class Status(models.TextChoices):
     # Not sent on purpose: the recipient may no longer see the task, left, etc.
     SKIPPED = "skipped", "Not sent"
     FAILED = "failed", "Could not be sent"
+
+
+# A notification about a task or an invitation carries nothing else.
+_NO_OTHER = {
+    "digest_date__isnull": True,
+    "employee__isnull": True,
+    "department__isnull": True,
+    "project__isnull": True,
+}
 
 
 class Notification(models.Model):
@@ -49,6 +59,10 @@ class Notification(models.Model):
         ProjectInvitation, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )
     digest_date = models.DateField(null=True, blank=True)
+    # `project_department_added` (D056): which project the `department` joined.
+    project = models.ForeignKey(
+        "projects.Project", null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
     # `employee_shared` (D055): who was put into which department.
     employee = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
@@ -75,20 +89,8 @@ class Notification(models.Model):
                 condition=Q(kind__in=Kind.values), name="notifications_notification_kind_known"
             ),
             models.CheckConstraint(
-                condition=Q(
-                    task__isnull=False,
-                    invitation__isnull=True,
-                    digest_date__isnull=True,
-                    employee__isnull=True,
-                    department__isnull=True,
-                )
-                | Q(
-                    task__isnull=True,
-                    invitation__isnull=False,
-                    digest_date__isnull=True,
-                    employee__isnull=True,
-                    department__isnull=True,
-                )
+                condition=Q(task__isnull=False, invitation__isnull=True, **_NO_OTHER)
+                | Q(task__isnull=True, invitation__isnull=False, **_NO_OTHER)
                 | Q(
                     kind="morning_digest",
                     task__isnull=True,
@@ -96,6 +98,7 @@ class Notification(models.Model):
                     digest_date__isnull=False,
                     employee__isnull=True,
                     department__isnull=True,
+                    project__isnull=True,
                 )
                 | Q(
                     kind="employee_shared",
@@ -104,6 +107,16 @@ class Notification(models.Model):
                     digest_date__isnull=True,
                     employee__isnull=False,
                     department__isnull=False,
+                    project__isnull=True,
+                )
+                | Q(
+                    kind="project_department_added",
+                    task__isnull=True,
+                    invitation__isnull=True,
+                    digest_date__isnull=True,
+                    employee__isnull=True,
+                    department__isnull=False,
+                    project__isnull=False,
                 ),
                 name="notifications_notification_subject",
             ),

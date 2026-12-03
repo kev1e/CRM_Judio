@@ -21,6 +21,7 @@ export const API_PATHS = {
   departmentCandidates: "/api/v1/department-candidates",
   projects: "/api/v1/projects",
   projectCandidates: "/api/v1/project-candidates",
+  projectDepartments: "/api/v1/project-departments",
   projectInvitations: "/api/v1/project-invitations",
   requestTemplates: "/api/v1/request-templates",
   requestForms: "/api/v1/request-forms",

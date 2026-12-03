@@ -44,7 +44,7 @@ pytestmark = pytest.mark.django_db
 
 
 def project(world: World, name: str = "Запуск продукта") -> Project:  # noqa: F811
-    return services.create_project(actor=world.olga, name=name, department_id=world.sales.pk)
+    return services.create_project(actor=world.olga, name=name, department_ids=[world.sales.pk])
 
 
 def invite(world: World, target: Project, who: Actor) -> ProjectInvitation:  # noqa: F811
@@ -81,28 +81,49 @@ def test_grants() -> None:
 # --- Projects ---------------------------------------------------------------
 
 
-def test_manager_creates_a_project_for_a_managed_department(world: World) -> None:  # noqa: F811
+def test_manager_creates_a_project_with_its_departments(world: World) -> None:  # noqa: F811
     created = services.create_project(
-        actor=world.olga, name="  Запуск   продукта ", department_id=world.sales.pk
+        actor=world.olga,
+        name="  Запуск   продукта ",
+        department_ids=[world.sales.pk, world.support.pk, world.sales.pk],
     )
     assert created.name == "Запуск продукта"
-    assert created.owning_department == world.sales
-    assert AuditEvent.objects.get(action="project.created").entity_id == str(created.pk)
+    assert {link.department for link in created.departments.all()} == {world.sales, world.support}
+    event = AuditEvent.objects.get(action="project.created")
+    assert event.entity_id == str(created.pk)
+    assert event.metadata["department_ids"] == sorted([str(world.sales.pk), str(world.support.pk)])
+    # D056: no department is the main one — both managers run it, at once.
+    assert services.can_manage(world.olga, created)
+    assert services.can_manage(world.pavel, created)
+    assert not services.can_manage(world.anna, created)
+    services.rename_project(actor=world.pavel, project_id=created.pk, name="Запуск продукта 2")
+    services.rename_project(actor=world.olga, project_id=created.pk, name="Запуск продукта")
 
-    for actor, department in (
-        (world.olga, world.support),  # another department
-        (world.anna, world.sales),  # an employee
-        (world.zoya, world.support),  # the read-only superuser
-    ):
+    for actor in (world.anna, world.zoya):  # an employee, the read-only superuser
         with pytest.raises(PermissionDeniedError):
-            services.create_project(actor=actor, name="Чужой", department_id=department.pk)
+            services.create_project(actor=actor, name="Чужой", department_ids=[world.sales.pk])
+    # A manager includes a department of their own.
+    with pytest.raises(DomainError) as error:
+        services.create_project(actor=world.olga, name="Чужой", department_ids=[world.support.pk])
+    assert code(error) == "own_department_required"
+    with pytest.raises(DomainError) as error:
+        services.create_project(actor=world.olga, name="Пустой", department_ids=[])
+    assert code(error) == "departments_required"
     with pytest.raises(DomainError) as error:
         services.create_project(
-            actor=world.olga, name="запуск продукта", department_id=world.sales.pk
+            actor=world.olga, name="Нет такого", department_ids=[world.sales.pk, uuid4()]
+        )
+    assert code(error) == "department_not_found"
+    # The administrator picks any departments.
+    services.create_project(actor=world.admin, name="Админский", department_ids=[world.support.pk])
+    Project.objects.filter(name="Админский").delete()
+    with pytest.raises(DomainError) as error:
+        services.create_project(
+            actor=world.olga, name="запуск продукта", department_ids=[world.sales.pk]
         )
     assert code(error) == "project_name_taken"
     with pytest.raises(DomainError) as error:
-        services.create_project(actor=world.olga, name="  ", department_id=world.sales.pk)
+        services.create_project(actor=world.olga, name="  ", department_ids=[world.sales.pk])
     assert code(error) == "invalid_project_name"
     assert Project.objects.count() == 1
 
@@ -368,8 +389,10 @@ def test_a_participant_and_an_outside_manager_do_not_run_the_project(world: Worl
         actor=world.pavel, invitation_id=invite(world, target, world.vera).pk
     )
 
-    # A participant and the other department's manager see it and cannot change it.
-    for actor in (world.anna, world.pavel):
+    # A participant sees it and cannot change it. (Pavel's department takes part
+    # through Vera, so he runs the project — D056.)
+    assert services.can_manage(world.pavel, target)
+    for actor in (world.anna, world.vera):
         for operation in (
             lambda actor=actor: services.rename_project(
                 actor=actor, project_id=target.pk, name="Другое"
@@ -444,10 +467,18 @@ def test_every_department_manager_in_the_project_runs_it(world: World) -> None: 
     task = make_task(world)
     assert not policy.allowed(world.pavel, "task.read", task)
 
-    # Out of the project — no longer running it.
-    services.remove_participant(actor=world.olga, project_id=target.pk, user_id=uid(world.pavel))
-    with pytest.raises(PermissionDeniedError):
+    # Support is one of the project's departments now (D056). Once its people
+    # and the department itself are out, Pavel has nothing to do with the project.
+    for gone in (world.pavel, world.vera):
+        services.remove_participant(actor=world.olga, project_id=target.pk, user_id=uid(gone))
+    assert services.can_manage(world.pavel, target)
+    services.remove_department(
+        actor=world.olga, project_id=target.pk, department_id=world.support.pk
+    )
+    assert not services.can_manage(world.pavel, target)
+    with pytest.raises(DomainError) as error:
         services.rename_project(actor=world.pavel, project_id=target.pk, name="Другое")
+    assert code(error) == "project_not_found"
     assert Project.objects.get().name == "Сетка"
 
 
@@ -464,6 +495,97 @@ def test_a_participant_who_stops_managing_stops_running_the_project(world: World
     assert not services.can_manage(former, target)
     with pytest.raises(PermissionDeniedError):
         services.rename_project(actor=former, project_id=target.pk, name="Другое")
+
+
+def test_departments_are_added_and_removed(world: World) -> None:  # noqa: F811
+    target = project(world)
+    assert [link.department for link in target.departments.all()] == [world.sales]
+    assert not services.can_manage(world.pavel, target)
+
+    services.add_department(actor=world.olga, project_id=target.pk, department_id=world.support.pk)
+    services.add_department(actor=world.olga, project_id=target.pk, department_id=world.support.pk)
+    assert AuditEvent.objects.filter(action="project.department_added").count() == 1
+    assert services.can_manage(world.pavel, target)
+    assert target in services.visible_projects(world.pavel)
+
+    # An ordinary employee changes nothing; an unknown department is refused.
+    with pytest.raises(DomainError) as error:
+        services.add_department(actor=world.boris, project_id=target.pk, department_id=uuid4())
+    assert code(error) == "project_not_found"
+    with pytest.raises(DomainError) as error:
+        services.add_department(actor=world.olga, project_id=target.pk, department_id=uuid4())
+    assert code(error) == "department_not_found"
+
+    # Not while its people take part.
+    services.add_participant(
+        actor=world.pavel,
+        project_id=target.pk,
+        user_id=uid(world.vera),
+        department_id=world.support.pk,
+    )
+    with pytest.raises(DomainError) as error:
+        services.remove_department(
+            actor=world.olga, project_id=target.pk, department_id=world.support.pk
+        )
+    assert code(error) == "department_has_participants"
+    services.remove_participant(actor=world.pavel, project_id=target.pk, user_id=uid(world.vera))
+
+    # Either manager may take a department out — but not the last one.
+    services.remove_department(
+        actor=world.pavel, project_id=target.pk, department_id=world.sales.pk
+    )
+    assert not services.can_manage(world.olga, target)
+    with pytest.raises(DomainError) as error:
+        services.remove_department(
+            actor=world.pavel, project_id=target.pk, department_id=world.support.pk
+        )
+    assert code(error) == "last_department"
+    assert AuditEvent.objects.filter(action="project.department_removed").count() == 1
+
+
+def test_api_departments_of_a_project(world: World) -> None:  # noqa: F811
+    def client(actor: Actor) -> APIClient:
+        assert actor.user is not None
+        assert actor.user.telegram_user_id is not None
+        return sign_in(
+            Employee(
+                user=actor.user,
+                password=STRONG_PASSWORD,
+                telegram_user_id=actor.user.telegram_user_id,
+            )
+        )
+
+    olga, anna = client(world.olga), client(world.anna)
+    choices = call(olga, "get", "/api/v1/project-departments")
+    assert [one["name"] for one in choices.json()["results"]] == ["Поддержка", "Продажи"]
+    assert call(anna, "get", "/api/v1/project-departments").status_code == 403
+
+    created = call(
+        olga,
+        "post",
+        "/api/v1/projects",
+        {"name": "Сетка", "department_ids": [str(world.sales.pk), str(world.support.pk)]},
+    )
+    assert created.status_code == 201
+    assert [d["name"] for d in created.json()["departments"]] == ["Поддержка", "Продажи"]
+    project_id = created.json()["id"]
+    assert (
+        call(olga, "post", "/api/v1/projects", {"name": "Пусто", "department_ids": []}).status_code
+        == 400
+    )
+    removed = call(olga, "delete", f"/api/v1/projects/{project_id}/departments/{world.support.pk}")
+    assert [d["name"] for d in removed.json()["departments"]] == ["Продажи"]
+    added = call(
+        olga,
+        "post",
+        f"/api/v1/projects/{project_id}/departments",
+        {"department_id": str(world.support.pk)},
+    )
+    assert added.status_code == 200
+    assert len(added.json()["departments"]) == 2
+    last = call(olga, "delete", f"/api/v1/projects/{project_id}/departments/{world.sales.pk}")
+    assert last.status_code == 204  # Support stays; Olga no longer sees the project
+    assert call(olga, "get", "/api/v1/projects").json()["results"] == []
 
 
 def test_remove_participant(world: World) -> None:  # noqa: F811
@@ -526,14 +648,17 @@ def test_api_invitation_flow(world: World) -> None:  # noqa: F811
     olga, pavel, vera, anna = (client(a) for a in (world.olga, world.pavel, world.vera, world.anna))
 
     created = call(
-        olga, "post", "/api/v1/projects", {"name": "Запуск", "department_id": str(world.sales.pk)}
+        olga,
+        "post",
+        "/api/v1/projects",
+        {"name": "Запуск", "department_ids": [str(world.sales.pk)]},
     )
     assert created.status_code == 201
     project_id = created.json()["id"]
     assert created.json()["can_manage"] is True
     assert (
         call(
-            anna, "post", "/api/v1/projects", {"name": "X", "department_id": str(world.sales.pk)}
+            anna, "post", "/api/v1/projects", {"name": "X", "department_ids": [str(world.sales.pk)]}
         ).status_code
         == 403
     )
@@ -584,7 +709,12 @@ def test_api_invitation_flow(world: World) -> None:  # noqa: F811
     ]
     assert call(pavel, "get", "/api/v1/projects").json()["invitations_to_decide"] == []
 
-    assert call(pavel, "patch", f"/api/v1/projects/{project_id}", {"name": "Х"}).status_code == 403
+    # D056: Vera takes part from Support, so Support is in the project and its
+    # manager runs it; an ordinary participant does not.
+    listed = call(pavel, "get", "/api/v1/projects").json()["results"][0]
+    assert [d["name"] for d in listed["departments"]] == ["Поддержка", "Продажи"]
+    assert listed["can_manage"] is True
+    assert call(vera, "patch", f"/api/v1/projects/{project_id}", {"name": "Х"}).status_code == 403
     removed = call(olga, "delete", f"/api/v1/projects/{project_id}/members/{uid(world.vera)}")
     assert removed.status_code == 200
     assert call(vera, "get", "/api/v1/projects").json()["results"] == []
@@ -617,7 +747,7 @@ def test_administrator_runs_any_project_and_decides_any_invitation(world: World)
     )
     assert joined.member is not None
     own = services.create_project(
-        actor=world.admin, name="Проект поддержки", department_id=world.support.pk
+        actor=world.admin, name="Проект поддержки", department_ids=[world.support.pk]
     )
     zone = services.create_zone(actor=world.admin, project_id=own.pk, name="Линия")
     assert zone.project == own
@@ -728,8 +858,8 @@ def test_only_whoever_runs_the_project_changes_its_zones(world: World) -> None: 
     target = staffed(world)
     zone = services.create_zone(actor=world.olga, project_id=target.pk, name="Договоры")
 
-    # A participant, the manager of a participating department.
-    for actor in (world.anna, world.vera, world.pavel):
+    # Ordinary participants.
+    for actor in (world.anna, world.vera):
         with pytest.raises(PermissionDeniedError):
             services.create_zone(actor=actor, project_id=target.pk, name="Своя")
         with pytest.raises(PermissionDeniedError):

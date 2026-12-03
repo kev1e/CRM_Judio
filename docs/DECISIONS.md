@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D056 | **A project has no main department.** Whoever creates it picks the departments that take part; the managers of every one of them run the project on equal terms and are told in Telegram when their department is put into it. Replaces the owning department of D018 | APPROVED (2026-12-03, owner) |
 | D055 | **A manager adds employees to the department they manage and takes them out.** An employee who already works in another department stays there too, and the managers of that department are told in Telegram. Replaces "only the administrator changes who belongs to a department" | APPROVED (2026-12-03, owner) |
 | D054 | **Every department manager who takes part in a project runs it**, on equal terms with the managers of the department the project is attached to. Replaces "only the owning department's managers run the project" of D018 | APPROVED (2026-12-03, owner) |
 | D053 | **Days off: the manager also changes the rows of their department, and a day off may name who covers** — somebody of the same department or project; naming nobody is fine. Replaces "only one's own row" of D052 | APPROVED (2026-12-03, owner) |
@@ -412,6 +413,21 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-03 — D056: projects without a main department (owner's decision)
+
+**Owner, 2026-12-03:** "Мы можем уйти от ответственного отдела вообще, не нужно указывать какой отдел ответственный, надо сделать так чтобы при создании проекта можно было выбирать отделы, которые участвуют в проекте, как только руководитель выбрал отделы, должна отправляться уведомление о том, что отдел добавлен в проект, уведомление приходит руководителю отдела".
+
+- `projects_project.owning_department` is removed. New table `projects_department` (project, department). Migrations `projects.0003–0005`: every existing project keeps its former owning department and gets every department a participant comes from; then the column is dropped. **Not reversible** (there is no main department to go back to); no project, participant or zone is lost.
+- **Creating.** Whoever holds `project.manage` (a department manager, the administrator) names the project and ticks one or more open departments. A manager includes at least one department they manage; the administrator — any.
+- **Who runs a project:** the managers of every department of the project, equally (rename, close, delete, participants, zones, departments), plus a department manager who is a participant (D054), plus the administrator. Who sees it: the same people and its participants.
+- **Changing departments later:** whoever runs the project adds a department (`project.department_added`) or takes one out (`project.department_removed`) — not while that department's people take part, and never the last one. The department a participant comes from becomes a project department automatically (directly added, or approved by that department's manager).
+- **Notification.** New kind `project_department_added` (`notifications_notification.project`, `.department`): the managers of a department put into a project — at creation or later — get a Telegram message naming the project, the department and who did it; the author is not told about their own action. Re-checked when sent.
+- Unchanged: an employee of a department the actor does not manage is invited and joins after that department's manager approves (D018, Q10); taking part shows no task (D003). Tasks keep exactly one responsible department — this decision is about projects only.
+- Deleting a department (D043) no longer needs an heir for its projects: the department simply leaves them. A project may end up with no department; then only the administrator runs it.
+- API: `Project.departments` replaces `department`; `POST /projects` takes `department_ids`; `GET /project-departments`, `POST /projects/{id}/departments`, `DELETE /projects/{id}/departments/{department_id}`; `project_department` is gone from invitations.
+
+PROVISIONAL (see `OPEN_QUESTIONS.md`): the manager of an added department is told, not asked; a manager must include a department of their own; the participant's department joins the project automatically.
 
 ### 2026-12-03 — D055: a manager fills the own department (owner's decision)
 

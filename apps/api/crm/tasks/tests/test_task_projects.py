@@ -21,12 +21,12 @@ pytestmark = pytest.mark.django_db
 
 
 def sales_project(world: World, name: str = "Запуск") -> Project:  # noqa: F811
-    return projects.create_project(actor=world.olga, name=name, department_id=world.sales.pk)
+    return projects.create_project(actor=world.olga, name=name, department_ids=[world.sales.pk])
 
 
 def support_project(world: World) -> Project:  # noqa: F811
     return projects.create_project(
-        actor=world.pavel, name="Поддержка 2.0", department_id=world.support.pk
+        actor=world.pavel, name="Поддержка 2.0", department_ids=[world.support.pk]
     )
 
 

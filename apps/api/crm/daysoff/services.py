@@ -7,7 +7,7 @@
   somebody of the same department or project. Naming nobody is fine.
 * Who reads (`dayoff.read`): an employee — the people of their departments
   (employees and managers alike) and of the projects they take part in; a
-  manager — also the managed departments and their projects; whoever stands at
+  manager — also the managed departments and the projects they take part in; whoever stands at
   the top of the company, and the administrator — everybody.
 
 A mark is a note for colleagues: the CRM approves nothing and counts nothing.
@@ -102,7 +102,10 @@ def _groups(viewer: User, *, company: bool) -> list[Group]:
         ).distinct()
         projects = projects.filter(
             Q(members__user=viewer)
-            | Q(owning_department__is_active=True, owning_department__managers__user=viewer)
+            | Q(
+                departments__department__is_active=True,
+                departments__department__managers__user=viewer,
+            )
         ).distinct()
     department_list = sorted(departments, key=lambda one: one.name.casefold())
     project_list = sorted(projects, key=lambda one: one.name.casefold())

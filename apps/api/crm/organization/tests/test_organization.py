@@ -792,7 +792,7 @@ def test_head_of_the_company_reads_every_department_and_changes_nothing(
         department_id=sales.pk,
         assignee_id=anna.user.pk,
     )
-    project = projects.create_project(actor=admin_actor, name="Сайт", department_id=support.pk)
+    project = projects.create_project(actor=admin_actor, name="Сайт", department_ids=[support.pk])
     bonuses.award(
         actor=admin_actor,
         employee_id=anna.user.pk,
