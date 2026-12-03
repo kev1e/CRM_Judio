@@ -18,6 +18,7 @@ export const API_PATHS = {
   departments: "/api/v1/departments",
   structure: "/api/v1/structure",
   structureHead: "/api/v1/structure/head",
+  departmentCandidates: "/api/v1/department-candidates",
   projects: "/api/v1/projects",
   projectCandidates: "/api/v1/project-candidates",
   projectInvitations: "/api/v1/project-invitations",

@@ -21,6 +21,7 @@ const boris = somebody("boris", "Борис");
 const gone = somebody("gone", "Яков", { is_active: false });
 
 const sales: Department = {
+  can_edit_members: false,
   id: "d-sales",
   name: "Продажи",
   is_active: true,
@@ -36,6 +37,7 @@ const sales: Department = {
   ],
 };
 const closed: Department = {
+  can_edit_members: false,
   id: "d-old",
   name: "Архивный",
   is_active: false,

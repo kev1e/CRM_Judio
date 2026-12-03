@@ -117,8 +117,6 @@ def test_rename_is_audited_with_both_names(admin_actor: Actor, sales: Department
         lambda a, d, u: org.create_department(actor=a, name="Новый"),
         lambda a, d, u: org.rename_department(actor=a, department_id=d.pk, name="Другое"),
         lambda a, d, u: org.set_department_active(actor=a, department_id=d.pk, active=False),
-        lambda a, d, u: org.add_member(actor=a, department_id=d.pk, user_id=u.pk),
-        lambda a, d, u: org.remove_member(actor=a, department_id=d.pk, user_id=u.pk),
         lambda a, d, u: org.set_primary_department(actor=a, user_id=u.pk, department_id=d.pk),
         lambda a, d, u: org.add_manager(actor=a, department_id=d.pk, user_id=u.pk),
         lambda a, d, u: org.remove_manager(actor=a, department_id=d.pk, user_id=u.pk),
@@ -130,7 +128,7 @@ def test_only_an_administrator_changes_the_organization(
     manager: Employee,
     employee: Employee,
 ) -> None:
-    # Not even the department's own manager may change who belongs to it or manages it.
+    # The department's own manager fills it with employees (D055) and changes nothing else.
     before = (
         DepartmentMembership.objects.count(),
         DepartmentManager.objects.count(),
@@ -504,7 +502,7 @@ def test_administrator_manages_departments_over_http(
     assert unknown.status_code == 404
 
 
-def test_manager_over_http_sees_own_department_and_cannot_change_it(
+def test_manager_over_http_sees_own_department_and_fills_only_it(
     manager: Employee, sales: Department, support: Department, employee: Employee
 ) -> None:
     client = sign_in(manager)
@@ -520,15 +518,17 @@ def test_manager_over_http_sees_own_department_and_cannot_change_it(
         {"user_id": str(employee.user.pk)},
     )
     assert foreign.status_code == 404
-    # ...and their own they may see but not rearrange.
+    # ...and their own they fill with employees (D055), but do not rename.
     own = call(
         client,
         "post",
         f"/api/v1/departments/{sales.pk}/members",
         {"user_id": str(employee.user.pk)},
     )
-    assert own.status_code == 403
-    assert not DepartmentMembership.objects.filter(user=employee.user).exists()
+    assert own.status_code == 200
+    assert DepartmentMembership.objects.filter(user=employee.user, department=sales).exists()
+    renamed = call(client, "patch", f"/api/v1/departments/{sales.pk}", {"name": "Другое"})
+    assert renamed.status_code == 403
 
     created = call(
         client,

@@ -136,6 +136,11 @@ _ALL = (
         _DEPARTMENT_OR_COMPANY,
     ),
     PermissionDef(
+        "department.members.manage",
+        "Add employees to a department and take them out of it (D055).",
+        _DEPARTMENT_OR_COMPANY,
+    ),
+    PermissionDef(
         "department.manage",
         "Create and close departments, change members, managers and primary departments.",
         _COMPANY_ONLY,
@@ -202,6 +207,7 @@ DEPARTMENT_MANAGER_GRANTS: dict[str, Scope] = dict.fromkeys(
     (
         "audit.read",
         "department.read",
+        "department.members.manage",
         "user.create",
         "user.read",
         "project.manage",

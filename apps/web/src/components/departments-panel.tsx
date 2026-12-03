@@ -163,6 +163,8 @@ export function DepartmentsPanel({
         const memberIds = new Set(department.members.map((member) => member.id));
         const managerIds = new Set(department.managers.map((manager) => manager.id));
         const editable = canManage && department.is_active;
+        // D055: the department's own manager adds and removes its employees.
+        const fillable = department.can_edit_members;
         return (
           <section
             key={department.id}
@@ -398,7 +400,7 @@ export function DepartmentsPanel({
                             {t("makePrimary")}
                           </button>
                         ) : null}
-                        {canManage ? (
+                        {canManage || fillable ? (
                           <button
                             type="button"
                             disabled={busy}
@@ -413,7 +415,7 @@ export function DepartmentsPanel({
                     ))}
                   </ul>
                 )}
-                {editable ? (
+                {editable || fillable ? (
                   <form
                     onSubmit={(event) => add(event, department, "members")}
                     className="flex gap-2"
@@ -437,6 +439,9 @@ export function DepartmentsPanel({
                       {t("add")}
                     </button>
                   </form>
+                ) : null}
+                {fillable && !canManage ? (
+                  <p className="text-xs text-muted-foreground">{t("sharedHint")}</p>
                 ) : null}
               </div>
             </div>

@@ -19,6 +19,7 @@ const anna = somebody("u-anna", "Анна Петрова");
 const vera = somebody("u-vera", "Вера Лаптева");
 
 const sales: Department = {
+  can_edit_members: false,
   id: "d-sales",
   name: "Продажи",
   is_active: true,
@@ -29,6 +30,7 @@ const sales: Department = {
   ],
 };
 const support: Department = {
+  can_edit_members: false,
   id: "d-support",
   name: "Поддержка",
   is_active: true,

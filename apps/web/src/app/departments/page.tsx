@@ -1,4 +1,9 @@
-import { API_PATHS, type DepartmentList, type UserList } from "@crm/contracts";
+import {
+  API_PATHS,
+  type DepartmentList,
+  type MemberCandidateList,
+  type UserList,
+} from "@crm/contracts";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -40,6 +45,11 @@ export default async function DepartmentsPage() {
   }
   const canManage = session.me.permissions["department.manage"] === "company";
   const users = canManage ? await fetchJson<UserList>(API_PATHS.users, cookieHeader) : null;
+  // D055: a manager fills the own departments; the names come without anything else.
+  const candidates =
+    !canManage && list.results.some((department) => department.can_edit_members)
+      ? await fetchJson<MemberCandidateList>(API_PATHS.departmentCandidates, cookieHeader)
+      : null;
 
   return (
     <AppShell me={session.me} active="departments">
@@ -48,9 +58,17 @@ export default async function DepartmentsPage() {
         <DepartmentsPanel
           initialDepartments={list.results}
           canManage={canManage}
-          people={(users?.results ?? [])
-            .filter((user) => user.is_active)
-            .map(({ id, display_name, crm_login }) => ({ id, display_name, crm_login }))}
+          people={
+            candidates
+              ? candidates.results.map(({ id, display_name }) => ({
+                  id,
+                  display_name,
+                  crm_login: "",
+                }))
+              : (users?.results ?? [])
+                  .filter((user) => user.is_active)
+                  .map(({ id, display_name, crm_login }) => ({ id, display_name, crm_login }))
+          }
         />
       </main>
     </AppShell>

@@ -31,6 +31,7 @@ const sales: Department = {
   is_active: true,
   members: [{ ...anna, is_primary: true }],
   managers: [{ ...olga, is_designated: true }],
+  can_edit_members: true,
 };
 
 function section(name: string) {
@@ -60,7 +61,13 @@ describe("DepartmentsPanel", () => {
   });
 
   it("is read-only for somebody who may only look", () => {
-    renderWithIntl(<DepartmentsPanel initialDepartments={[sales]} people={[]} canManage={false} />);
+    renderWithIntl(
+      <DepartmentsPanel
+        initialDepartments={[{ ...sales, can_edit_members: false }]}
+        people={[]}
+        canManage={false}
+      />,
+    );
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
@@ -143,7 +150,7 @@ describe("DepartmentsPanel", () => {
   it("offers no changes inside a closed department except reopening it", () => {
     renderWithIntl(
       <DepartmentsPanel
-        initialDepartments={[{ ...sales, is_active: false }]}
+        initialDepartments={[{ ...sales, is_active: false, can_edit_members: false }]}
         people={people}
         canManage
       />,
@@ -212,5 +219,29 @@ describe("DepartmentsPanel", () => {
     expect(init?.method).toBe("PATCH");
     expect(JSON.parse(String(init?.body))).toEqual({ name: "Отдел продаж" });
     expect(screen.queryByLabelText("Новое название отдела")).toBeNull();
+  });
+
+  it("lets the department's own manager add and remove employees, and nothing else", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValueOnce(Response.json(sales));
+    renderWithIntl(
+      <DepartmentsPanel initialDepartments={[sales]} people={people} canManage={false} />,
+    );
+
+    const own = section("Продажи");
+    expect(own.queryByRole("button", { name: "Переименовать" })).toBeNull();
+    expect(own.queryByRole("button", { name: /Сделать основным/ })).toBeNull();
+    expect(own.getByRole("button", { name: "Убрать: Анна Петрова" })).toBeInTheDocument();
+    expect(own.queryByRole("button", { name: "Убрать: Ольга Смирнова" })).toBeNull();
+    expect(own.getByText(/его руководитель получит уведомление/)).toBeInTheDocument();
+
+    const select = own.getByRole("combobox", { name: "Добавить сотрудника" });
+    await user.selectOptions(select, "Ольга Смирнова");
+    await user.click(
+      within(select.closest("form") as HTMLElement).getByRole("button", { name: "Добавить" }),
+    );
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe("/api/v1/departments/d-sales/members");
+    expect(JSON.parse(String(init?.body))).toMatchObject({ user_id: olga.id });
   });
 });

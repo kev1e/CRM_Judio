@@ -8,9 +8,13 @@
   (`MANAGED_DEPARTMENTS`). The built-in `department_manager` role follows the
   fact: it is held exactly while the user manages at least one department.
 
-Changing who belongs where or who manages what is `department.manage`
-(administrator). Every change bumps the permission version of the people it
-affects and is audited in the same transaction.
+Changing who manages what, and everything else about a department, is
+`department.manage` (administrator). Who belongs to a department is
+`department.members.manage`: the administrator everywhere, a manager in the
+departments they manage (D055). When an employee who already has a department
+is put into one more, the managers of their other departments are told.
+Every change bumps the permission version of the people it affects and is
+audited in the same transaction.
 """
 
 from dataclasses import dataclass
@@ -38,6 +42,7 @@ from crm.organization.models import (
 )
 
 _MANAGE = "department.manage"
+_MEMBERS = "department.members.manage"
 
 
 def _require_manage(actor: Actor) -> None:
@@ -81,6 +86,19 @@ def visible_departments(*, actor: Actor) -> QuerySet[Department]:
     if scope.company:
         return departments
     return departments.filter(pk__in=scope.department_ids)
+
+
+def can_edit_members(actor: Actor, department_id: UUID) -> bool:
+    return access.department_scope(actor, _MEMBERS).covers(department_id)
+
+
+def member_candidates(*, actor: Actor) -> QuerySet[User]:
+    """Whom somebody who fills a department may add: every active employee,
+    names only. (Everybody sees those names in the structure anyway, D044.)"""
+    access.require_department_scope(actor, _MEMBERS)
+    return User.objects.filter(is_active=True, deleted_at__isnull=True).order_by(
+        "display_name", "crm_login"
+    )
 
 
 # --- Departments ------------------------------------------------------------
@@ -170,8 +188,9 @@ def set_department_active(*, actor: Actor, department_id: UUID, active: bool) ->
 
 
 def add_member(*, actor: Actor, department_id: UUID, user_id: UUID) -> DepartmentMembership:
-    """Put an employee into a department. Their first department becomes primary."""
-    _require_manage(actor)
+    """Put an employee into a department. Their first department becomes primary.
+    The managers of the departments the employee is already in are told (D055)."""
+    access.require_in_department(actor, _MEMBERS, department_id)
     with transaction.atomic():
         department = _open_department(department_id)
         user = _active_user(user_id)
@@ -190,6 +209,10 @@ def add_member(*, actor: Actor, department_id: UUID, user_id: UUID) -> Departmen
             entity_id=str(user.pk),
             metadata={"department_id": str(department.pk), "is_primary": is_first},
         )
+        if not is_first:
+            from crm.notifications import services as notifications
+
+            notifications.employee_shared(employee=user, department=department, actor=actor)
     return membership
 
 
@@ -199,7 +222,7 @@ def remove_member(*, actor: Actor, department_id: UUID, user_id: UUID) -> bool:
     The primary department cannot be left while other memberships exist: choose
     another primary one first (Q01: never picked automatically).
     """
-    _require_manage(actor)
+    access.require_in_department(actor, _MEMBERS, department_id)
     with transaction.atomic():
         User.objects.select_for_update().filter(pk=user_id).first()
         membership = DepartmentMembership.objects.filter(

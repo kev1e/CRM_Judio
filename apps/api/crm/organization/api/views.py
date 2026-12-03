@@ -23,6 +23,7 @@ from crm.organization.api.serializers import (
     DepartmentUpdateSerializer,
     ManagerAddSerializer,
     MemberAddSerializer,
+    MemberCandidateListSerializer,
     StructureSerializer,
 )
 from crm.organization.models import CompanyHead, Department
@@ -47,7 +48,7 @@ def _person(user: User) -> dict[str, Any]:
     }
 
 
-def _body(department: Department) -> dict[str, Any]:
+def _body(department: Department, actor: Actor) -> dict[str, Any]:
     members = department.memberships.select_related("user").order_by("user__display_name")
     managers = department.managers.select_related("user").order_by("user__display_name")
     return {
@@ -56,6 +57,8 @@ def _body(department: Department) -> dict[str, Any]:
         "is_active": department.is_active,
         "members": [{**_person(m.user), "is_primary": m.is_primary} for m in members],
         "managers": [{**_person(m.user), "is_designated": m.is_designated} for m in managers],
+        "can_edit_members": department.is_active
+        and services.can_edit_members(actor, department.pk),
     }
 
 
@@ -68,7 +71,7 @@ def _visible(actor: Actor, department_id: UUID) -> Department:
 
 
 def _respond(actor: Actor, department_id: UUID, code: int = status.HTTP_200_OK) -> Response:
-    response = Response(_body(_visible(actor, department_id)), status=code)
+    response = Response(_body(_visible(actor, department_id), actor), status=code)
     response["Cache-Control"] = "no-store"
     return response
 
@@ -80,8 +83,9 @@ class DepartmentCollectionView(APIView):
         tags=["departments"],
     )
     def get(self, request: Request) -> Response:
-        departments = services.visible_departments(actor=_actor(request))
-        response = Response({"results": [_body(department) for department in departments]})
+        actor = _actor(request)
+        departments = services.visible_departments(actor=actor)
+        response = Response({"results": [_body(department, actor) for department in departments]})
         response["Cache-Control"] = "no-store"
         return response
 
@@ -167,6 +171,23 @@ class DepartmentMembersView(APIView):
         return _respond(actor, department_id)
 
 
+class MemberCandidatesView(APIView):
+    """Whom the viewer may add to a department they fill (D055): names only."""
+
+    @extend_schema(
+        operation_id="department_candidates",
+        responses={200: MemberCandidateListSerializer, 403: ErrorSerializer},
+        tags=["departments"],
+    )
+    def get(self, request: Request) -> Response:
+        found = services.member_candidates(actor=_actor(request))
+        response = Response(
+            {"results": [{"id": one.pk, "display_name": one.display_name} for one in found]}
+        )
+        response["Cache-Control"] = "no-store"
+        return response
+
+
 class DepartmentMemberView(APIView):
     @extend_schema(
         operation_id="departments_remove_member",
@@ -227,11 +248,12 @@ class StructureView(APIView):
         tags=["departments"],
     )
     def get(self, request: Request) -> Response:
-        found = services.structure(actor=_actor(request))
+        actor = _actor(request)
+        found = services.structure(actor=actor)
         response = Response(
             {
                 "head": _head_body(found.head),
-                "departments": [_body(department) for department in found.departments],
+                "departments": [_body(department, actor) for department in found.departments],
                 "unplaced": [_person(user) for user in found.unplaced],
             }
         )

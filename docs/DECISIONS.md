@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D055 | **A manager adds employees to the department they manage and takes them out.** An employee who already works in another department stays there too, and the managers of that department are told in Telegram. Replaces "only the administrator changes who belongs to a department" | APPROVED (2026-12-03, owner) |
 | D054 | **Every department manager who takes part in a project runs it**, on equal terms with the managers of the department the project is attached to. Replaces "only the owning department's managers run the project" of D018 | APPROVED (2026-12-03, owner) |
 | D053 | **Days off: the manager also changes the rows of their department, and a day off may name who covers** — somebody of the same department or project; naming nobody is fine. Replaces "only one's own row" of D052 | APPROVED (2026-12-03, owner) |
 | D052 | **A monthly table of days off**: every employee ticks their own days; it is read by the people of the same departments and projects, managers included; the head of the company and the administrator read everybody | APPROVED (2026-12-03, owner); details PROVISIONAL |
@@ -411,6 +412,18 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-03 — D055: a manager fills the own department (owner's decision)
+
+**Owner, 2026-12-03:** "руководитель не может редактировать свой отдел, сделай так, чтобы он мог сам добавлять сотрудника, если он в другом отделе, то руководителю другого отдела приходило оповещение, что его сотрудника взял дополнительно к себе другой руководитель".
+
+- New permission `department.members.manage`: `department_manager` in the managed departments, the administrator company-wide (migration `access.0021`). It is what `organization.add_member` / `remove_member` now require; everything else about a department — name, closing, deleting, managers, the primary department — stays `department.manage` (administrator).
+- A manager picks from every active employee of the company: `GET /department-candidates` returns names only (the same names everybody sees in the structure, D044). The department body carries `can_edit_members`.
+- Nothing is asked of the other department: the employee is added at once and **stays** in their departments; the new one is an additional, non-primary membership. Audited as before (`department.member_added` / `member_removed`, with the actor).
+- **Notification.** New kind `employee_shared` (`notifications_notification.employee`, `.department`): when an employee who already has a department is put into one more — by a manager or by the administrator — the managers of the employee's other departments get a Telegram message naming the employee, the department and who did it. Re-checked when sent: skipped if the employee is no longer in the new department or the recipient no longer manages a department of theirs. Nobody is told about their own action.
+- Consequences that follow from existing rules, not new ones: the new department's manager now sees this employee's tasks **of that department** and may assign them tasks there (D003, D050); tasks of the employee's other departments stay invisible to them.
+
+PROVISIONAL (see `OPEN_QUESTIONS.md`): no consent of the other manager and none of the employee; the employee is not notified; a manager also removes employees from the own department; removing tells nobody.
 
 ### 2026-12-03 — D054: all department managers in a project run it (owner's decision)
 

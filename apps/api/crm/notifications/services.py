@@ -33,7 +33,7 @@ from crm.access.permissions import Scope
 from crm.common.actors import Actor
 from crm.identity.models import User
 from crm.notifications.models import Kind, Notification, Status
-from crm.organization.models import DepartmentManager
+from crm.organization.models import Department, DepartmentManager, DepartmentMembership
 from crm.projects import services as projects
 from crm.projects.models import InvitationState, ProjectInvitation, ProjectMember
 from crm.tasks import policy
@@ -200,6 +200,27 @@ def invitation_decided(*, invitation: ProjectInvitation, actor: Actor) -> None:
         _notify(Kind.PROJECT_JOINED, actor, [invitation.user_id], invitation=invitation)
 
 
+def employee_shared(*, employee: User, department: Department, actor: Actor) -> None:
+    """D055: an employee who already has a department was put into one more.
+    The managers of the employee's other departments are told."""
+    others = DepartmentMembership.objects.filter(
+        user_id=employee.pk, department__is_active=True
+    ).exclude(department_id=department.pk)
+    managers = DepartmentManager.objects.filter(
+        department_id__in=others.values("department_id"), user__is_active=True
+    ).values_list("user_id", flat=True)
+    author_id = actor.user.pk if actor.user else None
+    for recipient_id in sorted(set(managers) - {author_id, employee.pk}):
+        notification = Notification.objects.create(
+            recipient_id=recipient_id,
+            kind=Kind.EMPLOYEE_SHARED,
+            employee=employee,
+            department=department,
+            actor=actor.user,
+        )
+        transaction.on_commit(lambda pk=notification.pk: _enqueue(pk))  # type: ignore[misc]
+
+
 # --- Sending (called by the Celery task) ------------------------------------
 
 
@@ -239,6 +260,25 @@ def _why_not_invitation(
     return None
 
 
+def _why_not_shared(notification: Notification, recipient: User) -> str | None:
+    """Still true: the employee is in the new department, and the recipient
+    still manages another department of theirs."""
+    employee_id, department_id = notification.employee_id, notification.department_id
+    if employee_id is None or department_id is None:
+        return "no_access"
+    memberships = DepartmentMembership.objects.filter(
+        user_id=employee_id, department__is_active=True
+    )
+    if not memberships.filter(department_id=department_id).exists():
+        return "outdated"
+    if not DepartmentManager.objects.filter(
+        user_id=recipient.pk,
+        department_id__in=memberships.exclude(department_id=department_id).values("department_id"),
+    ).exists():
+        return "no_access"
+    return None
+
+
 def _why_not(notification: Notification, recipient: User) -> str | None:
     if not recipient.is_active:
         return "recipient_inactive"
@@ -250,6 +290,8 @@ def _why_not(notification: Notification, recipient: User) -> str | None:
         return _why_not_task(recipient, notification.task)
     if notification.invitation is not None:
         return _why_not_invitation(notification, notification.invitation, recipient)
+    if notification.kind == Kind.EMPLOYEE_SHARED:
+        return _why_not_shared(notification, recipient)
     return "no_access"  # unreachable: the table requires one of the two
 
 
@@ -353,6 +395,13 @@ def _message(notification: Notification, recipient: User) -> TaskMessage:
         text, url = _task_message(notification, recipient, notification.task)
     elif notification.invitation is not None:
         text, url = _invitation_message(notification, notification.invitation)
+    elif notification.employee is not None and notification.department is not None:
+        text = texts.employee_shared(
+            employee=notification.employee.display_name,
+            department=notification.department.name,
+            actor=notification.actor.display_name if notification.actor else None,
+        )
+        url = f"{settings.WEB_PUBLIC_URL}/structure"
     else:  # unreachable: `_why_not` has already refused such a row
         raise ValueError("A notification without a subject.")
     return TaskMessage(chat_id=recipient.telegram_user_id or 0, text=text, url=url)
@@ -374,6 +423,8 @@ def deliver(notification_id: UUID) -> None:
                 "invitation__project",
                 "invitation__user",
                 "invitation__participation_department",
+                "employee",
+                "department",
             )
             .filter(pk=notification_id)
             .first()
