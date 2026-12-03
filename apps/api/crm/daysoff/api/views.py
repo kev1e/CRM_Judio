@@ -7,7 +7,12 @@ from rest_framework.views import APIView
 
 from crm.common.actors import Actor
 from crm.daysoff import services
-from crm.daysoff.api.serializers import DayOffMarkSerializer, DayOffTableSerializer
+from crm.daysoff.api.serializers import (
+    DayOffMarkSerializer,
+    DayOffSubstituteResultSerializer,
+    DayOffSubstituteSetSerializer,
+    DayOffTableSerializer,
+)
 from crm.identity.api.serializers import ErrorSerializer
 from crm.identity.models import User
 
@@ -53,6 +58,13 @@ class DaysOffView(APIView):
                                     "id": one.pk,
                                     "name": one.display_name,
                                     "days": sorted(found.days.get(one.pk, [])),
+                                    "substitutes": [
+                                        {"day": day, "id": who.pk, "name": who.display_name}
+                                        for day, who in sorted(
+                                            found.substitutes.get(one.pk, {}).items()
+                                        )
+                                    ],
+                                    "can_edit": one.pk in found.editable,
                                 }
                                 for one in group.people
                             ],
@@ -66,12 +78,56 @@ class DaysOffView(APIView):
     @extend_schema(
         operation_id="days_off_mark",
         request=DayOffMarkSerializer,
-        responses={200: DayOffMarkSerializer, 400: ErrorSerializer, 403: ErrorSerializer},
+        responses={
+            200: DayOffMarkSerializer,
+            400: ErrorSerializer,
+            403: ErrorSerializer,
+            404: ErrorSerializer,
+        },
         tags=["days-off"],
     )
     def post(self, request: Request) -> Response:
         serializer = DayOffMarkSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        services.mark(actor=_actor(request), day=data["day"], off=data["off"])
+        services.mark(
+            actor=_actor(request),
+            day=data["day"],
+            off=data["off"],
+            employee_id=data.get("employee_id"),
+        )
         return _no_store(Response({"day": data["day"], "off": data["off"]}))
+
+
+class SubstituteView(APIView):
+    """Who covers for an employee on their day off (D053)."""
+
+    @extend_schema(
+        operation_id="days_off_substitute",
+        request=DayOffSubstituteSetSerializer,
+        responses={
+            200: DayOffSubstituteResultSerializer,
+            400: ErrorSerializer,
+            403: ErrorSerializer,
+            404: ErrorSerializer,
+        },
+        tags=["days-off"],
+    )
+    def post(self, request: Request) -> Response:
+        serializer = DayOffSubstituteSetSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        who = services.set_substitute(
+            actor=_actor(request),
+            day=data["day"],
+            substitute_id=data["substitute_id"],
+            employee_id=data.get("employee_id"),
+        )
+        return _no_store(
+            Response(
+                {
+                    "day": data["day"],
+                    "substitute": None if who is None else {"id": who.pk, "name": who.display_name},
+                }
+            )
+        )

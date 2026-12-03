@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import F, Q
 from django.db.models.functions import Now
 
 from crm.common.ids import new_id
@@ -14,6 +15,14 @@ class DayOff(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="days_off"
     )
     day = models.DateField()
+    # Who covers for the employee on that day, if anybody was named (D053).
+    substitute = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
     created_at = models.DateTimeField(db_default=Now())
 
     class Meta:
@@ -21,6 +30,10 @@ class DayOff(models.Model):
         ordering = ["day", "id"]
         constraints = [
             models.UniqueConstraint(fields=["employee", "day"], name="daysoff_day_off_unique"),
+            models.CheckConstraint(
+                condition=Q(substitute__isnull=True) | ~Q(substitute=F("employee")),
+                name="daysoff_day_off_not_own_substitute",
+            ),
         ]
         indexes = [models.Index(fields=["day"], name="daysoff_day_off_day")]
 

@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D053 | **Days off: the manager also changes the rows of their department, and a day off may name who covers** — somebody of the same department or project; naming nobody is fine. Replaces "only one's own row" of D052 | APPROVED (2026-12-03, owner) |
 | D052 | **A monthly table of days off**: every employee ticks their own days; it is read by the people of the same departments and projects, managers included; the head of the company and the administrator read everybody | APPROVED (2026-12-03, owner); details PROVISIONAL |
 | D050 | **Every employee and manager sets tasks within their own circle** — themselves, the people and managers of their own departments, the head of the company — **and to somebody of another department only through a project they both take part in. Only the head of the company sets tasks to every department.** Refines D037 | APPROVED (2026-12-02, owner; corrected the same day) |
 | D049 | **Every employee, the administrator included, changes their own name, login, password and picture in the CRM** | APPROVED (2026-12-02, owner) |
@@ -410,6 +411,17 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-12-03 — D053: managers change days off; who covers (owner's decision)
+
+**Owner, 2026-12-03:** "редактировать может и руководитель и сам сотрудник который выставляет себе дату, добавь, чтобы можно было отмечать кто кого подменять, но это не необходимая вещь, сотрудника отмечают в отделе или проекте".
+
+- New permission `dayoff.manage`: `department_manager` in the managed departments, the administrator company-wide. It lets its holder tick and untick the days of everybody of those departments. The head of the company still only reads (D048).
+- `daysoff_day_off.substitute` (optional): who covers for the employee that day. Whoever may change the day may name or remove the substitute. The substitute must be an active employee who shares an open department or an open project with the employee, and never the employee themselves. On the screen the choice is offered from the table (department or project) where the cell was clicked.
+- API: `POST /days-off` takes an optional `employee_id`; `POST /days-off/substitute`. Somebody whose days the actor may not change looks non-existent (404). Audited: `dayoff.marked/unmarked` now carry `employee_id`; `dayoff.substitute_set` / `dayoff.substitute_removed`.
+- Naming a substitute gives them nothing: no access to tasks, no notification.
+
+PROVISIONAL (see `OPEN_QUESTIONS.md`): the substitute is not asked and not notified; one substitute per day; a manager of a project's department changes only people of their own departments, not other participants of the project.
+
 ### 2026-12-03 — D052: the table of days off (owner's request)
 
 **Owner, 2026-12-03:** "таблицу помесячно, чтобы сотрудники могли выбрать когда они будут ставить выходные, как в экселе с чекбоксами, строки это сотрудники, столбцы это даты месяца … видно всем сотрудникам одного отдела и проекта в том числе руководителям. все могут видеть тот кто сидит в компании".
@@ -420,7 +432,7 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - **Who changes.** Everybody ticks only their own row. Audited as `dayoff.marked` / `dayoff.unmarked`.
 - A tick is a note for colleagues. Nothing is approved, counted or limited, and it touches neither tasks nor notifications.
 
-PROVISIONAL (see `OPEN_QUESTIONS.md`): a day that has passed cannot be changed; a day is ticked at most a year ahead; nobody — not a manager, not the administrator — changes another person's days; no approval and no limit of days.
+PROVISIONAL (see `OPEN_QUESTIONS.md`): a day that has passed cannot be changed; a day is ticked at most a year ahead; no approval and no limit of days. ~~Nobody changes another person's days~~ — changed the same day by D053.
 
 ### 2026-12-02 — D051: the author follows the task they set (owner's decision)
 

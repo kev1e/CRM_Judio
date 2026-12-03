@@ -154,6 +154,7 @@ Permission catalogue so far (codes are added together with the feature that chec
 | `bonus.read` | own, managed departments, company | Baseline in `own` for every employee (D045); `department_manager` in managed departments |
 | `bonus.award` | managed departments, company | Yes. Also decides who may delete a bonus (D046) |
 | `dayoff.read` | own, managed departments, company | Baseline in `own` for every employee: the table of days off of one's departments and projects, and ticking one's own days (D052). `company` — `company_head` and the administrator |
+| `dayoff.manage` | managed departments, company | `department_manager` in managed departments, the administrator company-wide: ticking days off and naming who covers for the people of those departments (D053) |
 | `project.read` | company | See every project and its participants without running any (D048) |
 | — built-in role `company_head` | `task.read`, `user.read`, `department.read`, `project.read`, `bonus.read`, `dayoff.read`, company | Held by the account at the top of the company structure, given and taken with that link (D048). Read-only |
 | — built-in role `bonus_viewer` | `bonus.read` company | Given to managers by the administrator on the «Премии» screen (D046) |

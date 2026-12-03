@@ -22,15 +22,35 @@ function table(overrides: Partial<DayOffTable> = {}): DayOffTable {
         id: "d-sales",
         name: "Продажи",
         people: [
-          { id: "u-olga", name: "Ольга Смирнова", days: ["2026-12-12"] },
-          { id: "u-anna", name: "Анна Петрова", days: ["2026-12-05"] },
+          {
+            id: "u-olga",
+            name: "Ольга Смирнова",
+            days: ["2026-12-12"],
+            substitutes: [{ day: "2026-12-12", id: "u-anna", name: "Анна Петрова" }],
+            can_edit: false,
+          },
+          {
+            id: "u-anna",
+            name: "Анна Петрова",
+            days: ["2026-12-05", "2026-12-15"],
+            substitutes: [],
+            can_edit: true,
+          },
         ],
       },
       {
         kind: "project",
         id: "p-site",
         name: "Сайт",
-        people: [{ id: "u-anna", name: "Анна Петрова", days: ["2026-12-05"] }],
+        people: [
+          {
+            id: "u-anna",
+            name: "Анна Петрова",
+            days: ["2026-12-05", "2026-12-15"],
+            substitutes: [],
+            can_edit: true,
+          },
+        ],
       },
     ],
     ...overrides,
@@ -96,7 +116,11 @@ describe("DaysOffPanel", () => {
     });
     const [path, init] = fetchMock.mock.calls[0] ?? [];
     expect(path).toBe("/api/v1/days-off");
-    expect(JSON.parse(String(init?.body))).toEqual({ day: "2026-12-20", off: true });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      employee_id: "u-anna",
+      day: "2026-12-20",
+      off: true,
+    });
   });
 
   it("says why a day could not be changed and leaves it as it was", async () => {
@@ -110,5 +134,52 @@ describe("DaysOffPanel", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Прошедший день изменить нельзя.");
     expect(sales.getByRole("checkbox", { name: "Анна Петрова, 10 декабря" })).not.toBeChecked();
+  });
+
+  it("lets a manager tick the rows the server opened", async () => {
+    fetchMock.mockResolvedValueOnce(json({ day: "2026-12-20", off: true }));
+    const opened = table();
+    opened.groups[0]!.people[0]!.can_edit = true;
+    renderWithIntl(<DaysOffPanel initial={opened} />);
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Ольга Смирнова, 20 декабря" }));
+
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ employee_id: "u-olga", off: true });
+  });
+
+  it("shows who covers and lets name somebody of the same table", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ day: "2026-12-15", substitute: { id: "u-olga", name: "Ольга Смирнова" } }),
+    );
+    renderWithIntl(<DaysOffPanel initial={table()} />);
+
+    const sales = within(screen.getByRole("table", { name: "Отдел «Продажи»" }));
+    expect(sales.getByText("Подменяет: Анна Петрова")).toBeInTheDocument();
+    // Nobody to choose from in a table where the person is alone.
+    const site = within(screen.getByRole("table", { name: "Проект «Сайт»" }));
+    expect(site.queryByRole("button")).toBeNull();
+
+    await userEvent.click(
+      sales.getByRole("button", { name: "Анна Петрова, 15 декабря: указать, кто подменяет" }),
+    );
+    const dialog = within(screen.getByRole("dialog", { name: "Кто подменяет" }));
+    await userEvent.selectOptions(dialog.getByLabelText("Подменяющий сотрудник"), "u-olga");
+    await userEvent.click(dialog.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(
+        sales.getByRole("button", {
+          name: "Анна Петрова, 15 декабря: подменяет Ольга Смирнова, изменить",
+        }),
+      ).toHaveTextContent("ОС");
+    });
+    const [path, init] = fetchMock.mock.calls[0] ?? [];
+    expect(path).toBe("/api/v1/days-off/substitute");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      employee_id: "u-anna",
+      day: "2026-12-15",
+      substitute_id: "u-olga",
+    });
   });
 });

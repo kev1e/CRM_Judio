@@ -164,19 +164,45 @@ export type DayOffGroup = {
 };
 
 export type DayOffMark = {
+    employee_id?: string | null;
     day: string;
     off: boolean;
 };
 
 export type DayOffMarkRequest = {
+    employee_id?: string | null;
     day: string;
     off: boolean;
+};
+
+export type DayOffNamed = {
+    id: string;
+    name: string;
 };
 
 export type DayOffPerson = {
     id: string;
     name: string;
     days: Array<string>;
+    substitutes: Array<DayOffSubstitute>;
+    can_edit: boolean;
+};
+
+export type DayOffSubstitute = {
+    day: string;
+    id: string;
+    name: string;
+};
+
+export type DayOffSubstituteResult = {
+    day: string;
+    substitute: DayOffNamed | null;
+};
+
+export type DayOffSubstituteSetRequest = {
+    employee_id?: string | null;
+    day: string;
+    substitute_id: string | null;
 };
 
 export type DayOffTable = {
@@ -1257,6 +1283,7 @@ export type DaysOffMarkData = {
 export type DaysOffMarkErrors = {
     400: Error;
     403: Error;
+    404: Error;
 };
 
 export type DaysOffMarkError = DaysOffMarkErrors[keyof DaysOffMarkErrors];
@@ -1266,6 +1293,27 @@ export type DaysOffMarkResponses = {
 };
 
 export type DaysOffMarkResponse = DaysOffMarkResponses[keyof DaysOffMarkResponses];
+
+export type DaysOffSubstituteData = {
+    body: DayOffSubstituteSetRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/days-off/substitute';
+};
+
+export type DaysOffSubstituteErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type DaysOffSubstituteError = DaysOffSubstituteErrors[keyof DaysOffSubstituteErrors];
+
+export type DaysOffSubstituteResponses = {
+    200: DayOffSubstituteResult;
+};
+
+export type DaysOffSubstituteResponse = DaysOffSubstituteResponses[keyof DaysOffSubstituteResponses];
 
 export type DepartmentsListData = {
     body?: never;

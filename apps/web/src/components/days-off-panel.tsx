@@ -1,15 +1,26 @@
 "use client";
 
-import { API_PATHS, type DayOffGroup, type DayOffMark, type DayOffTable } from "@crm/contracts";
+import {
+  API_PATHS,
+  type DayOffGroup,
+  type DayOffMark,
+  type DayOffPerson,
+  type DayOffSubstituteResult,
+  type DayOffTable,
+} from "@crm/contracts";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Avatar } from "@/components/avatar";
+import { Modal } from "@/components/modal";
 import { callApi } from "@/lib/api-client";
 
 const ERROR_KEYS = [
   "day_off_in_past",
   "day_off_too_far",
+  "day_off_not_found",
+  "employee_not_found",
+  "substitute_not_reachable",
   "validation_error",
   "permission_denied",
   "unavailable",
@@ -22,6 +33,11 @@ function toErrorKey(code: string): ErrorKey {
 
 const navClass =
   "inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+const fieldClass =
+  "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const primaryClass =
+  "inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -44,55 +60,117 @@ function daysOf(table: DayOffTable): Day[] {
   });
 }
 
+type Named = { id: string; name: string };
+/** Person → day off → who covers (null: nobody named). */
+type Marks = Record<string, Record<string, Named | null>>;
+
+function initialMarks(table: DayOffTable): Marks {
+  const marks: Marks = {};
+  for (const person of table.groups.flatMap((group) => group.people)) {
+    const covers = new Map(person.substitutes.map((one) => [one.day, one]));
+    marks[person.id] = Object.fromEntries(
+      person.days.map((day) => {
+        const who = covers.get(day);
+        return [day, who ? { id: who.id, name: who.name } : null];
+      }),
+    );
+  }
+  return marks;
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+type Editing = { person: DayOffPerson; day: Day; candidates: Named[] };
+
 /**
  * The month of days off, like a sheet with checkboxes: a row per person, a
- * column per day. Everybody ticks only their own row; the rest is read-only.
- * The server decides whose rows the viewer gets.
+ * column per day. Everybody ticks their own row, a manager also the rows of
+ * the managed departments; the rest is read-only. Under a tick one may name who
+ * covers for the person. The server decides whose rows the viewer gets and
+ * which of them can be changed.
  */
 export function DaysOffPanel({ initial }: { initial: DayOffTable }) {
   const t = useTranslations("daysOff");
   const format = useFormatter();
   const days = daysOf(initial);
-  const [mine, setMine] = useState<ReadonlySet<string>>(() => {
-    const own = initial.groups
-      .flatMap((group) => group.people)
-      .find((one) => one.id === initial.me);
-    return new Set(own?.days ?? []);
-  });
+  const [marks, setMarks] = useState<Marks>(() => initialMarks(initial));
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<ErrorKey | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [chosen, setChosen] = useState("");
 
-  function put(day: string, off: boolean) {
-    setMine((current) => {
-      const next = new Set(current);
-      if (off) {
-        next.add(day);
+  function put(personId: string, day: string, value: Named | null | undefined) {
+    setMarks((current) => {
+      const row = { ...current[personId] };
+      if (value === undefined) {
+        delete row[day];
       } else {
-        next.delete(day);
+        row[day] = value;
+      }
+      return { ...current, [personId]: row };
+    });
+  }
+
+  function busy(key: string, on: boolean) {
+    setSaving((current) => {
+      const next = new Set(current);
+      if (on) {
+        next.add(key);
+      } else {
+        next.delete(key);
       }
       return next;
     });
   }
 
-  async function toggle(day: string, off: boolean) {
+  async function toggle(personId: string, day: string, off: boolean) {
+    const before = marks[personId]?.[day];
+    const key = `${personId}:${day}`;
     setError(null);
     // The tick shows at once; a refusal puts it back.
-    put(day, off);
-    setSaving((current) => new Set(current).add(day));
+    put(personId, day, off ? null : undefined);
+    busy(key, true);
     const result = await callApi<DayOffMark>(API_PATHS.daysOff, {
       method: "POST",
-      body: { day, off },
+      body: { employee_id: personId, day, off },
     });
-    setSaving((current) => {
-      const next = new Set(current);
-      next.delete(day);
-      return next;
-    });
+    busy(key, false);
     if (!result.ok) {
-      put(day, !off);
+      put(personId, day, before);
       setError(toErrorKey(result.code));
     }
   }
+
+  async function saveSubstitute() {
+    if (editing === null) {
+      return;
+    }
+    const { person, day } = editing;
+    const key = `${person.id}:${day.iso}`;
+    setError(null);
+    busy(key, true);
+    const result = await callApi<DayOffSubstituteResult>(API_PATHS.daysOffSubstitute, {
+      method: "POST",
+      body: { employee_id: person.id, day: day.iso, substitute_id: chosen || null },
+    });
+    busy(key, false);
+    setEditing(null);
+    if (!result.ok) {
+      setError(toErrorKey(result.code));
+      return;
+    }
+    put(person.id, day.iso, result.data.substitute);
+  }
+
+  const dayName = (day: Day) =>
+    format.dateTime(day.weekday, { day: "numeric", month: "long", timeZone: "UTC" });
 
   const title = format.dateTime(new Date(`${initial.first}T00:00:00Z`), {
     month: "long",
@@ -168,7 +246,8 @@ export function DaysOffPanel({ initial }: { initial: DayOffTable }) {
               <tbody>
                 {group.people.map((person) => {
                   const own = person.id === initial.me;
-                  const off = own ? mine : new Set(person.days);
+                  const off = marks[person.id] ?? {};
+                  const candidates = group.people.filter((one) => one.id !== person.id);
                   return (
                     <tr key={person.id} className={own ? "bg-muted/40" : undefined}>
                       <th
@@ -186,34 +265,68 @@ export function DaysOffPanel({ initial }: { initial: DayOffTable }) {
                         </span>
                       </th>
                       {days.map((day) => {
-                        const locked = !own || day.iso < initial.today;
+                        const key = `${person.id}:${day.iso}`;
+                        const locked = !person.can_edit || day.iso < initial.today;
+                        const marked = day.iso in off;
+                        const cover = off[day.iso] ?? null;
+                        const label = t("cell", { name: person.name, day: dayName(day) });
                         return (
                           <td
                             key={day.iso}
-                            className={`border-b border-l border-border p-0 text-center ${
+                            className={`h-11 border-b border-l border-border p-0 text-center align-middle ${
                               day.weekend ? "bg-muted" : ""
                             }`}
                           >
                             <input
                               type="checkbox"
                               className="size-4 align-middle accent-primary disabled:opacity-70"
-                              checked={off.has(day.iso)}
-                              disabled={locked || saving.has(day.iso)}
-                              aria-label={t("cell", {
-                                name: person.name,
-                                day: format.dateTime(day.weekday, {
-                                  day: "numeric",
-                                  month: "long",
-                                  timeZone: "UTC",
-                                }),
-                              })}
-                              onChange={(event) => void toggle(day.iso, event.target.checked)}
+                              checked={marked}
+                              disabled={locked || saving.has(key)}
+                              aria-label={label}
+                              onChange={(event) =>
+                                void toggle(person.id, day.iso, event.target.checked)
+                              }
                             />
+                            {marked && !locked && candidates.length > 0 ? (
+                              <button
+                                type="button"
+                                className="mx-auto block h-4 min-w-6 rounded px-0.5 text-[10px] leading-4 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                                title={cover ? t("coveredBy", { name: cover.name }) : t("cover")}
+                                aria-label={
+                                  cover
+                                    ? t("coverChange", { cell: label, name: cover.name })
+                                    : t("coverChoose", { cell: label })
+                                }
+                                disabled={saving.has(key)}
+                                onClick={() => {
+                                  setChosen(
+                                    cover && candidates.some((one) => one.id === cover.id)
+                                      ? cover.id
+                                      : "",
+                                  );
+                                  setEditing({ person, day, candidates });
+                                }}
+                              >
+                                {cover ? initials(cover.name) : "+"}
+                              </button>
+                            ) : (
+                              cover && (
+                                <span
+                                  className="block text-[10px] leading-4 text-muted-foreground"
+                                  title={t("coveredBy", { name: cover.name })}
+                                >
+                                  <span aria-hidden="true">{initials(cover.name)}</span>
+                                  <span className="sr-only">
+                                    {t("coveredBy", { name: cover.name })}
+                                  </span>
+                                </span>
+                              )
+                            )}
                           </td>
                         );
                       })}
                       <td className="border-b border-l border-border px-3 text-center tabular-nums">
-                        {off.size}
+                        {Object.keys(off).filter((day) => day.startsWith(initial.month)).length}
                       </td>
                     </tr>
                   );
@@ -223,6 +336,41 @@ export function DaysOffPanel({ initial }: { initial: DayOffTable }) {
           </div>
         </section>
       ))}
+
+      {editing !== null && (
+        <Modal labelledBy="cover-title" onClose={() => setEditing(null)}>
+          <h2 id="cover-title" className="text-xl font-semibold">
+            {t("coverTitle")}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {t("coverFor", { name: editing.person.name, day: dayName(editing.day) })}
+          </p>
+          <label className="flex flex-col gap-1.5 text-sm">
+            {t("coverField")}
+            <select
+              className={fieldClass}
+              value={chosen}
+              onChange={(event) => setChosen(event.target.value)}
+            >
+              <option value="">{t("coverNobody")}</option>
+              {editing.candidates.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs text-muted-foreground">{t("coverHint")}</p>
+          <div className="flex gap-2">
+            <button type="button" className={primaryClass} onClick={() => void saveSubstitute()}>
+              {t("save")}
+            </button>
+            <button type="button" className={navClass} onClick={() => setEditing(null)}>
+              {t("cancel")}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
