@@ -42,7 +42,7 @@ def client_of(actor: Actor) -> APIClient:
 
 def sales_project(world: World) -> Project:  # noqa: F811
     project = services.create_project(
-        actor=world.olga, name="Запуск продукта", department_id=world.sales.pk
+        actor=world.olga, name="Запуск продукта", department_ids=[world.sales.pk]
     )
     services.add_participant(
         actor=world.olga,
@@ -91,7 +91,9 @@ def test_deleted_project_is_gone_and_its_tasks_stay(world: World) -> None:  # no
     assert event.metadata["name"] == "Запуск продукта"
     assert event.metadata["tasks_detached"] == 1
     # The name is free again.
-    services.create_project(actor=world.olga, name="Запуск продукта", department_id=world.sales.pk)
+    services.create_project(
+        actor=world.olga, name="Запуск продукта", department_ids=[world.sales.pk]
+    )
 
 
 def test_only_who_runs_the_project_deletes_it(world: World) -> None:  # noqa: F811
@@ -176,7 +178,7 @@ def test_department_with_work_needs_an_heir(world: World) -> None:  # noqa: F811
     with pytest.raises(DomainError) as error:
         org.delete_department(actor=world.admin, department_id=world.sales.pk)
     assert error.value.code == "department_not_empty"
-    assert error.value.details == {"tasks": "1", "projects": "1"}
+    assert error.value.details == {"tasks": "1", "projects": "0"}
     with pytest.raises(DomainError) as error:
         org.delete_department(
             actor=world.admin, department_id=world.sales.pk, transfer_to=world.sales.pk
@@ -190,7 +192,8 @@ def test_department_with_work_needs_an_heir(world: World) -> None:  # noqa: F811
 
     assert not Department.objects.filter(pk=world.sales.pk).exists()
     assert Task.objects.get(pk=task.pk).responsible_department == world.support
-    assert Project.objects.get(pk=project.pk).owning_department == world.support
+    # D056: a project has no main department; the deleted one simply left it.
+    assert not Project.objects.get(pk=project.pk).departments.exists()
     # The new department's manager now sees the task; the old one no longer manages.
     assert policy.readable(world.pavel).filter(pk=task.pk).exists()
     # Olga set the task, so she still reads it (D051) — and manages it no more.
@@ -203,7 +206,6 @@ def test_department_with_work_needs_an_heir(world: World) -> None:  # noqa: F811
     event = AuditEvent.objects.get(action="department.deleted")
     assert event.metadata["transferred_to"] == str(world.support.pk)
     assert event.metadata["tasks_moved"] == 1
-    assert event.metadata["projects_moved"] == 1
 
 
 def test_only_the_administrator_deletes_a_department(world: World) -> None:  # noqa: F811

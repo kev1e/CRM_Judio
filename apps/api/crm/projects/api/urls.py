@@ -6,6 +6,21 @@ urlpatterns = [
     path("projects", views.ProjectCollectionView.as_view(), name="projects"),
     path("projects/<uuid:project_id>", views.ProjectView.as_view(), name="project"),
     path(
+        "projects/<uuid:project_id>/departments",
+        views.ProjectDepartmentsView.as_view(),
+        name="project-departments-of",
+    ),
+    path(
+        "projects/<uuid:project_id>/departments/<uuid:department_id>",
+        views.ProjectDepartmentView.as_view(),
+        name="project-department",
+    ),
+    path(
+        "project-departments",
+        views.ProjectDepartmentChoicesView.as_view(),
+        name="project-departments",
+    ),
+    path(
         "projects/<uuid:project_id>/members",
         views.ProjectMembersView.as_view(),
         name="project-members",

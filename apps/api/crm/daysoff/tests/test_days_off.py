@@ -77,7 +77,9 @@ def test_the_manager_stands_first(world: World) -> None:  # noqa: F811
 
 
 def test_participants_of_a_project_see_each_other(world: World) -> None:  # noqa: F811
-    project = projects.create_project(actor=world.admin, name="Сайт", department_id=world.sales.pk)
+    project = projects.create_project(
+        actor=world.admin, name="Сайт", department_ids=[world.sales.pk]
+    )
     for actor, department in ((world.anna, world.sales), (world.vera, world.support)):
         projects.add_participant(
             actor=world.admin,
@@ -91,11 +93,11 @@ def test_participants_of_a_project_see_each_other(world: World) -> None:  # noqa
         "Сайт": {"anna", "vera"},
     }
     assert seen_by(world.anna)["Сайт"] == {"anna", "vera"}
-    # The manager of the department that runs the project sees it too…
+    # The managers of the project's departments see it too (D056)…
     assert seen_by(world.olga)["Сайт"] == {"anna", "vera"}
+    assert seen_by(world.pavel)["Сайт"] == {"anna", "vera"}
     # …and people who have nothing to do with it do not.
     assert "Сайт" not in seen_by(world.boris)
-    assert "Сайт" not in seen_by(world.pavel)
 
     projects.set_project_active(actor=world.admin, project_id=project.pk, active=False)
     assert "Сайт" not in seen_by(world.vera)
@@ -263,7 +265,9 @@ def test_somebody_of_the_same_department_or_project_covers(world: World) -> None
         assert error.value.code == "substitute_not_reachable"
 
     # A shared project is enough.
-    project = projects.create_project(actor=world.admin, name="Сайт", department_id=world.sales.pk)
+    project = projects.create_project(
+        actor=world.admin, name="Сайт", department_ids=[world.sales.pk]
+    )
     for actor, department in ((world.anna, world.sales), (world.vera, world.support)):
         projects.add_participant(
             actor=world.admin,

@@ -2,6 +2,7 @@ import {
   API_PATHS,
   type CandidateList,
   type DepartmentList,
+  type ProjectDepartmentChoices,
   type ProjectList,
 } from "@crm/contracts";
 import { cookies } from "next/headers";
@@ -42,25 +43,26 @@ export default async function ProjectsPage() {
   if (session.state !== "authenticated" || list === null) {
     notFound();
   }
-  // Only somebody who runs projects needs (and may read) these two lists.
-  const [departments, candidates] = list.can_create
+  // Only somebody who runs projects needs (and may read) these lists.
+  const [departments, choices, candidates] = list.can_create
     ? await Promise.all([
         fetchJson<DepartmentList>(API_PATHS.departments, cookieHeader),
+        fetchJson<ProjectDepartmentChoices>(API_PATHS.projectDepartments, cookieHeader),
         fetchJson<CandidateList>(API_PATHS.projectCandidates, cookieHeader),
       ])
-    : [null, null];
-  // A project is created for a department the viewer runs projects of: every
-  // open one for a company-wide grant (the administrator), the managed ones otherwise.
+    : [null, null, null];
+  // D056: a project lists any departments; a manager includes one of their own.
+  // The administrator's company-wide grant needs no department of their own.
   const everywhere = session.me.permissions["project.manage"] === "company";
-  const managed = new Set(
-    (departments?.results ?? [])
-      .filter(
-        (department) =>
-          department.is_active &&
-          (everywhere || department.managers.some((manager) => manager.id === session.me.user.id)),
-      )
-      .map((department) => department.id),
-  );
+  const own = everywhere
+    ? null
+    : (departments?.results ?? [])
+        .filter(
+          (department) =>
+            department.is_active &&
+            department.managers.some((manager) => manager.id === session.me.user.id),
+        )
+        .map((department) => department.id);
 
   return (
     <AppShell me={session.me} active="projects">
@@ -71,9 +73,8 @@ export default async function ProjectsPage() {
         </div>
         <ProjectsPanel
           initial={list}
-          departments={(departments?.results ?? [])
-            .filter((department) => managed.has(department.id))
-            .map(({ id, name }) => ({ id, name }))}
+          departments={choices?.results ?? []}
+          ownDepartmentIds={own}
           candidates={candidates?.results ?? []}
         />
       </main>

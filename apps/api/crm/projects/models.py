@@ -15,10 +15,6 @@ class Project(models.Model):
 
     id = models.UUIDField(primary_key=True, default=new_id, editable=False)
     name = models.CharField(max_length=150)
-    # The department whose managers run the project.
-    owning_department = models.ForeignKey(
-        Department, on_delete=models.PROTECT, related_name="projects"
-    )
     is_active = models.BooleanField(default=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
@@ -35,6 +31,30 @@ class Project(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class ProjectDepartment(models.Model):
+    """A department that takes part in a project (D056). No department is the
+    main one: the managers of every such department run the project."""
+
+    id = models.UUIDField(primary_key=True, default=new_id, editable=False)
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="departments")
+    department = models.ForeignKey(
+        Department, on_delete=models.CASCADE, related_name="project_links"
+    )
+    created_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "projects_department"
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "department"], name="projects_department_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.project_id}:{self.department_id}"
 
 
 class ProjectMember(models.Model):

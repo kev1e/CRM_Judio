@@ -901,6 +901,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/project-departments:
+    get:
+      operationId: project_departments
+      description: 'Open departments that can be put into a project (D056): names
+        only.'
+      tags:
+      - projects
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDepartmentChoices'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/project-invitations/{invitation_id}/approve:
     post:
       operationId: project_invitations_approve
@@ -1120,6 +1142,98 @@ paths:
       security:
       - sessionCookie: []
       responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/projects/{project_id}/departments:
+    post:
+      operationId: projects_add_department
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectDepartmentAddRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/projects/{project_id}/departments/{department_id}:
+    delete:
+      operationId: projects_remove_department
+      parameters:
+      - in: path
+        name: department_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - projects
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
         '204':
           description: No response body
         '400':
@@ -4302,8 +4416,11 @@ components:
           format: uuid
         name:
           type: string
-        department:
-          $ref: '#/components/schemas/Named'
+        departments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Named'
+          description: The departments that take part; none of them is the main one.
         is_active:
           type: boolean
         members:
@@ -4326,7 +4443,7 @@ components:
             by the server.
       required:
       - can_manage
-      - department
+      - departments
       - id
       - is_active
       - members
@@ -4340,12 +4457,33 @@ components:
           type: string
           minLength: 1
           maxLength: 150
+        department_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 1
+      required:
+      - department_ids
+      - name
+    ProjectDepartmentAddRequest:
+      type: object
+      properties:
         department_id:
           type: string
           format: uuid
       required:
       - department_id
-      - name
+    ProjectDepartmentChoices:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Named'
+      required:
+      - results
     ProjectInvitation:
       type: object
       properties:
@@ -4353,8 +4491,6 @@ components:
           type: string
           format: uuid
         project:
-          $ref: '#/components/schemas/Named'
-        project_department:
           $ref: '#/components/schemas/Named'
         user:
           $ref: '#/components/schemas/Named'
@@ -4372,7 +4508,6 @@ components:
       - department
       - id
       - project
-      - project_department
       - requested_by
       - user
     ProjectList:

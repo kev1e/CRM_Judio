@@ -14,7 +14,6 @@ class ProjectMemberSerializer(serializers.Serializer[Any]):
 class ProjectInvitationSerializer(serializers.Serializer[Any]):
     id = serializers.UUIDField()
     project = NamedSerializer()
-    project_department = NamedSerializer()
     user = NamedSerializer()
     department = NamedSerializer(help_text="The department whose manager decides.")
     requested_by = NamedSerializer()
@@ -44,7 +43,9 @@ class ZoneMemberSetSerializer(serializers.Serializer[Any]):
 class ProjectSerializer(serializers.Serializer[Any]):
     id = serializers.UUIDField()
     name = serializers.CharField()
-    department = NamedSerializer()
+    departments = NamedSerializer(
+        many=True, help_text="The departments that take part; none of them is the main one."
+    )
     is_active = serializers.BooleanField()
     members = ProjectMemberSerializer(many=True)
     zones = ProjectZoneSerializer(
@@ -66,7 +67,17 @@ class ProjectListSerializer(serializers.Serializer[Any]):
 
 class ProjectCreateSerializer(serializers.Serializer[Any]):
     name = serializers.CharField(max_length=150, trim_whitespace=True)
+    department_ids = serializers.ListField(
+        child=serializers.UUIDField(), min_length=1, max_length=100
+    )
+
+
+class ProjectDepartmentAddSerializer(serializers.Serializer[Any]):
     department_id = serializers.UUIDField()
+
+
+class ProjectDepartmentChoicesSerializer(serializers.Serializer[Any]):
+    results = NamedSerializer(many=True)
 
 
 class ProjectUpdateSerializer(serializers.Serializer[Any]):

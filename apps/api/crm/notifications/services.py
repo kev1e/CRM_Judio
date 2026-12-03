@@ -35,7 +35,13 @@ from crm.identity.models import User
 from crm.notifications.models import Kind, Notification, Status
 from crm.organization.models import Department, DepartmentManager, DepartmentMembership
 from crm.projects import services as projects
-from crm.projects.models import InvitationState, ProjectInvitation, ProjectMember
+from crm.projects.models import (
+    InvitationState,
+    Project,
+    ProjectDepartment,
+    ProjectInvitation,
+    ProjectMember,
+)
 from crm.tasks import policy
 from crm.tasks.models import Priority, StatusCategory, Task
 from crm.telegram import texts
@@ -221,6 +227,23 @@ def employee_shared(*, employee: User, department: Department, actor: Actor) -> 
         transaction.on_commit(lambda pk=notification.pk: _enqueue(pk))  # type: ignore[misc]
 
 
+def project_department_added(*, project: Project, department: Department, actor: Actor) -> None:
+    """D056: a department was put into a project; its managers are told."""
+    managers = DepartmentManager.objects.filter(
+        department_id=department.pk, user__is_active=True
+    ).values_list("user_id", flat=True)
+    author_id = actor.user.pk if actor.user else None
+    for recipient_id in sorted(set(managers) - {author_id}):
+        notification = Notification.objects.create(
+            recipient_id=recipient_id,
+            kind=Kind.PROJECT_DEPARTMENT_ADDED,
+            project=project,
+            department=department,
+            actor=actor.user,
+        )
+        transaction.on_commit(lambda pk=notification.pk: _enqueue(pk))  # type: ignore[misc]
+
+
 # --- Sending (called by the Celery task) ------------------------------------
 
 
@@ -279,6 +302,22 @@ def _why_not_shared(notification: Notification, recipient: User) -> str | None:
     return None
 
 
+def _why_not_project_department(notification: Notification, recipient: User) -> str | None:
+    """Still true: the department is in the project, and the recipient manages it."""
+    project_id, department_id = notification.project_id, notification.department_id
+    if project_id is None or department_id is None:
+        return "no_access"
+    if not ProjectDepartment.objects.filter(
+        project_id=project_id, department_id=department_id
+    ).exists():
+        return "outdated"
+    if not DepartmentManager.objects.filter(
+        user_id=recipient.pk, department_id=department_id, department__is_active=True
+    ).exists():
+        return "no_access"
+    return None
+
+
 def _why_not(notification: Notification, recipient: User) -> str | None:
     if not recipient.is_active:
         return "recipient_inactive"
@@ -292,6 +331,8 @@ def _why_not(notification: Notification, recipient: User) -> str | None:
         return _why_not_invitation(notification, notification.invitation, recipient)
     if notification.kind == Kind.EMPLOYEE_SHARED:
         return _why_not_shared(notification, recipient)
+    if notification.kind == Kind.PROJECT_DEPARTMENT_ADDED:
+        return _why_not_project_department(notification, recipient)
     return "no_access"  # unreachable: the table requires one of the two
 
 
@@ -395,6 +436,13 @@ def _message(notification: Notification, recipient: User) -> TaskMessage:
         text, url = _task_message(notification, recipient, notification.task)
     elif notification.invitation is not None:
         text, url = _invitation_message(notification, notification.invitation)
+    elif notification.project is not None and notification.department is not None:
+        text = texts.project_department_added(
+            project=notification.project.name,
+            department=notification.department.name,
+            actor=notification.actor.display_name if notification.actor else None,
+        )
+        url = f"{settings.WEB_PUBLIC_URL}/projects"
     elif notification.employee is not None and notification.department is not None:
         text = texts.employee_shared(
             employee=notification.employee.display_name,
@@ -425,6 +473,7 @@ def deliver(notification_id: UUID) -> None:
                 "invitation__participation_department",
                 "employee",
                 "department",
+                "project",
             )
             .filter(pk=notification_id)
             .first()

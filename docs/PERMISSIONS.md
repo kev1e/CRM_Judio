@@ -174,7 +174,7 @@ Permission catalogue so far (codes are added together with the feature that chec
 | — (submitting a request by a template) | — | Not a separate permission: `task.create` in the department **and** the template being available in that department (Q21, D040). The answers of a request are read with `task.read` of that task and with nothing else |
 | `template.manage` | company | **No** — administrator only (Q21). Create, edit, publish, retire request templates and choose their departments. Shows no request and no task |
 | `department.members.manage` | managed departments, company | `department_manager` in managed departments, the administrator company-wide: adding employees to a department and taking them out (D055) |
-| `project.manage` | managed departments, company | Yes. Held by the department manager for projects of managed departments and for any project the manager takes part in (D054); by the administrator company-wide (D042) |
+| `project.manage` | managed departments, company | Yes. Held by the department manager for every project one of the managed departments takes part in (D056) and for any project the manager takes part in (D054); by the administrator company-wide (D042) |
 | `project.invitation.approve` | managed departments, company | Yes. Held by the department manager for employees taking part from managed departments; a superuser needs this separate grant (Q29) |
 | `task.project` | managed departments, company | Yes. Held by the department manager: put a task into a project or take it out. Gives no access to anybody |
 | `task.attach` | own, managed departments, company | Yes. Every active employee for own tasks, the manager for managed departments; a superuser does not (Q29). Downloading needs only `task.read` |

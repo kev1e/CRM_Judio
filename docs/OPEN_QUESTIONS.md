@@ -90,6 +90,10 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D056: putting a department into a project | Its manager is told, not asked, and at once runs the project together with the others | Owner's confirmation |
+| D056: who picks which departments | A manager includes at least one department they manage and may add any others; the administrator — any | Owner's confirmation |
+| D056: a participant's department | Becomes a department of the project automatically, so its manager runs the project too | Owner's confirmation |
+| D056: taking a department out | Any manager who runs the project may; refused while that department's people take part, and for the last department | Owner's confirmation |
 | D055: taking an employee into one's department | No consent of the other department's manager or of the employee — only a Telegram message to that manager afterwards; the employee is not notified | Owner's confirmation |
 | D055: removing | A manager also takes employees out of the own department; nobody is told. The primary department and the managers stay the administrator's | Owner's confirmation |
 | D054: which managers run a project | Managers of the project's department, and any department manager who is a participant of the project. A manager whose employees take part but who is not in the project themselves does not. Deleting the project is included | Owner's confirmation |

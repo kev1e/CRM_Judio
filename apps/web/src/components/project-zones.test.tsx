@@ -16,7 +16,7 @@ const vera = { id: "u-vera", name: "Вера" };
 const launch: Project = {
   id: "p-1",
   name: "Запуск",
-  department: sales,
+  departments: [sales],
   is_active: true,
   members: [
     { user: anna, department: sales, is_active: true },

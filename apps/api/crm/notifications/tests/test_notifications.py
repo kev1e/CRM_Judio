@@ -444,7 +444,7 @@ def invite_vera(world: World) -> Any:  # noqa: F811
     from crm.projects import services as projects
 
     project = projects.create_project(
-        actor=world.olga, name="Запуск продукта", department_id=world.sales.pk
+        actor=world.olga, name="Запуск продукта", department_ids=[world.sales.pk]
     )
     joined = projects.add_participant(
         actor=world.olga,
@@ -774,3 +774,42 @@ def test_api_manager_adds_and_removes_members(world: World) -> None:  # noqa: F8
         {"user_id": str(uid(world.anna))},
     )
     assert refused.status_code in (403, 404)
+
+
+# --- D056: a department is put into a project --------------------------------
+
+
+def test_managers_of_the_chosen_departments_are_told(world: World) -> None:  # noqa: F811
+    from crm.projects import services as project_services
+
+    # Olga creates a project with both departments: Pavel is told, she is not.
+    project = project_services.create_project(
+        actor=world.olga, name="Сетка", department_ids=[world.sales.pk, world.support.pk]
+    )
+    assert outbox() == [("project_department_added", "pavel", "pending")]
+    send_all()
+    (message,) = FakeGateway.messages
+    assert message.chat_id == chat(world.pavel)
+    assert world.olga.user is not None
+    assert message.text == (
+        f"{world.olga.user.display_name} добавил(а) ваш отдел «Поддержка» в проект «Сетка».\n\n"
+        "Теперь вы ведёте этот проект наравне с руководителями других его отделов: "
+        "экран «Проекты»."
+    )
+    assert message.url.endswith("/projects")
+
+    # Taken out and put back by the administrator: told again; the message for
+    # a department that has left meanwhile is not sent.
+    project_services.remove_department(
+        actor=world.olga, project_id=project.pk, department_id=world.support.pk
+    )
+    project_services.add_department(
+        actor=world.admin, project_id=project.pk, department_id=world.support.pk
+    )
+    assert outbox(status=Status.PENDING) == [("project_department_added", "pavel", "pending")]
+    project_services.remove_department(
+        actor=world.admin, project_id=project.pk, department_id=world.support.pk
+    )
+    send_all()
+    assert outbox(status=Status.SKIPPED) == [("project_department_added", "pavel", "skipped")]
+    assert len(FakeGateway.messages) == 1

@@ -514,7 +514,10 @@ export type PriorityEnum = 'low' | 'normal' | 'high' | 'urgent';
 export type Project = {
     id: string;
     name: string;
-    department: Named;
+    /**
+     * The departments that take part; none of them is the main one.
+     */
+    departments: Array<Named>;
     is_active: boolean;
     members: Array<ProjectMember>;
     /**
@@ -533,13 +536,20 @@ export type Project = {
 
 export type ProjectCreateRequest = {
     name: string;
+    department_ids: Array<string>;
+};
+
+export type ProjectDepartmentAddRequest = {
     department_id: string;
+};
+
+export type ProjectDepartmentChoices = {
+    results: Array<Named>;
 };
 
 export type ProjectInvitation = {
     id: string;
     project: Named;
-    project_department: Named;
     user: Named;
     /**
      * The department whose manager decides.
@@ -1563,6 +1573,25 @@ export type ProjectCandidatesResponses = {
 
 export type ProjectCandidatesResponse = ProjectCandidatesResponses[keyof ProjectCandidatesResponses];
 
+export type ProjectDepartmentsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/project-departments';
+};
+
+export type ProjectDepartmentsErrors = {
+    403: Error;
+};
+
+export type ProjectDepartmentsError = ProjectDepartmentsErrors[keyof ProjectDepartmentsErrors];
+
+export type ProjectDepartmentsResponses = {
+    200: ProjectDepartmentChoices;
+};
+
+export type ProjectDepartmentsResponse = ProjectDepartmentsResponses[keyof ProjectDepartmentsResponses];
+
 export type ProjectInvitationsApproveData = {
     body?: never;
     path: {
@@ -1723,6 +1752,57 @@ export type ProjectsUpdateResponses = {
 };
 
 export type ProjectsUpdateResponse = ProjectsUpdateResponses[keyof ProjectsUpdateResponses];
+
+export type ProjectsAddDepartmentData = {
+    body: ProjectDepartmentAddRequest;
+    path: {
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/departments';
+};
+
+export type ProjectsAddDepartmentErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type ProjectsAddDepartmentError = ProjectsAddDepartmentErrors[keyof ProjectsAddDepartmentErrors];
+
+export type ProjectsAddDepartmentResponses = {
+    200: Project;
+};
+
+export type ProjectsAddDepartmentResponse = ProjectsAddDepartmentResponses[keyof ProjectsAddDepartmentResponses];
+
+export type ProjectsRemoveDepartmentData = {
+    body?: never;
+    path: {
+        department_id: string;
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/departments/{department_id}';
+};
+
+export type ProjectsRemoveDepartmentErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type ProjectsRemoveDepartmentError = ProjectsRemoveDepartmentErrors[keyof ProjectsRemoveDepartmentErrors];
+
+export type ProjectsRemoveDepartmentResponses = {
+    200: Project;
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type ProjectsRemoveDepartmentResponse = ProjectsRemoveDepartmentResponses[keyof ProjectsRemoveDepartmentResponses];
 
 export type ProjectsAddParticipantData = {
     body: ParticipantAddRequest;

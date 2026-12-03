@@ -21,6 +21,8 @@ from crm.projects.api.serializers import (
     ParticipantAddedSerializer,
     ParticipantAddSerializer,
     ProjectCreateSerializer,
+    ProjectDepartmentAddSerializer,
+    ProjectDepartmentChoicesSerializer,
     ProjectListSerializer,
     ProjectSerializer,
     ProjectUpdateSerializer,
@@ -54,7 +56,6 @@ def _invitation(invitation: ProjectInvitation) -> dict[str, Any]:
     return {
         "id": invitation.pk,
         "project": _named(project.pk, project.name),
-        "project_department": _named(project.owning_department_id, project.owning_department.name),
         "user": _named(invitation.user_id, invitation.user.display_name),
         "department": _named(
             invitation.participation_department_id, invitation.participation_department.name
@@ -71,7 +72,7 @@ def _project(actor: Actor, project: Project) -> dict[str, Any]:
     )
     pending = (
         project.invitations.filter(state=InvitationState.PENDING).select_related(
-            "project__owning_department", "user", "participation_department", "requested_by"
+            "project", "user", "participation_department", "requested_by"
         )
         if manages
         else []
@@ -79,7 +80,13 @@ def _project(actor: Actor, project: Project) -> dict[str, Any]:
     return {
         "id": project.pk,
         "name": project.name,
-        "department": _named(project.owning_department_id, project.owning_department.name),
+        "departments": [
+            _named(link.department_id, link.department.name)
+            for link in sorted(
+                project.departments.select_related("department"),
+                key=lambda link: link.department.name.casefold(),
+            )
+        ],
         "is_active": project.is_active,
         "members": [
             {
@@ -113,12 +120,7 @@ def _project(actor: Actor, project: Project) -> dict[str, Any]:
 
 
 def _visible(actor: Actor, project_id: UUID) -> Project:
-    project = (
-        services.visible_projects(actor)
-        .select_related("owning_department")
-        .filter(pk=project_id)
-        .first()
-    )
+    project = services.visible_projects(actor).filter(pk=project_id).first()
     if project is None:
         raise DomainError("project_not_found", "No such project.")
     return project
@@ -134,7 +136,7 @@ class ProjectCollectionView(APIView):
     )
     def get(self, request: Request) -> Response:
         actor = _actor(request)
-        projects = services.visible_projects(actor).select_related("owning_department")
+        projects = services.visible_projects(actor)
         return _no_store(
             {
                 "results": [_project(actor, project) for project in projects],
@@ -210,6 +212,53 @@ class ProjectMembersView(APIView):
                 "project": _project(actor, _visible(actor, project_id)),
             }
         )
+
+
+class ProjectDepartmentChoicesView(APIView):
+    """Open departments that can be put into a project (D056): names only."""
+
+    @extend_schema(
+        operation_id="project_departments",
+        responses={200: ProjectDepartmentChoicesSerializer, 403: ErrorSerializer},
+        tags=["projects"],
+    )
+    def get(self, request: Request) -> Response:
+        found = services.departments_to_choose(_actor(request))
+        return _no_store({"results": [_named(one.pk, one.name) for one in found]})
+
+
+class ProjectDepartmentsView(APIView):
+    @extend_schema(
+        operation_id="projects_add_department",
+        request=ProjectDepartmentAddSerializer,
+        responses={200: ProjectSerializer, **_ERRORS},
+        tags=["projects"],
+    )
+    def post(self, request: Request, project_id: UUID) -> Response:
+        serializer = ProjectDepartmentAddSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        actor = _actor(request)
+        services.add_department(
+            actor=actor,
+            project_id=project_id,
+            department_id=serializer.validated_data["department_id"],
+        )
+        return _respond(actor, project_id)
+
+
+class ProjectDepartmentView(APIView):
+    @extend_schema(
+        operation_id="projects_remove_department",
+        responses={200: ProjectSerializer, 204: None, **_ERRORS},
+        tags=["projects"],
+    )
+    def delete(self, request: Request, project_id: UUID, department_id: UUID) -> Response:
+        actor = _actor(request)
+        services.remove_department(actor=actor, project_id=project_id, department_id=department_id)
+        if not services.visible_projects(actor).filter(pk=project_id).exists():
+            # The actor took out the department through which they saw the project.
+            return _no_store(None, status.HTTP_204_NO_CONTENT)
+        return _respond(actor, project_id)
 
 
 class ProjectMemberView(APIView):

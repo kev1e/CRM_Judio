@@ -196,6 +196,15 @@ def employee_shared(*, employee: str, department: str, actor: str | None) -> str
     )
 
 
+def project_department_added(*, project: str, department: str, actor: str | None) -> str:
+    who = f"{actor} добавил(а)" if actor else "Добавили"
+    return (
+        f"{who} ваш отдел {_quoted(department)} в проект {_quoted(project)}.\n\n"
+        "Теперь вы ведёте этот проект наравне с руководителями других его отделов: "
+        "экран «Проекты»."
+    )
+
+
 def project_joined(*, project: str) -> str:
     return f"Вас включили в проект {_quoted(project)}."
 

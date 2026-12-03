@@ -21,6 +21,10 @@ const ERROR_KEYS = [
   "project_not_found",
   "project_closed",
   "department_not_found",
+  "departments_required",
+  "own_department_required",
+  "department_has_participants",
+  "last_department",
   "not_in_department",
   "already_member",
   "already_invited",
@@ -55,11 +59,14 @@ const removeClass =
 export function ProjectsPanel({
   initial,
   departments,
+  ownDepartmentIds = null,
   candidates,
 }: {
   initial: ProjectList;
-  /** Departments the viewer manages: a new project belongs to one of them. */
+  /** Open departments that can be put into a project (D056). */
   departments: Option[];
+  /** Departments the viewer manages — one of them goes into a new project; null: no such rule. */
+  ownDepartmentIds?: string[] | null;
   /** Employees who can be added or invited; empty for somebody who runs no project. */
   candidates: Candidate[];
 }) {
@@ -145,7 +152,7 @@ export function ProjectsPanel({
     const data = new FormData(event.currentTarget);
     void change(API_PATHS.projects, "POST", {
       name: String(data.get("name") ?? ""),
-      department_id: String(data.get("department_id") ?? ""),
+      department_ids: data.getAll("department_ids").map(String),
     }).then((ok) => {
       if (ok) {
         createRef.current?.reset();
@@ -205,7 +212,6 @@ export function ProjectsPanel({
                     name: invitation.user.name,
                     department: invitation.department.name,
                     project: invitation.project.name,
-                    projectDepartment: invitation.project_department.name,
                   })}
                 </span>
                 <button
@@ -250,20 +256,34 @@ export function ProjectsPanel({
               className={fieldClass}
             />
           </label>
-          <label className="flex min-w-56 flex-col gap-1.5 text-sm font-medium">
-            {t("departmentLabel")}
-            <select name="department_id" required className={fieldClass}>
-              {departments.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                </option>
-              ))}
-            </select>
-          </label>
           <button type="submit" disabled={busy} className={primaryClass}>
             <Icon name="plus" />
             {t("create")}
           </button>
+          <fieldset className="flex w-full flex-col gap-2">
+            <legend className="mb-1.5 text-sm font-medium">{t("departmentsLabel")}</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {departments.map((department) => (
+                <label key={department.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    name="department_ids"
+                    value={department.id}
+                    defaultChecked={
+                      ownDepartmentIds !== null &&
+                      ownDepartmentIds.length === 1 &&
+                      ownDepartmentIds[0] === department.id
+                    }
+                    className="size-4 accent-primary"
+                  />
+                  {department.name}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t(ownDepartmentIds === null ? "departmentsHint" : "departmentsHintOwn")}
+            </p>
+          </fieldset>
         </form>
       ) : null}
 
@@ -301,7 +321,9 @@ export function ProjectsPanel({
                     )}
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    {t("department", { name: project.department.name })}
+                    {t("departmentsOf", {
+                      names: project.departments.map((d) => d.name).join(", ") || "—",
+                    })}
                   </p>
                 </div>
               </div>
@@ -371,6 +393,72 @@ export function ProjectsPanel({
                   {t("cancel")}
                 </button>
               </form>
+            ) : null}
+
+            {editable ? (
+              <div className={`${cardClass} flex flex-col gap-3 p-4`}>
+                <h3 className="text-base font-semibold">{t("departmentsTitle")}</h3>
+                <ul className="flex flex-wrap gap-2">
+                  {project.departments.map((department) => (
+                    <li key={department.id} className="chip inline-flex items-center gap-1">
+                      {department.name}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={t("removeDepartment", { name: department.name })}
+                        onClick={() =>
+                          // The viewer may lose the project with their own department.
+                          void send<object>(`${base}/departments/${department.id}`, "DELETE").then(
+                            (done) => (done ? reload() : undefined),
+                          )
+                        }
+                        className="inline-flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {departments.some((one) => !project.departments.some((d) => d.id === one.id)) ? (
+                  <form
+                    className="flex flex-wrap gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const form = event.currentTarget;
+                      const id = String(new FormData(form).get("department_id") ?? "");
+                      if (id) {
+                        void change(`${base}/departments`, "POST", { department_id: id }).then(
+                          (ok) => {
+                            if (ok) {
+                              form.reset();
+                            }
+                          },
+                        );
+                      }
+                    }}
+                  >
+                    <select
+                      name="department_id"
+                      defaultValue=""
+                      aria-label={t("addDepartment")}
+                      className={`${fieldClass} max-w-xs`}
+                    >
+                      <option value="">{t("chooseDepartment")}</option>
+                      {departments
+                        .filter((one) => !project.departments.some((d) => d.id === one.id))
+                        .map((one) => (
+                          <option key={one.id} value={one.id}>
+                            {one.name}
+                          </option>
+                        ))}
+                    </select>
+                    <button type="submit" disabled={busy} className={buttonClass}>
+                      {t("addDepartment")}
+                    </button>
+                  </form>
+                ) : null}
+                <p className="text-xs text-muted-foreground">{t("departmentsHint")}</p>
+              </div>
             ) : null}
 
             <div className={`${cardClass} flex flex-col gap-3 p-4`}>

@@ -35,7 +35,7 @@ Indexes: unique email normalized as applicable; unique telegram_user_id, unique 
 
 | Table | Fields / concepts |
 |---|---|
-| projects | id, name, owning_department_id (if applicable), active |
+| projects | id, name, active; participating departments in a separate table (D056) |
 | project_members | project_id, user_id, role, joined_at, added_by |
 | project_invitations | project_id, user_id, source_department_id, approving_department_id, requested_by, decided_by, state, timestamps, reason |
 
@@ -239,7 +239,8 @@ Managing and belonging are separate tables on purpose. The built-in `department_
 | `request_templates_version` | `id`, `template_id`, `number`, `fields` (JSON), `checkpoints` (JSON), `published_by_id`, `published_at` | one row per template and number; **a trigger refuses UPDATE and DELETE** (D009) |
 | `request_templates_submission` | `id`, `task_id`, `version_id`, `values` (JSON: field key → validated value; a file field holds the attachment id), `source` (`web`/`telegram`), `idempotency_key` (nullable, unique), `created_at` | one row per task; the version cannot be deleted; source is one of the known ones. Written once with the task, no service updates it |
 | `notifications_notification` | `id`, `recipient_id`, `kind` (`task_assigned`/`deadline_changed`/`comment_added`/`status_changed`/`invitation_requested`/`invitation_decided`/`project_joined`), `task_id` or `invitation_id` (exactly one), `actor_id` (nullable), `status` (`pending`/`sent`/`skipped`/`failed`), `reason` (short code), `attempts`, `created_at`, `finished_at` | known kind and status; `finished_at` set ⇔ not pending; partial index on pending rows. **No message text is stored** |
-| `projects_project` | `id`, `name`, `owning_department_id`, `is_active`, `created_by_id`, `created_at` | name unique regardless of case, not empty |
+| `projects_project` | `id`, `name`, `is_active`, `created_by_id`, `created_at` | name unique regardless of case, not empty |
+| `projects_department` | `id`, `project_id`, `department_id`, `created_at` | the departments that take part in a project (D056); one row per project and department |
 | `projects_member` | `id`, `project_id`, `user_id`, `participation_department_id`, `added_by_id`, `joined_at` | one row per project and user |
 | `projects_invitation` | `id`, `project_id`, `user_id`, `participation_department_id`, `requested_by_id`, `state` (`pending`/`approved`/`declined`/`cancelled`), `decided_by_id`, `decided_at`, `reason`, `created_at` | one pending invitation per project and user; decision author and time set exactly when decided |
 | `tasks_attachment` | `id`, `task_id`, `uploader_id`, `storage`, `storage_key`, `original_name`, `content_type`, `byte_size`, `sha256`, `created_at`, `deleted_at`, `deleted_by_id` | key unique; name not empty and size positive; deletion time and author set together |

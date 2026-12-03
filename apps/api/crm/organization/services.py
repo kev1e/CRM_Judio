@@ -428,9 +428,10 @@ def delete_department(
 ) -> None:
     """Delete a department for good (owner's decision D043).
 
-    Every task has exactly one responsible department and every project one
-    owning department, so a department that has tasks or projects is deleted
-    only together with naming the department that takes them over. Its
+    Every task has exactly one responsible department, so a department that
+    has tasks is deleted only together with naming the department that takes
+    them over. A project has no main department (D056): the deleted department
+    simply leaves its projects. Its
     employees stay in the company — they only leave this department (another of
     their departments becomes the primary one) and the projects they took part
     in on its behalf. Request templates simply stop being offered in it.
@@ -450,16 +451,14 @@ def delete_department(
                 raise DomainError("invalid_transfer", "A department cannot take over its own work.")
             heir = _open_department(transfer_to)
         task_count = tasks.count_of_department(department.pk)
-        project_count = projects.count_of_department(department.pk)
-        if heir is None and (task_count or project_count):
+        if heir is None and task_count:
             raise DomainError(
                 "department_not_empty",
-                "The department has tasks or projects; choose a department to take them over.",
-                details={"tasks": str(task_count), "projects": str(project_count)},
+                "The department has tasks; choose a department to take them over.",
+                details={"tasks": str(task_count), "projects": "0"},
             )
         if heir is not None:
             tasks.move_to_department(source=department.pk, target=heir.pk)
-            projects.move_to_department(source=department.pk, target=heir.pk)
         left_projects = projects.forget_department(department.pk)
         templates.forget_department(department.pk)
 
@@ -495,7 +494,6 @@ def delete_department(
                 "name": department.name,
                 "transferred_to": str(heir.pk) if heir else None,
                 "tasks_moved": task_count if heir else 0,
-                "projects_moved": project_count if heir else 0,
                 "members_released": len(members),
                 "project_participations_removed": left_projects,
             },
