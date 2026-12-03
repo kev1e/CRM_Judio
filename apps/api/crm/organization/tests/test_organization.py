@@ -84,6 +84,7 @@ def test_built_in_roles_match_the_catalogue(administrator: User, manager: Employ
     assert access.effective_grants(manager.user) == {
         **DEPARTMENT_MANAGER_GRANTS,
         "structure.read": BASELINE_GRANTS["structure.read"],
+        "dayoff.read": BASELINE_GRANTS["dayoff.read"],
     }
     # A manager configures nothing company-wide and cannot touch roles.
     assert "department.manage" not in DEPARTMENT_MANAGER_GRANTS

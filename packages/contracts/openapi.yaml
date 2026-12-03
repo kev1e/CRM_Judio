@@ -418,6 +418,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/days-off:
+    get:
+      operationId: days_off_table
+      parameters:
+      - in: query
+        name: month
+        schema:
+          type: string
+        description: '`YYYY-MM`; the current month.'
+      tags:
+      - days-off
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayOffTable'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: days_off_mark
+      tags:
+      - days-off
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DayOffMarkRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayOffMark'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/departments:
     get:
       operationId: departments_list
@@ -3382,6 +3445,93 @@ components:
       - crm_login
       - display_name
       - id
+    DayOffGroup:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayOffPerson'
+      required:
+      - id
+      - kind
+      - name
+      - people
+    DayOffMark:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        'off':
+          type: boolean
+      required:
+      - day
+      - 'off'
+    DayOffMarkRequest:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        'off':
+          type: boolean
+      required:
+      - day
+      - 'off'
+    DayOffPerson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        days:
+          type: array
+          items:
+            type: string
+            format: date
+      required:
+      - days
+      - id
+      - name
+    DayOffTable:
+      type: object
+      properties:
+        month:
+          type: string
+        first:
+          type: string
+          format: date
+        last:
+          type: string
+          format: date
+        today:
+          type: string
+          format: date
+        me:
+          type: string
+          format: uuid
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayOffGroup'
+      required:
+      - first
+      - groups
+      - last
+      - me
+      - month
+      - today
     DeclineRequest:
       type: object
       properties:
@@ -3572,6 +3722,16 @@ components:
       - action
       - actor_name
       - occurred_at
+    KindEnum:
+      enum:
+      - department
+      - project
+      - other
+      type: string
+      description: |-
+        * `department` - department
+        * `project` - project
+        * `other` - other
     LoginProgress:
       type: object
       properties:

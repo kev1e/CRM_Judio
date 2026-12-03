@@ -90,6 +90,9 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D052: changing days off | Only one's own row; a passed day is locked; up to a year ahead; a manager or the administrator cannot tick for somebody else | Owner's confirmation |
+| D052: approval, limits, notifications | None: a tick is a note, nobody approves it, the number of days is not limited, nobody is notified | Owner's confirmation |
+| D052: which projects a manager sees | Those they take part in and those run by a department they manage | Owner's confirmation |
 | D051: what the author may do with a task they set | Read only (the task, comments, files, form) and the "done" message; cannot comment or change anything | Owner's confirmation |
 | D050: where such a task lands | The assignee's primary department; the author's if the assignee has none | Owner's confirmation |
 | D050: the administrator | Also sets tasks to every department — the role holds every permission (D042), although the owner named only the head of the company | Owner's confirmation |

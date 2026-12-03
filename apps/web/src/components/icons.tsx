@@ -36,6 +36,12 @@ const PATHS = {
       <path d="m9 13.8-1.5 6.2 4.5-2.4 4.5 2.4-1.5-6.2" />
     </>
   ),
+  daysOff: (
+    <>
+      <rect x="4" y="5.5" width="16" height="14" rx="2.5" />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9.5 14.8l1.8 1.8 3.4-3.6" />
+    </>
+  ),
   statistics: <path d="M4.5 19.5h15M7.5 16.5v-5M12 16.5v-9M16.5 16.5v-3" strokeWidth="2.2" />,
   users: (
     <>
