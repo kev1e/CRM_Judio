@@ -90,6 +90,7 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D054: which managers run a project | Managers of the project's department, and any department manager who is a participant of the project. A manager whose employees take part but who is not in the project themselves does not. Deleting the project is included | Owner's confirmation |
 | D053: the substitute | Not asked and not notified; one per day; gets no access by it | Owner's confirmation |
 | D053: whose rows a manager changes | Everybody of the departments they manage (in project tables too); not participants from other departments. The administrator — anybody; the head of the company — nobody but themselves | Owner's confirmation |
 | D052: changing days off | A passed day is locked; up to a year ahead | Owner's confirmation |

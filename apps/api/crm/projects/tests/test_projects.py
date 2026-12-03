@@ -21,6 +21,7 @@ from crm.common.actors import Actor
 from crm.common.exceptions import DomainError, PermissionDeniedError
 from crm.conftest import STRONG_PASSWORD, Employee
 from crm.identity import users
+from crm.identity.models import User
 from crm.organization import services as org
 from crm.projects import services
 from crm.projects.models import (
@@ -355,7 +356,7 @@ def test_who_sees_a_project(world: World) -> None:  # noqa: F811
     assert list(services.visible_projects(Actor.system("worker"))) == []
 
 
-def test_only_the_owning_departments_manager_runs_the_project(world: World) -> None:  # noqa: F811
+def test_a_participant_and_an_outside_manager_do_not_run_the_project(world: World) -> None:  # noqa: F811
     target = project(world)
     services.add_participant(
         actor=world.olga,
@@ -394,6 +395,75 @@ def test_only_the_owning_departments_manager_runs_the_project(world: World) -> N
     assert code(error) == "project_not_found"
     assert Project.objects.get().name == "Запуск продукта"
     assert ProjectMember.objects.count() == 2
+
+
+def test_every_department_manager_in_the_project_runs_it(world: World) -> None:  # noqa: F811
+    # D054: Sales owns the project; Pavel, who manages Support, takes part in it.
+    target = project(world)
+    assert not services.can_manage(world.pavel, target)
+    services.add_participant(
+        actor=world.admin,
+        project_id=target.pk,
+        user_id=uid(world.pavel),
+        department_id=world.support.pk,
+    )
+    assert services.can_manage(world.pavel, target)
+    assert services.can_manage(world.olga, target)
+
+    services.rename_project(actor=world.pavel, project_id=target.pk, name="Сетка")
+    assert AuditEvent.objects.filter(action="project.renamed").latest("id").actor_id == uid(
+        world.pavel
+    )
+    # His own employee joins at once; somebody of Sales still needs Sales' consent.
+    joined = services.add_participant(
+        actor=world.pavel,
+        project_id=target.pk,
+        user_id=uid(world.vera),
+        department_id=world.support.pk,
+    )
+    assert joined.member is not None
+    asked = services.add_participant(
+        actor=world.pavel,
+        project_id=target.pk,
+        user_id=uid(world.anna),
+        department_id=world.sales.pk,
+    )
+    assert asked.member is None
+    assert asked.invitation is not None
+    zone = services.create_zone(actor=world.pavel, project_id=target.pk, name="Договоры")
+    services.put_into_zone(
+        actor=world.pavel, project_id=target.pk, zone_id=zone.pk, user_id=uid(world.vera)
+    )
+    services.set_project_active(actor=world.pavel, project_id=target.pk, active=False)
+    services.set_project_active(actor=world.pavel, project_id=target.pk, active=True)
+
+    # An ordinary participant gets nothing by it…
+    with pytest.raises(PermissionDeniedError):
+        services.rename_project(actor=world.vera, project_id=target.pk, name="Другое")
+    # …and it shows no task (D003).
+    task = make_task(world)
+    assert not policy.allowed(world.pavel, "task.read", task)
+
+    # Out of the project — no longer running it.
+    services.remove_participant(actor=world.olga, project_id=target.pk, user_id=uid(world.pavel))
+    with pytest.raises(PermissionDeniedError):
+        services.rename_project(actor=world.pavel, project_id=target.pk, name="Другое")
+    assert Project.objects.get().name == "Сетка"
+
+
+def test_a_participant_who_stops_managing_stops_running_the_project(world: World) -> None:  # noqa: F811
+    target = project(world)
+    services.add_participant(
+        actor=world.admin,
+        project_id=target.pk,
+        user_id=uid(world.pavel),
+        department_id=world.support.pk,
+    )
+    org.remove_manager(actor=world.admin, department_id=world.support.pk, user_id=uid(world.pavel))
+    former = Actor.for_user(User.objects.get(pk=uid(world.pavel)))
+    assert not services.can_manage(former, target)
+    with pytest.raises(PermissionDeniedError):
+        services.rename_project(actor=former, project_id=target.pk, name="Другое")
 
 
 def test_remove_participant(world: World) -> None:  # noqa: F811
