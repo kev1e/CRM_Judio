@@ -115,6 +115,12 @@ _ALL = (
         _DEPARTMENT_OR_COMPANY,
     ),
     PermissionDef(
+        "dayoff.read",
+        "See the table of days off — of one's departments and projects, or of everybody — "
+        "and mark one's own days.",
+        _ANY_SCOPE,
+    ),
+    PermissionDef(
         "structure.read",
         "See the company structure: every open department with its managers and employees.",
         _COMPANY_ONLY,
@@ -230,6 +236,8 @@ BASELINE_GRANTS: dict[str, Scope] = {
     **_BASELINE_TASK_GRANTS,
     "structure.read": Scope.COMPANY,
     "bonus.read": Scope.OWN,
+    # ...and use the table of days off of their departments and projects (D052).
+    "dayoff.read": Scope.OWN,
 }
 
 # D046: a manager the administrator chose to read the bonuses of every
@@ -250,6 +258,8 @@ COMPANY_HEAD_GRANTS: dict[str, Scope] = dict.fromkeys(
         "department.read",
         "project.read",
         "bonus.read",
+        # D052: the days off of everybody.
+        "dayoff.read",
         # D050: sets a task for any department and to anybody. Still changes
         # nothing in the tasks of others.
         "task.create",

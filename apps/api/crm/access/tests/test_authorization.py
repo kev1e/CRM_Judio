@@ -45,7 +45,7 @@ def test_user_without_roles_has_only_the_employee_baseline(make_user: UserFactor
     tasks_only = {
         code: scope
         for code, scope in BASELINE_GRANTS.items()
-        if code not in ("structure.read", "bonus.read")
+        if code not in ("structure.read", "bonus.read", "dayoff.read")
     }
     assert set(tasks_only.values()) == {Scope.OWN}
     assert all(code.startswith("task.") for code in tasks_only)

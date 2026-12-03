@@ -156,6 +156,38 @@ export type CurrentUser = {
     avatar_version: number | null;
 };
 
+export type DayOffGroup = {
+    kind: KindEnum;
+    id: string | null;
+    name: string;
+    people: Array<DayOffPerson>;
+};
+
+export type DayOffMark = {
+    day: string;
+    off: boolean;
+};
+
+export type DayOffMarkRequest = {
+    day: string;
+    off: boolean;
+};
+
+export type DayOffPerson = {
+    id: string;
+    name: string;
+    days: Array<string>;
+};
+
+export type DayOffTable = {
+    month: string;
+    first: string;
+    last: string;
+    today: string;
+    me: string;
+    groups: Array<DayOffGroup>;
+};
+
 export type DeclineRequest = {
     reason?: string;
 };
@@ -253,6 +285,13 @@ export type HistoryEntry = {
     action: string;
     actor_name: string;
 };
+
+/**
+ * * `department` - department
+ * * `project` - project
+ * * `other` - other
+ */
+export type KindEnum = 'department' | 'project' | 'other';
 
 export type LoginProgress = {
     state: StateEnum;
@@ -1182,6 +1221,51 @@ export type BonusesViewerUpdateResponses = {
 };
 
 export type BonusesViewerUpdateResponse = BonusesViewerUpdateResponses[keyof BonusesViewerUpdateResponses];
+
+export type DaysOffTableData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * `YYYY-MM`; the current month.
+         */
+        month?: string;
+    };
+    url: '/api/v1/days-off';
+};
+
+export type DaysOffTableErrors = {
+    400: Error;
+    403: Error;
+};
+
+export type DaysOffTableError = DaysOffTableErrors[keyof DaysOffTableErrors];
+
+export type DaysOffTableResponses = {
+    200: DayOffTable;
+};
+
+export type DaysOffTableResponse = DaysOffTableResponses[keyof DaysOffTableResponses];
+
+export type DaysOffMarkData = {
+    body: DayOffMarkRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/days-off';
+};
+
+export type DaysOffMarkErrors = {
+    400: Error;
+    403: Error;
+};
+
+export type DaysOffMarkError = DaysOffMarkErrors[keyof DaysOffMarkErrors];
+
+export type DaysOffMarkResponses = {
+    200: DayOffMark;
+};
+
+export type DaysOffMarkResponse = DaysOffMarkResponses[keyof DaysOffMarkResponses];
 
 export type DepartmentsListData = {
     body?: never;
