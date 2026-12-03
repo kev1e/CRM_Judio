@@ -1,6 +1,10 @@
 """The monthly table of days off (owner's request, D052).
 
-* Every employee marks their own days off, and only their own.
+* Every employee marks their own days off; a manager (`dayoff.manage`) also
+  those of the people of the managed departments, the administrator — anybody's
+  (D053).
+* Whoever may mark a day may also name who covers for the employee that day:
+  somebody of the same department or project. Naming nobody is fine.
 * Who reads (`dayoff.read`): an employee — the people of their departments
   (employees and managers alike) and of the projects they take part in; a
   manager — also the managed departments and their projects; whoever stands at
@@ -29,6 +33,7 @@ from crm.organization.models import Department, DepartmentManager, DepartmentMem
 from crm.projects.models import Project, ProjectMember
 
 READ = "dayoff.read"
+MANAGE = "dayoff.manage"
 # How far ahead a day off may be marked.
 HORIZON_DAYS = 366
 
@@ -54,6 +59,10 @@ class Table:
     today: date
     groups: list[Group]
     days: dict[UUID, list[date]]
+    # Employee → day → who covers for them.
+    substitutes: dict[UUID, dict[date, User]]
+    # Whose rows the viewer may change.
+    editable: set[UUID]
 
 
 def _user(actor: Actor) -> User:
@@ -138,6 +147,30 @@ def _groups(viewer: User, *, company: bool) -> list[Group]:
     return groups
 
 
+def _in_departments(department_ids: frozenset[UUID]) -> set[UUID]:
+    """Everybody of the given open departments, employees and managers alike."""
+    inside = Q(
+        department_id__in=department_ids,
+        department__is_active=True,
+        user__is_active=True,
+        user__deleted_at__isnull=True,
+    )
+    return set(DepartmentMembership.objects.filter(inside).values_list("user_id", flat=True)) | set(
+        DepartmentManager.objects.filter(inside).values_list("user_id", flat=True)
+    )
+
+
+def _editable(actor: Actor, viewer: User, people: set[UUID]) -> set[UUID]:
+    """Whose days, out of `people`, the actor may change."""
+    scope = access.department_scope(actor, MANAGE)
+    if scope.company:
+        return set(people)
+    own = {viewer.pk} & people
+    if not scope.department_ids:
+        return own
+    return own | (_in_departments(scope.department_ids) & people)
+
+
 def table(*, actor: Actor, first: date) -> Table:
     """The days off of one month for everybody the actor may see, by department
     and by project."""
@@ -147,21 +180,49 @@ def table(*, actor: Actor, first: date) -> Table:
     groups = _groups(viewer, company=company)
     people = {one.pk for group in groups for one in group.people}
     days: dict[UUID, list[date]] = {}
-    for employee_id, day in DayOff.objects.filter(
+    substitutes: dict[UUID, dict[date, User]] = {}
+    for mark_ in DayOff.objects.filter(
         employee_id__in=people, day__range=(first, last)
-    ).values_list("employee_id", "day"):
-        days.setdefault(employee_id, []).append(day)
-    return Table(first=first, last=last, today=timezone.localdate(), groups=groups, days=days)
+    ).select_related("substitute"):
+        days.setdefault(mark_.employee_id, []).append(mark_.day)
+        if mark_.substitute is not None and mark_.substitute.deleted_at is None:
+            substitutes.setdefault(mark_.employee_id, {})[mark_.day] = mark_.substitute
+    return Table(
+        first=first,
+        last=last,
+        today=timezone.localdate(),
+        groups=groups,
+        days=days,
+        substitutes=substitutes,
+        editable=_editable(actor, viewer, people),
+    )
 
 
-def mark(*, actor: Actor, day: date, off: bool) -> bool:
-    """Put or take away the actor's own day off. Returns whether anything changed."""
-    user = _user(actor)
+def _employee(actor: Actor, employee_id: UUID | None) -> User:
+    """The person whose days the actor is about to change."""
+    viewer = _user(actor)
+    if employee_id is None or employee_id == viewer.pk:
+        return viewer
+    employee = User.objects.filter(pk=employee_id, is_active=True, deleted_at__isnull=True).first()
+    if employee is None or not _editable(actor, viewer, {employee.pk}):
+        # Outside the actor's reach and non-existent look the same.
+        raise DomainError("employee_not_found", "No such employee.")
+    return employee
+
+
+def _check_day(day: date) -> None:
     today = timezone.localdate()
     if day < today:
         raise DomainError("day_off_in_past", "A day that has passed cannot be changed.")
     if day > today + timedelta(days=HORIZON_DAYS):
         raise DomainError("day_off_too_far", "A day off is marked up to a year ahead.")
+
+
+def mark(*, actor: Actor, day: date, off: bool, employee_id: UUID | None = None) -> bool:
+    """Put or take away a day off — the actor's own, or of somebody whose days
+    they may change. Returns whether anything changed."""
+    user = _employee(actor, employee_id)
+    _check_day(day)
     with transaction.atomic():
         if off:
             found, changed = DayOff.objects.get_or_create(employee=user, day=day)
@@ -176,8 +237,71 @@ def mark(*, actor: Actor, day: date, off: bool) -> bool:
                 action="dayoff.marked" if off else "dayoff.unmarked",
                 entity_type="day_off",
                 entity_id=str(found.pk),
-                metadata={"day": day.isoformat()},
+                metadata={"day": day.isoformat(), "employee_id": str(user.pk)},
             )
         if not off:
             found.delete()
     return changed
+
+
+def _work_together(first: User, second: User) -> bool:
+    """Whether two people share an open department or an open project."""
+
+    def departments(user: User) -> set[UUID]:
+        own = Q(user=user, department__is_active=True)
+        return set(
+            DepartmentMembership.objects.filter(own).values_list("department_id", flat=True)
+        ) | set(DepartmentManager.objects.filter(own).values_list("department_id", flat=True))
+
+    def projects(user: User) -> set[UUID]:
+        return set(
+            ProjectMember.objects.filter(user=user, project__is_active=True).values_list(
+                "project_id", flat=True
+            )
+        )
+
+    return bool(departments(first) & departments(second)) or bool(
+        projects(first) & projects(second)
+    )
+
+
+def set_substitute(
+    *, actor: Actor, day: date, substitute_id: UUID | None, employee_id: UUID | None = None
+) -> User | None:
+    """Name who covers for the employee on their day off, or take the name away."""
+    employee = _employee(actor, employee_id)
+    _check_day(day)
+    with transaction.atomic():
+        found = DayOff.objects.select_for_update().filter(employee=employee, day=day).first()
+        if found is None:
+            raise DomainError("day_off_not_found", "That day is not marked as a day off.")
+        substitute = None
+        if substitute_id is not None:
+            substitute = User.objects.filter(
+                pk=substitute_id, is_active=True, deleted_at__isnull=True
+            ).first()
+            if (
+                substitute is None
+                or substitute.pk == employee.pk
+                or not _work_together(employee, substitute)
+            ):
+                raise DomainError(
+                    "substitute_not_reachable",
+                    "Choose somebody of the same department or project.",
+                )
+        if found.substitute_id == (substitute.pk if substitute else None):
+            return substitute
+        found.substitute = substitute
+        found.save(update_fields=["substitute"])
+        audit.record(
+            actor=actor,
+            action="dayoff.substitute_set" if substitute else "dayoff.substitute_removed",
+            entity_type="day_off",
+            entity_id=str(found.pk),
+            metadata={
+                "day": day.isoformat(),
+                "employee_id": str(employee.pk),
+                "substitute_id": str(substitute.pk) if substitute else None,
+            },
+        )
+    return substitute

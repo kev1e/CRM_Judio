@@ -481,6 +481,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/days-off/substitute:
+    post:
+      operationId: days_off_substitute
+      description: Who covers for an employee on their day off (D053).
+      tags:
+      - days-off
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DayOffSubstituteSetRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayOffSubstituteResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/departments:
     get:
       operationId: departments_list
@@ -3468,6 +3513,10 @@ components:
     DayOffMark:
       type: object
       properties:
+        employee_id:
+          type: string
+          format: uuid
+          nullable: true
         day:
           type: string
           format: date
@@ -3479,6 +3528,10 @@ components:
     DayOffMarkRequest:
       type: object
       properties:
+        employee_id:
+          type: string
+          format: uuid
+          nullable: true
         day:
           type: string
           format: date
@@ -3487,6 +3540,17 @@ components:
       required:
       - day
       - 'off'
+    DayOffNamed:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     DayOffPerson:
       type: object
       properties:
@@ -3500,10 +3564,63 @@ components:
           items:
             type: string
             format: date
+        substitutes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayOffSubstitute'
+        can_edit:
+          type: boolean
       required:
+      - can_edit
       - days
       - id
       - name
+      - substitutes
+    DayOffSubstitute:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - day
+      - id
+      - name
+    DayOffSubstituteResult:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        substitute:
+          allOf:
+          - $ref: '#/components/schemas/DayOffNamed'
+          nullable: true
+      required:
+      - day
+      - substitute
+    DayOffSubstituteSetRequest:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+          nullable: true
+        day:
+          type: string
+          format: date
+        substitute_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - day
+      - substitute_id
     DayOffTable:
       type: object
       properties:

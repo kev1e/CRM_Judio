@@ -10,6 +10,7 @@ from crm.access.permissions import (
     ADMINISTRATOR_GRANTS,
     BASELINE_GRANTS,
     COMPANY_HEAD_GRANTS,
+    DEPARTMENT_MANAGER_GRANTS,
     Scope,
 )
 from crm.audit.models import AuditEvent
@@ -56,6 +57,11 @@ def client_of(actor: Actor) -> APIClient:
 def test_grants() -> None:
     assert BASELINE_GRANTS["dayoff.read"] is Scope.OWN
     assert COMPANY_HEAD_GRANTS["dayoff.read"] is Scope.COMPANY
+    # D053: managers change the rows of their departments; the head only reads.
+    assert "dayoff.manage" not in BASELINE_GRANTS
+    assert "dayoff.manage" not in COMPANY_HEAD_GRANTS
+    assert DEPARTMENT_MANAGER_GRANTS["dayoff.manage"] is Scope.MANAGED_DEPARTMENTS
+    assert ADMINISTRATOR_GRANTS["dayoff.manage"] is Scope.COMPANY
     assert ADMINISTRATOR_GRANTS["dayoff.read"] is Scope.COMPANY
 
 
@@ -116,13 +122,13 @@ def test_gone_people_and_closed_departments_are_not_shown(world: World) -> None:
     assert seen_by(world.anna) == {"Продажи": {"olga", "anna"}}
 
 
-def test_everybody_marks_only_the_own_days(world: World) -> None:  # noqa: F811
+def test_an_employee_marks_the_own_days(world: World) -> None:  # noqa: F811
     today = timezone.localdate()
     assert services.mark(actor=world.anna, day=today, off=True)
     assert not services.mark(actor=world.anna, day=today, off=True)  # already there
     event = AuditEvent.objects.get(action="dayoff.marked")
     assert event.actor_id == uid(world.anna)
-    assert event.metadata == {"day": today.isoformat()}
+    assert event.metadata == {"day": today.isoformat(), "employee_id": str(uid(world.anna))}
 
     found = services.table(actor=world.boris, first=today.replace(day=1))
     assert found.days == {uid(world.anna): [today]}
@@ -192,3 +198,130 @@ def test_api_table_and_mark(world: World) -> None:  # noqa: F811
     assert past.status_code == 400
     assert past.json()["error"]["code"] == "day_off_in_past"
     assert call(APIClient(), "get", "/api/v1/days-off").status_code in (401, 403)
+
+
+# --- D053: a manager marks for the department; who covers ----------------------
+
+
+def test_a_manager_marks_days_of_the_managed_department_only(world: World) -> None:  # noqa: F811
+    today = timezone.localdate()
+    assert services.mark(actor=world.olga, day=today, off=True, employee_id=uid(world.anna))
+    event = AuditEvent.objects.get(action="dayoff.marked")
+    assert event.actor_id == uid(world.olga)
+    assert event.metadata["employee_id"] == str(uid(world.anna))
+    assert DayOff.objects.get().employee_id == uid(world.anna)
+
+    found = services.table(actor=world.olga, first=today.replace(day=1))
+    assert found.editable == {uid(world.olga), uid(world.anna), uid(world.boris)}
+    assert services.table(actor=world.anna, first=today.replace(day=1)).editable == {
+        uid(world.anna)
+    }
+
+    # Another department's manager, a colleague and the head of the company cannot.
+    for stranger in (world.pavel, world.boris, world.vera):
+        with pytest.raises(DomainError) as error:
+            services.mark(actor=stranger, day=today, off=False, employee_id=uid(world.anna))
+        assert error.value.code == "employee_not_found"
+    assert DayOff.objects.count() == 1
+
+    # The administrator changes anybody's.
+    assert services.mark(actor=world.admin, day=today, off=False, employee_id=uid(world.anna))
+    assert not DayOff.objects.exists()
+
+
+def test_the_head_of_the_company_only_reads(
+    world: World,  # noqa: F811
+    make_employee: EmployeeFactory,
+) -> None:
+    head = Actor.for_user(make_employee("dima.head").user)
+    org.set_company_head(actor=world.admin, user_id=uid(head))
+    head = Actor.for_user(User.objects.get(pk=uid(head)))
+    assert services.table(actor=head, first=this_month()).editable == {uid(head)}
+    with pytest.raises(DomainError):
+        services.mark(actor=head, day=timezone.localdate(), off=True, employee_id=uid(world.anna))
+
+
+def test_somebody_of_the_same_department_or_project_covers(world: World) -> None:  # noqa: F811
+    today = timezone.localdate()
+    with pytest.raises(DomainError) as error:
+        services.set_substitute(actor=world.anna, day=today, substitute_id=uid(world.boris))
+    assert error.value.code == "day_off_not_found"
+
+    services.mark(actor=world.anna, day=today, off=True)
+    who = services.set_substitute(actor=world.anna, day=today, substitute_id=uid(world.boris))
+    assert who is not None
+    assert who.pk == uid(world.boris)
+    event = AuditEvent.objects.get(action="dayoff.substitute_set")
+    assert event.metadata["substitute_id"] == str(uid(world.boris))
+    found = services.table(actor=world.olga, first=today.replace(day=1))
+    assert found.substitutes[uid(world.anna)][today].pk == uid(world.boris)
+
+    # Not oneself, not somebody one has nothing in common with.
+    for wrong in (world.anna, world.vera):
+        with pytest.raises(DomainError) as error:
+            services.set_substitute(actor=world.anna, day=today, substitute_id=uid(wrong))
+        assert error.value.code == "substitute_not_reachable"
+
+    # A shared project is enough.
+    project = projects.create_project(actor=world.admin, name="Сайт", department_id=world.sales.pk)
+    for actor, department in ((world.anna, world.sales), (world.vera, world.support)):
+        projects.add_participant(
+            actor=world.admin,
+            project_id=project.pk,
+            user_id=uid(actor),
+            department_id=department.pk,
+        )
+    services.set_substitute(actor=world.anna, day=today, substitute_id=uid(world.vera))
+    assert DayOff.objects.get().substitute_id == uid(world.vera)
+
+    # The manager changes it, a colleague does not; naming nobody is fine.
+    with pytest.raises(DomainError):
+        services.set_substitute(
+            actor=world.boris, day=today, substitute_id=None, employee_id=uid(world.anna)
+        )
+    services.set_substitute(
+        actor=world.olga, day=today, substitute_id=None, employee_id=uid(world.anna)
+    )
+    assert DayOff.objects.get().substitute_id is None
+    assert AuditEvent.objects.filter(action="dayoff.substitute_removed").count() == 1
+
+
+def test_api_manager_marks_and_names_a_substitute(world: World) -> None:  # noqa: F811
+    today = timezone.localdate().isoformat()
+    olga = client_of(world.olga)
+    anna_id, boris_id = str(uid(world.anna)), str(uid(world.boris))
+
+    marked = call(
+        olga, "post", "/api/v1/days-off", {"employee_id": anna_id, "day": today, "off": True}
+    )
+    assert marked.status_code == 200
+    named = call(
+        olga,
+        "post",
+        "/api/v1/days-off/substitute",
+        {"employee_id": anna_id, "day": today, "substitute_id": boris_id},
+    )
+    assert named.status_code == 200
+    assert named.json()["substitute"]["id"] == boris_id
+
+    [sales] = call(olga, "get", "/api/v1/days-off").json()["groups"]
+    rows = {one["id"]: one for one in sales["people"]}
+    assert rows[anna_id]["can_edit"] is True
+    assert [(s["day"], s["id"]) for s in rows[anna_id]["substitutes"]] == [(today, boris_id)]
+
+    boris = client_of(world.boris)
+    [sales] = call(boris, "get", "/api/v1/days-off").json()["groups"]
+    assert {one["id"]: one["can_edit"] for one in sales["people"]} == {
+        str(uid(world.olga)): False,
+        anna_id: False,
+        boris_id: True,
+    }
+    refused = call(
+        boris, "post", "/api/v1/days-off", {"employee_id": anna_id, "day": today, "off": False}
+    )
+    assert refused.status_code == 404
+    missing = call(
+        boris, "post", "/api/v1/days-off/substitute", {"day": today, "substitute_id": anna_id}
+    )
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "day_off_not_found"

@@ -121,6 +121,11 @@ _ALL = (
         _ANY_SCOPE,
     ),
     PermissionDef(
+        "dayoff.manage",
+        "Mark days off, and who covers, for the employees of a department (D053).",
+        _DEPARTMENT_OR_COMPANY,
+    ),
+    PermissionDef(
         "structure.read",
         "See the company structure: every open department with its managers and employees.",
         _COMPANY_ONLY,
@@ -203,6 +208,7 @@ DEPARTMENT_MANAGER_GRANTS: dict[str, Scope] = dict.fromkeys(
         "project.invitation.approve",
         "bonus.read",
         "bonus.award",
+        "dayoff.manage",
         *(p.code for p in _TASK),
     ),
     Scope.MANAGED_DEPARTMENTS,
