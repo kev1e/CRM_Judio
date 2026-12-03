@@ -650,3 +650,127 @@ def test_morning_list_can_be_switched_off(world: World, settings: Any) -> None: 
     settings.MORNING_DIGEST_WEEKDAYS = frozenset()
     assert services.schedule_morning_digests(now=MONDAY_9) == 0
     assert tasks.morning_digest() in (0, 1)  # the scheduled job runs without arguments
+
+
+# --- D055: a manager fills the own department; the other manager is told ------
+
+
+def test_manager_takes_an_employee_of_another_department(world: World) -> None:  # noqa: F811
+    # Olga (Sales) takes Vera, who works in Support under Pavel.
+    org.add_member(actor=world.olga, department_id=world.sales.pk, user_id=uid(world.vera))
+
+    assert world.vera.user is not None
+    memberships = {
+        m.department.name: m.is_primary for m in world.vera.user.department_memberships.all()
+    }
+    assert memberships == {"Поддержка": True, "Продажи": False}
+    event = AuditEvent.objects.filter(action="department.member_added").latest("id")
+    assert event.actor_id == uid(world.olga)
+    assert outbox() == [("employee_shared", "pavel", "pending")]
+    send_all()
+    (message,) = FakeGateway.messages
+    assert message.chat_id == chat(world.pavel)
+    assert world.olga.user is not None
+    assert message.text == (
+        f"{world.olga.user.display_name} включил(а) вашего сотрудника дополнительно "
+        "в отдел «Продажи».\n\n"
+        f"Сотрудник: {world.vera.user.display_name}\n\n"
+        "В вашем отделе сотрудник остаётся."
+    )
+    assert message.url.endswith("/structure")
+
+    # Adding again changes nothing and tells nobody twice.
+    org.add_member(actor=world.olga, department_id=world.sales.pk, user_id=uid(world.vera))
+    assert Notification.objects.count() == 1
+
+
+def test_manager_fills_only_the_managed_department(world: World) -> None:  # noqa: F811
+    from crm.common.exceptions import PermissionDeniedError
+
+    # Not somebody else's department, and an ordinary employee — none at all.
+    for actor, department in ((world.olga, world.support), (world.anna, world.sales)):
+        with pytest.raises(PermissionDeniedError):
+            org.add_member(actor=actor, department_id=department.pk, user_id=uid(world.boris))
+        with pytest.raises(PermissionDeniedError):
+            org.remove_member(actor=actor, department_id=department.pk, user_id=uid(world.vera))
+    assert outbox() == []
+
+    # Taking an employee out of the own department; the first department of a
+    # newcomer tells nobody.
+    assert org.remove_member(
+        actor=world.olga, department_id=world.sales.pk, user_id=uid(world.boris)
+    )
+    org.add_member(actor=world.olga, department_id=world.sales.pk, user_id=uid(world.boris))
+    assert outbox() == []
+    # The manager still changes nothing else about the department.
+    with pytest.raises(PermissionDeniedError):
+        org.rename_department(actor=world.olga, department_id=world.sales.pk, name="Другое")
+    with pytest.raises(PermissionDeniedError):
+        org.add_manager(actor=world.olga, department_id=world.sales.pk, user_id=uid(world.anna))
+
+
+def test_shared_employee_message_is_rechecked_when_sent(world: World) -> None:  # noqa: F811
+    org.add_member(actor=world.olga, department_id=world.sales.pk, user_id=uid(world.vera))
+    # Taken back out before the message left: nothing to tell any more.
+    org.remove_member(actor=world.olga, department_id=world.sales.pk, user_id=uid(world.vera))
+    send_all()
+    assert outbox() == [("employee_shared", "pavel", "skipped")]
+    assert FakeGateway.messages == []
+
+    # The administrator's addition tells the other manager too.
+    org.add_member(actor=world.admin, department_id=world.sales.pk, user_id=uid(world.vera))
+    assert outbox(status=Status.PENDING) == [("employee_shared", "pavel", "pending")]
+
+
+def test_api_manager_adds_and_removes_members(world: World) -> None:  # noqa: F811
+    from crm.conftest import STRONG_PASSWORD, Employee
+    from crm.tasks.tests.test_tasks_api import call, sign_in
+
+    def client(actor: Actor):  # type: ignore[no-untyped-def]
+        assert actor.user is not None
+        assert actor.user.telegram_user_id is not None
+        return sign_in(
+            Employee(
+                user=actor.user,
+                password=STRONG_PASSWORD,
+                telegram_user_id=actor.user.telegram_user_id,
+            )
+        )
+
+    olga = client(world.olga)
+    listed = call(olga, "get", "/api/v1/departments").json()["results"]
+    assert [(one["name"], one["can_edit_members"]) for one in listed] == [("Продажи", True)]
+    names = call(olga, "get", "/api/v1/department-candidates").json()["results"]
+    assert str(uid(world.vera)) in {one["id"] for one in names}
+    assert set(names[0]) == {"id", "display_name"}
+
+    added = call(
+        olga,
+        "post",
+        f"/api/v1/departments/{world.sales.pk}/members",
+        {"user_id": str(uid(world.vera))},
+    )
+    assert added.status_code == 200
+    assert str(uid(world.vera)) in {one["id"] for one in added.json()["members"]}
+    removed = call(
+        olga, "delete", f"/api/v1/departments/{world.sales.pk}/members/{uid(world.vera)}"
+    )
+    assert removed.status_code == 200
+    # Making it the primary department stays the administrator's.
+    primary = call(
+        olga,
+        "post",
+        f"/api/v1/departments/{world.sales.pk}/members",
+        {"user_id": str(uid(world.vera)), "is_primary": True},
+    )
+    assert primary.status_code == 403
+
+    anna = client(world.anna)
+    assert call(anna, "get", "/api/v1/department-candidates").status_code == 403
+    refused = call(
+        olga,
+        "post",
+        f"/api/v1/departments/{world.support.pk}/members",
+        {"user_id": str(uid(world.anna))},
+    )
+    assert refused.status_code in (403, 404)

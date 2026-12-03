@@ -526,6 +526,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/department-candidates:
+    get:
+      operationId: department_candidates
+      description: 'Whom the viewer may add to a department they fill (D055): names
+        only.'
+      tags:
+      - departments
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberCandidateList'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/departments:
     get:
       operationId: departments_list
@@ -3684,7 +3706,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Manager'
+        can_edit_members:
+          type: boolean
       required:
+      - can_edit_members
       - id
       - is_active
       - managers
@@ -3982,6 +4007,26 @@ components:
           default: false
       required:
       - user_id
+    MemberCandidate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+      required:
+      - display_name
+      - id
+    MemberCandidateList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberCandidate'
+      required:
+      - results
     Named:
       type: object
       properties:

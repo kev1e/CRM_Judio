@@ -187,6 +187,15 @@ def invitation_decided(*, project: str, employee: str, approved: bool, actor: st
     return f"Участие сотрудника {employee} в проекте {_quoted(project)} {verdict}{who}."
 
 
+def employee_shared(*, employee: str, department: str, actor: str | None) -> str:
+    who = f"{actor} включил(а)" if actor else "Включили"
+    return (
+        f"{who} вашего сотрудника дополнительно в отдел {_quoted(department)}.\n\n"
+        f"Сотрудник: {employee}\n\n"
+        "В вашем отделе сотрудник остаётся."
+    )
+
+
 def project_joined(*, project: str) -> str:
     return f"Вас включили в проект {_quoted(project)}."
 

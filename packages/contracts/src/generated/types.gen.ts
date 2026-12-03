@@ -231,6 +231,7 @@ export type Department = {
     is_active: boolean;
     members: Array<Member>;
     managers: Array<Manager>;
+    can_edit_members: boolean;
 };
 
 export type DepartmentCreateRequest = {
@@ -373,6 +374,15 @@ export type Member = {
 export type MemberAddRequest = {
     user_id: string;
     is_primary?: boolean;
+};
+
+export type MemberCandidate = {
+    id: string;
+    display_name: string;
+};
+
+export type MemberCandidateList = {
+    results: Array<MemberCandidate>;
 };
 
 export type Named = {
@@ -1314,6 +1324,25 @@ export type DaysOffSubstituteResponses = {
 };
 
 export type DaysOffSubstituteResponse = DaysOffSubstituteResponses[keyof DaysOffSubstituteResponses];
+
+export type DepartmentCandidatesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/department-candidates';
+};
+
+export type DepartmentCandidatesErrors = {
+    403: Error;
+};
+
+export type DepartmentCandidatesError = DepartmentCandidatesErrors[keyof DepartmentCandidatesErrors];
+
+export type DepartmentCandidatesResponses = {
+    200: MemberCandidateList;
+};
+
+export type DepartmentCandidatesResponse = DepartmentCandidatesResponses[keyof DepartmentCandidatesResponses];
 
 export type DepartmentsListData = {
     body?: never;

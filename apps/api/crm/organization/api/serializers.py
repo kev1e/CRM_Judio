@@ -25,6 +25,8 @@ class DepartmentSerializer(serializers.Serializer[Any]):
     is_active = serializers.BooleanField()
     members = MemberSerializer(many=True)
     managers = ManagerSerializer(many=True)
+    # Whether the viewer may add and remove this department's employees.
+    can_edit_members = serializers.BooleanField()
 
 
 class DepartmentListSerializer(serializers.Serializer[Any]):
@@ -66,3 +68,12 @@ class CompanyHeadUpdateSerializer(serializers.Serializer[Any]):
         max_length=150, allow_blank=True, trim_whitespace=True, required=False
     )
     user_id = serializers.UUIDField(allow_null=True, required=False)
+
+
+class MemberCandidateSerializer(serializers.Serializer[Any]):
+    id = serializers.UUIDField()
+    display_name = serializers.CharField()
+
+
+class MemberCandidateListSerializer(serializers.Serializer[Any]):
+    results = MemberCandidateSerializer(many=True)
