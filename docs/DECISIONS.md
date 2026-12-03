@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D054 | **Every department manager who takes part in a project runs it**, on equal terms with the managers of the department the project is attached to. Replaces "only the owning department's managers run the project" of D018 | APPROVED (2026-12-03, owner) |
 | D053 | **Days off: the manager also changes the rows of their department, and a day off may name who covers** — somebody of the same department or project; naming nobody is fine. Replaces "only one's own row" of D052 | APPROVED (2026-12-03, owner) |
 | D052 | **A monthly table of days off**: every employee ticks their own days; it is read by the people of the same departments and projects, managers included; the head of the company and the administrator read everybody | APPROVED (2026-12-03, owner); details PROVISIONAL |
 | D050 | **Every employee and manager sets tasks within their own circle** — themselves, the people and managers of their own departments, the head of the company — **and to somebody of another department only through a project they both take part in. Only the head of the company sets tasks to every department.** Refines D037 | APPROVED (2026-12-02, owner; corrected the same day) |
@@ -410,6 +411,17 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-03 — D054: all department managers in a project run it (owner's decision)
+
+**Owner, 2026-12-03:** "если в проекте есть два и более руководителей отделов, то они все могли редактировать этот проект. пример: сетка привязана к аналитике, редактировать этот проект может только руководитель аналитики, хотя там есть руководитель отдела долги, сделай так, чтобы оба этих руководителя могли редактировать проект".
+
+- `projects.can_manage`: the actor runs a project if their `project.manage` covers the project's department (as before), **or** they manage at least one open department and are a participant of the project.
+- "Runs" is everything the owning manager does: rename, close and reopen, delete, add and remove participants, cancel invitations, edit zones. Audit events are unchanged and name the actor.
+- Unchanged: an employee of a department the actor does not manage is still only invited and joins after that department's manager approves (D018, Q10). Taking part in a project still shows no task (D003).
+- The right follows both facts: leaving the project or ceasing to manage a department takes it away at once. No new permission and no migration.
+
+PROVISIONAL (see `OPEN_QUESTIONS.md`): a manager must be a participant of the project — managing a department some participant comes from is not enough; deleting the project is included.
 
 ### 2026-12-03 — D053: managers change days off; who covers (owner's decision)
 

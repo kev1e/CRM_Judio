@@ -2,7 +2,9 @@
 (S4; D003, D004, D018, Q10, Q29).
 
 * A project belongs to one department; the managers of that department run it
-  (`project.manage` in the managed departments).
+  (`project.manage` in the managed departments) — and so does every other
+  department manager who takes part in the project (D054): all of them edit
+  it on equal terms.
 * A manager adds an employee of a department they manage directly. An employee
   of any other department is only *invited*: nothing is granted until a manager
   of the department the employee takes part from approves
@@ -103,7 +105,16 @@ def visible_projects(actor: Actor) -> QuerySet[Project]:
 
 
 def can_manage(actor: Actor, project: Project) -> bool:
-    return access.department_scope(actor, MANAGE).covers(project.owning_department_id)
+    """Whether the actor runs the project: a manager of its department, or a
+    manager of any department who takes part in it (D054)."""
+    scope = access.department_scope(actor, MANAGE)
+    if scope.covers(project.owning_department_id):
+        return True
+    return bool(
+        actor.user is not None
+        and scope.department_ids
+        and ProjectMember.objects.filter(project=project, user=actor.user).exists()
+    )
 
 
 def _managed(actor: Actor, project_id: UUID) -> Project:
