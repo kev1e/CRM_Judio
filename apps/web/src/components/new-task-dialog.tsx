@@ -53,6 +53,9 @@ export function NewTaskDialog({
   const [departments, setDepartments] = useState<Option[] | null>(null);
   const [departmentId, setDepartmentId] = useState("");
   const [assignees, setAssignees] = useState<Option[]>([]);
+  // Kept in state: when the list of people changes, a browser left to itself
+  // silently picks the first person in it.
+  const [assigneeId, setAssigneeId] = useState("");
   const [projects, setProjects] = useState<Option[]>([]);
   // Projects the author takes part in, and the one chosen as the way to
   // somebody of another department.
@@ -125,7 +128,10 @@ export function NewTaskDialog({
       method: "GET",
     }).then((result) => {
       if (active) {
-        setAssignees(result.ok ? result.data.results : []);
+        const people = result.ok ? result.data.results : [];
+        setAssignees(people);
+        // Whoever was chosen stays only if they are still offered.
+        setAssigneeId((current) => (people.some((one) => one.id === current) ? current : ""));
       }
     });
     return () => {
@@ -224,7 +230,13 @@ export function NewTaskDialog({
             )}
             <label className="flex flex-col gap-1 text-sm font-medium">
               {t("assigneeLabel")}
-              <select name="assignee_id" required defaultValue="" className={fieldClass}>
+              <select
+                name="assignee_id"
+                required
+                value={assigneeId}
+                onChange={(event) => setAssigneeId(event.target.value)}
+                className={fieldClass}
+              >
                 <option value="" disabled>
                   {assignees.length === 0 && !anybody ? t("noAssignees") : t("chooseAssignee")}
                 </option>
