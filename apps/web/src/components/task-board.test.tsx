@@ -747,6 +747,7 @@ describe("TaskBoard", () => {
       name: "Анна Петрова",
     });
     expect(dialog.getByLabelText("Приоритет")).toBeInTheDocument();
+    await user.selectOptions(dialog.getByLabelText("Исполнитель"), "Анна Петрова");
 
     await user.selectOptions(
       dialog.getByLabelText("Ответственный отдел"),
@@ -755,6 +756,9 @@ describe("TaskBoard", () => {
     await within(dialog.getByLabelText("Исполнитель")).findByRole("option", {
       name: "Дмитрий Главный",
     });
+    // The list of people changed: nobody is chosen silently — not the first
+    // person of the new list in place of the one picked before.
+    expect(dialog.getByLabelText("Исполнитель")).toHaveValue("");
     expect(dialog.queryByLabelText("Приоритет")).toBeNull();
     await user.type(dialog.getByLabelText("Название"), "Бюджет");
     await user.selectOptions(dialog.getByLabelText("Исполнитель"), "Дмитрий Главный");
