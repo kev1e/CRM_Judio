@@ -20,6 +20,8 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D059 | **The board: several tasks are moved to another status at once, and the finished column is filtered by department and project** | APPROVED (2026-12-09, owner) |
+| D058 | **A task somebody set to themselves is theirs to arrange**: besides the assignee's rights, its author-and-assignee sets the priority, edits the checklist, removes files, archives and reopens it | APPROVED (2026-12-09, owner); the exact set PROVISIONAL |
 | D057 | **A device stays signed in while it is used**: a session ends after 24 hours without a single request, and in any case 30 days after the sign-in. Replaces "12 hours, never prolonged" of Q13 | APPROVED (2026-12-09, owner); the 30-day cap PROVISIONAL |
 | D056 | **A project has no main department.** Whoever creates it picks the departments that take part; the managers of every one of them run the project on equal terms and are told in Telegram when their department is put into it. Replaces the owning department of D018 | APPROVED (2026-12-03, owner) |
 | D055 | **A manager adds employees to the department they manage and takes them out.** An employee who already works in another department stays there too, and the managers of that department are told in Telegram. Replaces "only the administrator changes who belongs to a department" | APPROVED (2026-12-03, owner) |
@@ -414,6 +416,18 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-09 — D058, D059: one's own task; several tasks at once; the finished column (owner's requests)
+
+**Owner, 2026-12-09:** "сотрудник не может отредактировать задачу, которую поставил самому себе, сделай так чтобы человек мог"; "чтобы пользователь мог выбрать несколько задач и перенести в другой статус задачи за раз"; "фильтр по отделам и проектам в статусе готово".
+
+**D058.** An assignee could already change the title, the description and the deadline of any task of theirs (baseline `task.update`, `task.deadline`). What was refused on a task set to oneself was everything reserved for the manager. Now `tasks.policy.allowed` gives the person who is both the author and the assignee of a task, without any role: `task.priority`, `task.checkpoints.manage`, `task.attachment.delete`, `task.archive` (archive, and reopen a completed or archived task — the only way to change a finished one, D041). No grant is stored; it follows the two facts and ends when the task is handed to somebody else. A deactivated account gets nothing. Still the manager's on such a task: changing the assignee (D007), the project, the trash.
+
+**D059, several tasks.** On «Мои задачи» and «Все задачи» the button «Выбрать несколько» turns clicks on cards into ticks; the chosen tasks are sent to one status. No new API and no new right: each task goes through the existing transition with every check (allowed move, permission, version). The result says how many moved and how many could not.
+
+**D059, the finished column.** A column whose status is of the "completed" category gets two lists — department and project («Все», each one present in the column, «Без проекта»). It only hides cards on the screen; what the viewer may see is still decided by the server.
+
+PROVISIONAL (see `OPEN_QUESTIONS.md`): which manager's rights a self-set task gives; the filter is not remembered between visits.
 
 ### 2026-12-09 — D057: the device is remembered (owner's decision)
 

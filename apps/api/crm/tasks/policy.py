@@ -11,6 +11,11 @@ For a task permission the scopes are cumulative:
 a task may read it — the task, its comments, files and form — and nothing more;
 every action on it still needs its own permission in a scope that covers the
 task. Belonging to the task's department or to a project gives nothing.
+
+**A task somebody set to themselves** (D058) is theirs to arrange: besides what
+every assignee may do, its author-and-assignee sets its priority, edits its
+checklist, removes its files, and archives or reopens it. Its assignee, project
+and the trash stay the manager's.
 Everything is read from the database on each check (D020).
 """
 
@@ -23,6 +28,11 @@ from crm.common.exceptions import PermissionDeniedError
 from crm.tasks.models import Task
 
 READ = "task.read"
+# D058: what the author of a task assigned to themselves may do on it without
+# any role, on top of the assignee's baseline.
+PERSONAL = frozenset(
+    {"task.priority", "task.checkpoints.manage", "task.attachment.delete", "task.archive"}
+)
 
 
 def _reach(actor: Actor, code: str) -> Q | None:
@@ -45,6 +55,15 @@ def _reach(actor: Actor, code: str) -> Q | None:
 def allowed(actor: Actor, code: str, task: Task) -> bool:
     """Whether the actor holds `code` on this task (for a task they can see)."""
     scope = access.scope_for(actor, code)
+    if (
+        scope is None
+        and code in PERSONAL
+        and actor.user is not None
+        and task.author_id == task.assignee_id == actor.user.pk
+        # Only somebody who may work with their own tasks at all (an active account).
+        and access.scope_for(actor, "task.update") is not None
+    ):
+        return True
     if scope is None or actor.user is None:
         return False
     if scope is Scope.COMPANY:

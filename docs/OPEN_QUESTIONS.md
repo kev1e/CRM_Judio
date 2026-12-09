@@ -90,6 +90,9 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D058: a task set to oneself | Its author-and-assignee also sets the priority, edits the checklist, removes files, archives and reopens it; cannot change the assignee or the project, cannot delete it | Owner's confirmation |
+| D059: moving several tasks | Only on «Мои задачи» and «Все задачи»; each task obeys the usual rules, the ones that cannot move are counted and left | Owner's confirmation |
+| D059: filter of the finished column | By department and project, not remembered between visits; other columns have none | Owner's confirmation |
 | D057: absolute limit of a session | 30 days after the sign-in the login is asked again even from a device used every day | Owner's confirmation |
 | D057: list of signed-in devices | Not built: a person cannot see or end their other sessions except by changing the password | Owner's confirmation |
 | D056: putting a department into a project | Its manager is told, not asked, and at once runs the project together with the others | Owner's confirmation |

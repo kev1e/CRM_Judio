@@ -39,7 +39,20 @@ const BOARD_ERRORS = [
 ] as const;
 type BoardError = (typeof BOARD_ERRORS)[number];
 
-type Notice = { kind: "completed" } | { kind: "createdForOther"; title: string };
+type Notice =
+  | { kind: "completed" }
+  | { kind: "createdForOther"; title: string }
+  | { kind: "moved"; done: number; failed: number };
+
+const ANY = "";
+const NO_PROJECT = "-";
+const smallField =
+  "h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+function uniqueNamed(items: { id: string; name: string }[]): { id: string; name: string }[] {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, "ru"));
+}
 
 function Draggable({
   id,
@@ -80,11 +93,14 @@ function Column({
   highlight,
   addLabel,
   onAdd,
+  top,
   children,
 }: {
   status: Status;
   count: number;
   highlight: boolean;
+  /** Shown under the heading, above the cards (the filter of the finished column). */
+  top?: ReactNode;
   /** With both, the column ends with a button that starts a new task. */
   addLabel?: string;
   onAdd?: () => void;
@@ -105,6 +121,7 @@ function Column({
         {status.name}
         <span className="font-normal text-muted-foreground">{count}</span>
       </h2>
+      {top}
       {children}
       {onAdd && addLabel ? (
         <button
@@ -157,6 +174,65 @@ export function TaskBoard({
   const firstStatusId = statuses.find((status) => status.category === "new")?.id;
   // Groups of the "in work" statuses the viewer has unfolded (project or department).
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  // "Choose several": the chosen tasks are moved to another status at once.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [bulkStatus, setBulkStatus] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  // The finished column narrowed to one department and/or project.
+  const [doneDepartment, setDoneDepartment] = useState(ANY);
+  const [doneProject, setDoneProject] = useState(ANY);
+  const canSelect = view === "mine" || view === "all";
+
+  function toggleSelected(taskId: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(taskId)) {
+        next.add(taskId);
+      }
+      return next;
+    });
+  }
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+    setBulkStatus("");
+  }
+
+  /** Move every chosen task to one status; say how many moved and how many could not. */
+  async function moveSelected() {
+    if (!bulkStatus || selected.size === 0) {
+      return;
+    }
+    setBulkBusy(true);
+    setError(null);
+    setNotice(null);
+    let done = 0;
+    let failed = 0;
+    for (const card of cards.filter((item) => selected.has(item.id))) {
+      if (card.status_id === bulkStatus) {
+        continue; // already there
+      }
+      if (!canMove(statuses, card.status_id, bulkStatus)) {
+        failed += 1;
+        continue;
+      }
+      const result = await callApi(`${API_PATHS.tasks}/${card.id}/transitions`, {
+        method: "POST",
+        body: { status_id: bulkStatus, version: card.version },
+      });
+      if (result.ok) {
+        done += 1;
+      } else {
+        failed += 1;
+      }
+    }
+    setBulkBusy(false);
+    stopSelecting();
+    setNotice({ kind: "moved", done, failed });
+    await reload();
+  }
 
   function toggleGroup(key: string) {
     setUnfolded((current) => {
@@ -249,9 +325,19 @@ export function TaskBoard({
     <div className="flex min-h-dvh flex-col gap-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t(`titles.${view}`)}</h1>
-        {isBoard && canCreate ? (
+        {isBoard && (canCreate || canSelect) ? (
           <div className="flex flex-wrap gap-2">
-            {canChooseDepartment ? (
+            {canSelect && cards.length > 0 ? (
+              <button
+                type="button"
+                aria-pressed={selecting}
+                onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+                className="h-10 rounded-lg border border-border bg-muted px-4 text-sm font-medium backdrop-blur hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {t(selecting ? "selectCancel" : "selectSeveral")}
+              </button>
+            ) : null}
+            {canCreate && canChooseDepartment ? (
               <button
                 type="button"
                 onClick={() => setRequesting(true)}
@@ -260,16 +346,52 @@ export function TaskBoard({
                 {t("newRequest")}
               </button>
             ) : null}
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="h-10 rounded-lg bg-white px-4 text-sm font-semibold text-[#2c2556] shadow-md hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {t("newTask")}
-            </button>
+            {canCreate ? (
+              <button
+                type="button"
+                onClick={() => setCreating(true)}
+                className="h-10 rounded-lg bg-white px-4 text-sm font-semibold text-[#2c2556] shadow-md hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {t("newTask")}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </header>
+
+      {selecting ? (
+        <div
+          role="group"
+          aria-label={t("selectSeveral")}
+          className="theme flex flex-wrap items-center gap-3 rounded-lg bg-background px-3 py-2 text-sm shadow-md"
+        >
+          <span>{t("selectedCount", { count: selected.size })}</span>
+          <label className="flex items-center gap-2">
+            {t("moveTo")}
+            <select
+              value={bulkStatus}
+              onChange={(event) => setBulkStatus(event.target.value)}
+              className="h-9 rounded-md border border-border bg-background px-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <option value="">{t("chooseStatus")}</option>
+              {statuses.map((status) => (
+                <option key={status.id} value={status.id}>
+                  {status.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={bulkBusy || !bulkStatus || selected.size === 0}
+            onClick={() => void moveSelected()}
+            className="h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+          >
+            {t("moveSelected")}
+          </button>
+          <span className="text-xs text-muted-foreground">{t("selectHint")}</span>
+        </div>
+      ) : null}
 
       {error ? (
         <p
@@ -283,7 +405,12 @@ export function TaskBoard({
         <p role="status" className="theme rounded-lg bg-background px-3 py-2 text-sm shadow-md">
           {notice.kind === "completed"
             ? t("completedNotice")
-            : t("createdForOther", { title: notice.title })}
+            : notice.kind === "moved"
+              ? t(notice.failed > 0 ? "movedPartly" : "movedAll", {
+                  done: notice.done,
+                  failed: notice.failed,
+                })
+              : t("createdForOther", { title: notice.title })}
         </p>
       ) : null}
 
@@ -309,7 +436,25 @@ export function TaskBoard({
             >
               <div className="quiet-scroll flex flex-1 items-start gap-3 overflow-x-auto pb-3">
                 {statuses.map((status) => {
-                  const inColumn = cards.filter((card) => card.status_id === status.id);
+                  const everyCard = cards.filter((card) => card.status_id === status.id);
+                  // D059: the finished column can be narrowed to a department and a project.
+                  const filterable = status.category === "completed" && everyCard.length > 0;
+                  const departments = filterable
+                    ? uniqueNamed(everyCard.map((c) => c.department))
+                    : [];
+                  const projects = filterable
+                    ? uniqueNamed(everyCard.flatMap((c) => (c.project ? [c.project] : [])))
+                    : [];
+                  const inColumn = filterable
+                    ? everyCard.filter(
+                        (card) =>
+                          (doneDepartment === ANY || card.department.id === doneDepartment) &&
+                          (doneProject === ANY ||
+                            (doneProject === NO_PROJECT
+                              ? card.project === null
+                              : card.project?.id === doneProject)),
+                      )
+                    : everyCard;
                   const allowed =
                     draggingFrom !== null && canMove(statuses, draggingFrom, status.id);
                   return (
@@ -318,6 +463,48 @@ export function TaskBoard({
                       status={status}
                       count={inColumn.length}
                       highlight={allowed}
+                      top={
+                        filterable ? (
+                          <div className="flex flex-col gap-1.5 px-0.5">
+                            <select
+                              aria-label={t("filterDepartment")}
+                              value={
+                                departments.some((d) => d.id === doneDepartment)
+                                  ? doneDepartment
+                                  : ANY
+                              }
+                              onChange={(event) => setDoneDepartment(event.target.value)}
+                              className={smallField}
+                            >
+                              <option value={ANY}>{t("allDepartments")}</option>
+                              {departments.map((department) => (
+                                <option key={department.id} value={department.id}>
+                                  {department.name}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              aria-label={t("filterProject")}
+                              value={
+                                doneProject === NO_PROJECT ||
+                                projects.some((p) => p.id === doneProject)
+                                  ? doneProject
+                                  : ANY
+                              }
+                              onChange={(event) => setDoneProject(event.target.value)}
+                              className={smallField}
+                            >
+                              <option value={ANY}>{t("allProjects")}</option>
+                              <option value={NO_PROJECT}>{t("noProject")}</option>
+                              {projects.map((project) => (
+                                <option key={project.id} value={project.id}>
+                                  {project.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : undefined
+                      }
                       // New tasks start in the first "to do" status: the button
                       // stands in the column where the task will appear.
                       addLabel={t("newTask")}
@@ -365,13 +552,15 @@ export function TaskBoard({
                                       <Draggable
                                         key={card.id}
                                         id={card.id}
-                                        disabled={view === "set"}
+                                        disabled={view === "set" || selecting}
                                       >
                                         <TaskCardView
                                           card={card}
                                           onOpen={setOpenId}
                                           now={now}
                                           showProject={status.show_project}
+                                          selected={selected.has(card.id)}
+                                          onToggle={selecting ? toggleSelected : undefined}
                                         />
                                       </Draggable>
                                     ))
@@ -380,18 +569,28 @@ export function TaskBoard({
                             );
                           })
                         : inColumn.map((card) => (
-                            <Draggable key={card.id} id={card.id} disabled={view === "set"}>
+                            <Draggable
+                              key={card.id}
+                              id={card.id}
+                              disabled={view === "set" || selecting}
+                            >
                               <TaskCardView
                                 card={card}
                                 onOpen={setOpenId}
                                 now={now}
                                 showProject={status.show_project}
+                                selected={selected.has(card.id)}
+                                onToggle={selecting ? toggleSelected : undefined}
                               />
                             </Draggable>
                           ))}
                       {inColumn.length === 0 ? (
                         <p className="px-1 py-3 text-xs text-muted-foreground">
-                          {status.category === "completed" ? t("dropToComplete") : t("emptyColumn")}
+                          {everyCard.length > 0
+                            ? t("filterEmpty")
+                            : status.category === "completed"
+                              ? t("dropToComplete")
+                              : t("emptyColumn")}
                         </p>
                       ) : null}
                     </Column>
