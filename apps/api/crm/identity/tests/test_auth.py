@@ -25,6 +25,7 @@ from crm.identity.models import (
     User,
 )
 from crm.identity.throttling import POLICIES, Subject
+from crm.tasks.tests.test_statistics import freeze_time
 from crm.telegram.fake import FakeGateway
 from crm.telegram.gateway import TelegramRefusedError, TelegramUnavailableError
 
@@ -368,14 +369,14 @@ def test_pending_attempt_reports_pending(employee: Employee) -> None:
     assert progress.session is None
 
 
-def test_approved_attempt_opens_a_twelve_hour_session(employee: Employee) -> None:
+def test_approved_attempt_opens_a_session_for_a_day(employee: Employee) -> None:
     progress = sign_in(employee)
 
     assert progress.state is LoginState.AUTHENTICATED
     session = Session.objects.get()
     assert progress.session == session
     assert session.user == employee.user
-    assert session.expires_at - session.created_at == timedelta(hours=12)
+    assert session.expires_at - session.created_at == timedelta(hours=24)
     assert progress.session_key is not None
     assert session.token_hash == sessions.hash_token(progress.session_key)
     assert progress.session_key not in session.token_hash
@@ -435,13 +436,13 @@ def test_approved_attempt_is_void_when_the_account_is_deactivated(employee: Empl
     assert not Session.objects.exists()
 
 
-def test_database_refuses_a_session_longer_than_twelve_hours(employee: Employee) -> None:
+def test_database_refuses_a_session_longer_than_thirty_days(employee: Employee) -> None:
     session = sign_in(employee).session
     assert session is not None
 
     with pytest.raises(IntegrityError), transaction.atomic():
         Session.objects.filter(pk=session.pk).update(
-            expires_at=session.created_at + timedelta(hours=12, seconds=1)
+            expires_at=session.created_at + timedelta(days=30, seconds=1)
         )
 
 
@@ -472,24 +473,60 @@ def test_session_token_authenticates(employee: Employee) -> None:
     assert sessions.authenticate("") is None
 
 
-def test_session_ends_after_twelve_hours_even_if_used(employee: Employee) -> None:
+def test_using_a_session_keeps_the_device_signed_in(employee: Employee) -> None:
+    # D057: a day counts from the last request, not from the sign-in.
     progress = sign_in(employee)
     assert progress.session_key is not None
     assert progress.session is not None
-    almost = timedelta(hours=11, minutes=59)
-    Session.objects.filter(pk=progress.session.pk).update(
-        created_at=progress.session.created_at - almost,
-        expires_at=progress.session.expires_at - almost,
-    )
-    # Using the session does not prolong it.
-    assert sessions.authenticate(progress.session_key) is not None
-    assert Session.objects.get().expires_at == progress.session.expires_at - almost
+    start = progress.session.created_at
+    with freeze_time(start + timedelta(hours=23)):
+        assert sessions.authenticate(progress.session_key) is not None
+    assert Session.objects.get().expires_at == start + timedelta(hours=47)
+    with freeze_time(start + timedelta(hours=46)):
+        assert sessions.authenticate(progress.session_key) is not None
+    # Requests minutes apart do not write every time.
+    moved = Session.objects.get().expires_at
+    with freeze_time(start + timedelta(hours=46, minutes=5)):
+        assert sessions.authenticate(progress.session_key) is not None
+    assert Session.objects.get().expires_at == moved
 
-    Session.objects.filter(pk=progress.session.pk).update(
-        created_at=progress.session.created_at - timedelta(hours=12, seconds=1),
-        expires_at=progress.session.expires_at - timedelta(hours=12, seconds=1),
-    )
-    assert sessions.authenticate(progress.session_key) is None
+
+def test_session_ends_after_a_day_without_use(employee: Employee) -> None:
+    progress = sign_in(employee)
+    assert progress.session_key is not None
+    assert progress.session is not None
+    start = progress.session.created_at
+    with freeze_time(start + timedelta(hours=24, seconds=1)):
+        assert sessions.authenticate(progress.session_key) is None
+        # A dead session is not brought back by knocking.
+        assert sessions.authenticate(progress.session_key) is None
+    assert Session.objects.get().expires_at == start + timedelta(hours=24)
+
+
+def test_session_ends_thirty_days_after_the_sign_in_however_used(employee: Employee) -> None:
+    progress = sign_in(employee)
+    assert progress.session_key is not None
+    assert progress.session is not None
+    start = progress.session.created_at
+    for hours in range(23, 30 * 24 - 1, 23):
+        with freeze_time(start + timedelta(hours=hours)):
+            assert sessions.authenticate(progress.session_key) is not None
+    assert Session.objects.get().expires_at == start + timedelta(days=30)
+    with freeze_time(start + timedelta(days=30) - timedelta(minutes=1)):
+        assert sessions.authenticate(progress.session_key) is not None
+    assert Session.objects.get().expires_at == start + timedelta(days=30)
+    with freeze_time(start + timedelta(days=30, seconds=1)):
+        assert sessions.authenticate(progress.session_key) is None
+
+
+def test_a_revoked_session_is_not_prolonged(employee: Employee) -> None:
+    progress = sign_in(employee)
+    assert progress.session_key is not None
+    assert progress.session is not None
+    sessions.revoke(actor=Actor.for_user(employee.user), session=progress.session, reason="logout")
+    with freeze_time(progress.session.created_at + timedelta(hours=5)):
+        assert sessions.authenticate(progress.session_key) is None
+    assert Session.objects.get().expires_at == progress.session.expires_at
 
 
 def test_deactivation_ends_the_session_at_once(employee: Employee) -> None:
