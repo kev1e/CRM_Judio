@@ -126,6 +126,16 @@ _ALL = (
         _DEPARTMENT_OR_COMPANY,
     ),
     PermissionDef(
+        "sheet.read",
+        "See the «Таблицы» section: the Google spreadsheets listed for those who run the company.",
+        _DEPARTMENT_OR_COMPANY,
+    ),
+    PermissionDef(
+        "sheet.manage",
+        "Add tables to the «Таблицы» section and remove the ones one added.",
+        _DEPARTMENT_OR_COMPANY,
+    ),
+    PermissionDef(
         "structure.read",
         "See the company structure: every open department with its managers and employees.",
         _COMPANY_ONLY,
@@ -215,6 +225,8 @@ DEPARTMENT_MANAGER_GRANTS: dict[str, Scope] = dict.fromkeys(
         "bonus.read",
         "bonus.award",
         "dayoff.manage",
+        "sheet.read",
+        "sheet.manage",
         *(p.code for p in _TASK),
     ),
     Scope.MANAGED_DEPARTMENTS,
@@ -272,6 +284,9 @@ COMPANY_HEAD_GRANTS: dict[str, Scope] = dict.fromkeys(
         "bonus.read",
         # D052: the days off of everybody.
         "dayoff.read",
+        # D060: the «Таблицы» section — reading it and adding tables to it.
+        "sheet.read",
+        "sheet.manage",
         # D050: sets a task for any department and to anybody. Still changes
         # nothing in the tasks of others.
         "task.create",

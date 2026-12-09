@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D060 | **Section «Таблицы»**: named links to Google spreadsheets for department managers, the head of the company and the administrator; the same people add tables | APPROVED (2026-12-09, owner); details PROVISIONAL |
 | D059 | **The board: several tasks are moved to another status at once, and the finished column is filtered by department and project** | APPROVED (2026-12-09, owner) |
 | D058 | **A task somebody set to themselves is theirs to arrange**: besides the assignee's rights, its author-and-assignee sets the priority, edits the checklist, removes files, archives and reopens it | APPROVED (2026-12-09, owner); the exact set PROVISIONAL |
 | D057 | **A device stays signed in while it is used**: a session ends after 24 hours without a single request, and in any case 30 days after the sign-in. Replaces "12 hours, never prolonged" of Q13 | APPROVED (2026-12-09, owner); the 30-day cap PROVISIONAL |
@@ -416,6 +417,19 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-09 — D060: the «Таблицы» section (owner's request)
+
+**Owner, 2026-12-09:** "чтобы в боковом меню у руководителей и у админа и у того кто стоит в компании появилась кнопка таблицы, и внутрь этого раздела добавить таблицу … Таблицы могут добавлять руководители админ и тот кто стоит в компании".
+
+- New app `crm.sheets`, table `sheets_sheet`: a name and a link (`created_by`, `created_at`). The CRM stores no cell of a spreadsheet and never reads it; a table opens in Google in a new tab, and who may open it there is decided by Google.
+- Permissions `sheet.read` and `sheet.manage`: `department_manager` (managed departments — any department is enough), `company_head` and the administrator (company). Migration `access.0022_sheets`. An ordinary employee and the read-only superuser do not see the section.
+- Everybody who reads the section sees every table in it — tables are not divided by department.
+- **Only Google spreadsheets**: the link must be `https://docs.google.com/spreadsheets/d/<id>…` (checked by the service and by a database constraint), so the section cannot be used to link an arbitrary site.
+- Whoever added a table removes it; the administrator removes any. Audited: `sheet.added`, `sheet.removed`.
+- **The owner's first table is not written into the code or a migration**: the name and the address of a spreadsheet are the company's data and are typed on the screen, like the caption at the top of the structure.
+
+PROVISIONAL (see `OPEN_QUESTIONS.md`): a table opens in a new tab and is not shown inside the CRM; no renaming (remove and add again); managers see all tables, not only those of their department.
 
 ### 2026-12-09 — D058, D059: one's own task; several tasks at once; the finished column (owner's requests)
 

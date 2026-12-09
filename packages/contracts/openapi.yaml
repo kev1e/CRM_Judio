@@ -1812,6 +1812,98 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/sheets:
+    get:
+      operationId: sheets_list
+      tags:
+      - sheets
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SheetList'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: sheets_add
+      tags:
+      - sheets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SheetCreateRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sheet'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/sheets/{sheet_id}:
+    delete:
+      operationId: sheets_remove
+      parameters:
+      - in: path
+        name: sheet_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sheets
+      security:
+      - sessionCookie: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/statistics/employees:
     get:
       operationId: statistics_employees
@@ -4648,6 +4740,53 @@ components:
           format: date-time
       required:
       - expires_at
+    Sheet:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        url:
+          type: string
+          format: uri
+        added_by:
+          type: string
+        can_remove:
+          type: boolean
+      required:
+      - added_by
+      - can_remove
+      - id
+      - name
+      - url
+    SheetCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        url:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - name
+      - url
+    SheetList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sheet'
+        can_manage:
+          type: boolean
+      required:
+      - can_manage
+      - results
     StateEnum:
       enum:
       - pending

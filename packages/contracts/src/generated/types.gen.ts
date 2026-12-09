@@ -641,6 +641,24 @@ export type SessionInfo = {
     expires_at: string;
 };
 
+export type Sheet = {
+    id: string;
+    name: string;
+    url: string;
+    added_by: string;
+    can_remove: boolean;
+};
+
+export type SheetCreateRequest = {
+    name: string;
+    url: string;
+};
+
+export type SheetList = {
+    results: Array<Sheet>;
+    can_manage: boolean;
+};
+
 /**
  * * `pending` - pending
  * * `denied` - denied
@@ -2111,6 +2129,72 @@ export type RequestsSubmitResponses = {
 };
 
 export type RequestsSubmitResponse = RequestsSubmitResponses[keyof RequestsSubmitResponses];
+
+export type SheetsListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sheets';
+};
+
+export type SheetsListErrors = {
+    403: Error;
+};
+
+export type SheetsListError = SheetsListErrors[keyof SheetsListErrors];
+
+export type SheetsListResponses = {
+    200: SheetList;
+};
+
+export type SheetsListResponse = SheetsListResponses[keyof SheetsListResponses];
+
+export type SheetsAddData = {
+    body: SheetCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sheets';
+};
+
+export type SheetsAddErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type SheetsAddError = SheetsAddErrors[keyof SheetsAddErrors];
+
+export type SheetsAddResponses = {
+    201: Sheet;
+};
+
+export type SheetsAddResponse = SheetsAddResponses[keyof SheetsAddResponses];
+
+export type SheetsRemoveData = {
+    body?: never;
+    path: {
+        sheet_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sheets/{sheet_id}';
+};
+
+export type SheetsRemoveErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type SheetsRemoveError = SheetsRemoveErrors[keyof SheetsRemoveErrors];
+
+export type SheetsRemoveResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type SheetsRemoveResponse = SheetsRemoveResponses[keyof SheetsRemoveResponses];
 
 export type StatisticsEmployeesData = {
     body?: never;
