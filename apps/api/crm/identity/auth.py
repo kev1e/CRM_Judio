@@ -38,7 +38,7 @@ from crm.identity.models import (
     User,
 )
 from crm.identity.services import MAX_PASSWORD_LENGTH
-from crm.identity.sessions import SESSION_LIFETIME, hash_token
+from crm.identity.sessions import SESSION_IDLE_LIFETIME, hash_token
 from crm.identity.throttling import Subject
 
 logger = logging.getLogger(__name__)
@@ -442,7 +442,7 @@ def complete_login(
                     ip_address=ip_address,
                     user_agent=_clean_user_agent(user_agent),
                     created_at=now,
-                    expires_at=now + SESSION_LIFETIME,
+                    expires_at=now + SESSION_IDLE_LIFETIME,
                 )
         except IntegrityError:
             # A session already exists for this challenge: never issue a second one.

@@ -115,7 +115,7 @@ Task workflow scoping, file retention vs object backups, relation field targets,
 
 - `users`: enforce a minimum-password policy at service boundary; only password hashes ever persisted. Store permission version for instant role/scope revocation.
 - `login_challenges`: bind user, session attempt nonce, Telegram User ID, challenge state, `expires_at` = creation + 180 seconds, `consumed_at`, failed attempts and relevant safe metadata; add indexes to expire/reject pending challenges. Do not store a valid approval secret in plaintext.
-- `user_sessions`: `created_at`, absolute `expires_at` (no more than 12 hours), `revoked_at`, permission version; enforce expiry on every authenticated API request.
+- `user_sessions`: `created_at`, sliding `expires_at` (24 hours since the last request, no more than 30 days from `created_at`; D057), `revoked_at`, permission version; enforce expiry on every authenticated API request.
 - `auth_attempts` / throttling: minimal attempt counters and timestamps for progressive limits, privacy-aware retention, keyed by user and source; avoid logging raw passwords or OTPs.
 - `audit_events`: add responsible department scope (or defensible historical scope snapshot) where applicable, actor, action, entity, safe diffs, time, correlation ID and classification/redaction metadata. Audit read requires scoped access; do not assume current task owner is always the appropriate scope for historical events.
 - **No automatic audit purge**. Administrative cleanup must be explicit and independently recorded, subject to legal holds and retention checks. Plan indexes/partitioning for indefinite growth and separate immutable administrative cleanup records where needed.

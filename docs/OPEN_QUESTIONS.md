@@ -90,6 +90,8 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D057: absolute limit of a session | 30 days after the sign-in the login is asked again even from a device used every day | Owner's confirmation |
+| D057: list of signed-in devices | Not built: a person cannot see or end their other sessions except by changing the password | Owner's confirmation |
 | D056: putting a department into a project | Its manager is told, not asked, and at once runs the project together with the others | Owner's confirmation |
 | D056: who picks which departments | A manager includes at least one department they manage and may add any others; the administrator — any | Owner's confirmation |
 | D056: a participant's department | Becomes a department of the project automatically, so its manager runs the project too | Owner's confirmation |

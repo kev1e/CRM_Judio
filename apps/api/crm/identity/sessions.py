@@ -13,8 +13,14 @@ from crm.audit import services as audit
 from crm.common.actors import Actor
 from crm.identity.models import LoginChallenge, LoginChallengeStatus, Session, User
 
-# Q13: absolute maximum; a session is never prolonged.
-SESSION_LIFETIME = timedelta(hours=12)
+# D057 (owner, 2026-12-09; replaces the 12 hours of Q13): a device stays signed
+# in while it is used. A session ends after a day without a single request…
+SESSION_IDLE_LIFETIME = timedelta(hours=24)
+# …and in any case this long after the sign-in, however actively it is used.
+SESSION_ABSOLUTE_LIFETIME = timedelta(days=30)
+# How stale the stored expiry may get before a request moves it: one write per
+# session in this time instead of one per request.
+_PROLONG_STEP = timedelta(minutes=10)
 
 
 def hash_token(raw_token: str) -> str:
@@ -26,19 +32,33 @@ def authenticate(raw_token: str) -> Session | None:
 
     Runs on every authenticated request: expiry, revocation and the account's
     active state are read from the database each time, so they apply at once.
+    Using a session moves its expiry a day ahead, never past the absolute
+    maximum counted from the sign-in (D057).
     """
     if not raw_token or len(raw_token) > 128:
         return None
-    return (
+    now = timezone.now()
+    session = (
         Session.objects.select_related("user")
         .filter(
             token_hash=hash_token(raw_token),
             revoked_at__isnull=True,
-            expires_at__gt=timezone.now(),
+            expires_at__gt=now,
             user__is_active=True,
         )
         .first()
     )
+    if session is None:
+        return None
+    wanted = min(now + SESSION_IDLE_LIFETIME, session.created_at + SESSION_ABSOLUTE_LIFETIME)
+    if wanted - session.expires_at >= _PROLONG_STEP:
+        # Only a session that is still live is prolonged: one revoked or expired
+        # meanwhile stays so.
+        Session.objects.filter(pk=session.pk, revoked_at__isnull=True, expires_at__gt=now).update(
+            expires_at=wanted
+        )
+        session.expires_at = wanted
+    return session
 
 
 def revoke(*, actor: Actor, session: Session, reason: str) -> bool:

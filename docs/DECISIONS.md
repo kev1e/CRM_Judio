@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D057 | **A device stays signed in while it is used**: a session ends after 24 hours without a single request, and in any case 30 days after the sign-in. Replaces "12 hours, never prolonged" of Q13 | APPROVED (2026-12-09, owner); the 30-day cap PROVISIONAL |
 | D056 | **A project has no main department.** Whoever creates it picks the departments that take part; the managers of every one of them run the project on equal terms and are told in Telegram when their department is put into it. Replaces the owning department of D018 | APPROVED (2026-12-03, owner) |
 | D055 | **A manager adds employees to the department they manage and takes them out.** An employee who already works in another department stays there too, and the managers of that department are told in Telegram. Replaces "only the administrator changes who belongs to a department" | APPROVED (2026-12-03, owner) |
 | D054 | **Every department manager who takes part in a project runs it**, on equal terms with the managers of the department the project is attached to. Replaces "only the owning department's managers run the project" of D018 | APPROVED (2026-12-03, owner) |
@@ -118,7 +119,7 @@ Document new approved decisions with date, old behavior, new behavior and affect
 
 | ID | Decision | Status |
 |---|---|---|
-| Q13 | Passwords: minimum 12 characters; reject common/known-compromised passwords; no mandatory periodic rotation. Use progressively increasing rate limiting without permanent account lockout. Telegram login approval challenge expires after 3 minutes and is single-use, bound to the exact login attempt. Web session maximum lifetime is 12 hours, and privilege revocation takes effect immediately. | **APPROVED** |
+| Q13 | Passwords: minimum 12 characters; reject common/known-compromised passwords; no mandatory periodic rotation. Use progressively increasing rate limiting without permanent account lockout. Telegram login approval challenge expires after 3 minutes and is single-use, bound to the exact login attempt. Web session maximum lifetime is 12 hours (**replaced by D057, 2026-12-09**), and privilege revocation takes effect immediately. | **APPROVED** |
 | Q14 | Audit access: administrator has company-wide audit visibility; department manager may view events within their managed department scope; superuser may view audit events only if separately granted audit-read permission, within its granted scope. Audit retained indefinitely until deliberate authorized manual cleanup. | **APPROVED** |
 
 ### Q13–Q14 interpretation and safeguards
@@ -413,6 +414,19 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-09 — D057: the device is remembered (owner's decision)
+
+**Owner, 2026-12-09:** "чтобы из срмки не выходило каждый раз заново … чтобы запоминало устройство с которого заходишь, если человек не заходил более суток надо зайти заново".
+
+- This replaces the session rule of Q13 ("maximum lifetime 12 hours", never prolonged). The rest of Q13 stands: password rules, rate limiting, the 3-minute single-use Telegram challenge, immediate effect of revocation.
+- A session now **slides**: every authenticated request moves `identity_session.expires_at` to "now + 24 hours" (written at most once in 10 minutes). A day without a request ends it; the next visit asks for the login, the password and the confirmation in Telegram again.
+- An absolute cap stays: 30 days after the sign-in the session ends however actively it was used (`identity_session_max_lifetime`, migration `identity.0008`).
+- The cookie is set for those 30 days; it carries only the random token, and whether the session behind it is alive is decided by the server on every request. Logging out, a password change, deactivation, deletion and Telegram re-binding end sessions at once, as before.
+- "Device" means the browser that holds the cookie. Nothing else about the device is stored or compared; another browser or a cleared cookie signs in anew.
+- Risk accepted with this decision: a stolen session cookie stays usable for as long as the thief keeps using it, up to 30 days, instead of at most 12 hours. The cookie remains HttpOnly, Secure, SameSite=Lax with the `__Host-` prefix.
+
+PROVISIONAL (see `OPEN_QUESTIONS.md`): the 30-day absolute cap (the owner named only the day of inactivity); no screen listing one's signed-in devices.
 
 ### 2026-12-03 — D056: projects without a main department (owner's decision)
 

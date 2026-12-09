@@ -135,7 +135,9 @@ class LoginCompleteView(APIView):
             cookies.set_session(
                 response,
                 session_key=progress.session_key,
-                expires_at=progress.session.expires_at,
+                # The cookie outlives a single day: the server decides, on every
+                # request, whether the session behind it is still alive (D057).
+                expires_at=progress.session.created_at + sessions.SESSION_ABSOLUTE_LIFETIME,
             )
         if progress.state is not auth.LoginState.PENDING:
             cookies.clear_attempt(response)

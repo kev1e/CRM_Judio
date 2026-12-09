@@ -152,7 +152,9 @@ def test_complete_reports_pending_then_opens_the_session(
     assert session_cookie["secure"] is True
     assert session_cookie["samesite"] == "Lax"
     assert session_cookie["path"] == "/"
-    assert 12 * 3600 - 10 <= int(session_cookie["max-age"]) <= 12 * 3600
+    # D057: the cookie lives as long as a session may at most; the server decides.
+    month = 30 * 24 * 3600
+    assert month - 10 <= int(session_cookie["max-age"]) <= month
     assert session_cookie.value not in done.content.decode()
     # The attempt cookie is removed once the attempt is over.
     assert cookie(done, ATTEMPT_COOKIE).value == ""
@@ -250,10 +252,10 @@ def test_deactivation_cuts_the_open_session(client: APIClient, employee: Employe
     assert client.get("/api/v1/auth/me").status_code == 401
 
 
-def test_session_is_refused_after_twelve_hours(client: APIClient, employee: Employee) -> None:
+def test_session_is_refused_after_a_day_without_use(client: APIClient, employee: Employee) -> None:
     sign_in(client, employee)
     session = Session.objects.get()
-    shift = timedelta(hours=12, seconds=1)
+    shift = timedelta(hours=24, seconds=1)
     Session.objects.filter(pk=session.pk).update(
         created_at=session.created_at - shift, expires_at=session.expires_at - shift
     )

@@ -289,9 +289,10 @@ class LoginChallenge(models.Model):
 class Session(models.Model):
     """An authenticated web session (Q13).
 
-    The browser holds a random token; only its SHA-256 is stored. A session lasts
-    at most 12 hours from issuance and is never prolonged. It is checked against
-    this table on every request, so revocation and deactivation apply at once.
+    The browser holds a random token; only its SHA-256 is stored. A session ends
+    after a day without use and at most 30 days after the sign-in (D057, which
+    replaced the 12 hours of Q13). It is checked against this table on every
+    request, so revocation and deactivation apply at once.
     """
 
     id = models.UUIDField(primary_key=True, default=new_id, editable=False)
@@ -319,10 +320,10 @@ class Session(models.Model):
         db_table = "identity_session"
         indexes = [models.Index(fields=["user", "revoked_at"], name="identity_session_user_idx")]
         constraints = [
-            # Q13: absolute maximum of 12 hours.
+            # D057: absolute maximum of 30 days, however much the session is used.
             models.CheckConstraint(
                 condition=Q(expires_at__gt=models.F("created_at"))
-                & Q(expires_at__lte=models.F("created_at") + timedelta(hours=12)),
+                & Q(expires_at__lte=models.F("created_at") + timedelta(days=30)),
                 name="identity_session_max_lifetime",
             ),
             models.CheckConstraint(
