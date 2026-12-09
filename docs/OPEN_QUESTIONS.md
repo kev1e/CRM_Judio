@@ -90,6 +90,9 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D060: how a table is shown | A link that opens Google Sheets in a new tab; the spreadsheet is not embedded in the CRM | Owner's confirmation |
+| D060: who sees which table | Every manager, the head and the administrator see all tables; no division by department | Owner's confirmation |
+| D060: changing and removing | No renaming; one removes what one added, the administrator removes any | Owner's confirmation |
 | D058: a task set to oneself | Its author-and-assignee also sets the priority, edits the checklist, removes files, archives and reopens it; cannot change the assignee or the project, cannot delete it | Owner's confirmation |
 | D059: moving several tasks | Only on «Мои задачи» and «Все задачи»; each task obeys the usual rules, the ones that cannot move are counted and left | Owner's confirmation |
 | D059: filter of the finished column | By department and project, not remembered between visits; other columns have none | Owner's confirmation |

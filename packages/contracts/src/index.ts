@@ -31,6 +31,7 @@ export const API_PATHS = {
   bonuses: "/api/v1/bonuses",
   bonusViewers: "/api/v1/bonuses/viewers",
   daysOff: "/api/v1/days-off",
+  sheets: "/api/v1/sheets",
   daysOffSubstitute: "/api/v1/days-off/substitute",
   taskStatuses: "/api/v1/task-statuses",
   taskDepartments: "/api/v1/task-departments",
