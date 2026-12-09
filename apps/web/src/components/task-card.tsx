@@ -24,7 +24,13 @@ export function TaskCardView({
   onOpen,
   now,
   showProject = true,
+  selected,
+  onToggle,
 }: {
+  /** In the "choose several" mode: whether this card is chosen… */
+  selected?: boolean;
+  /** …and what a click does instead of opening the task. */
+  onToggle?: (taskId: string) => void;
   card: Card;
   onOpen: (taskId: string) => void;
   now: Date;
@@ -42,14 +48,25 @@ export function TaskCardView({
   return (
     <button
       type="button"
-      onClick={() => onOpen(card.id)}
-      className="theme flex w-full flex-col gap-2.5 rounded-xl bg-card p-3 text-left text-sm shadow-(--shadow-card) transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      onClick={() => (onToggle ? onToggle(card.id) : onOpen(card.id))}
+      role={onToggle ? "checkbox" : undefined}
+      aria-checked={onToggle ? Boolean(selected) : undefined}
+      className={`theme flex w-full flex-col gap-2.5 rounded-xl bg-card p-3 text-left text-sm shadow-(--shadow-card) transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${selected ? "outline-2 outline-primary" : ""}`}
     >
       <span className="flex items-start gap-2">
-        <Icon
-          name={done ? "check" : "circle"}
-          className={`mt-0.5 size-[18px] ${done ? "text-success" : "text-muted-foreground"}`}
-        />
+        {onToggle ? (
+          <span
+            aria-hidden="true"
+            className={`mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded border text-xs ${selected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground"}`}
+          >
+            {selected ? "✓" : ""}
+          </span>
+        ) : (
+          <Icon
+            name={done ? "check" : "circle"}
+            className={`mt-0.5 size-[18px] ${done ? "text-success" : "text-muted-foreground"}`}
+          />
+        )}
         <span className={`font-medium break-words ${done ? "text-muted-foreground" : ""}`}>
           {card.title}
         </span>

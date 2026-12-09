@@ -1189,3 +1189,64 @@ def test_employee_without_open_tasks_is_deactivated_without_a_manager(world: Wor
     assert world.vera.user is not None
 
     assert users.deactivate_user(actor=world.admin, user=world.vera.user) is True
+
+
+# --- D058: a task set to oneself is one's own to arrange ----------------------
+
+
+def test_author_arranges_a_task_set_to_themselves(world: World) -> None:
+    task = set_to(world, world.anna, world.anna)
+    can = policy.actions(world.anna, task)
+    assert can["task.update"]
+    assert can["task.priority"]
+    assert can["task.checkpoints.manage"]
+    assert can["task.attachment.delete"]
+    assert can["task.archive"]
+    # The assignee, the project and the trash stay the manager's.
+    assert not can["task.reassign"]
+    assert not can["task.project"]
+    assert not can["task.delete"]
+
+    services.update_content(actor=world.anna, task_id=task.pk, title="Своё", description="Текст")
+    services.change_priority(actor=world.anna, task_id=task.pk, priority="high")
+    point = services.add_checkpoint(actor=world.anna, task_id=task.pk, label="Пункт")
+    services.remove_checkpoint(actor=world.anna, task_id=task.pk, checkpoint_id=point.pk)
+    services.change_status(actor=world.anna, task_id=task.pk, status_id=status("В работе").pk)
+    services.change_status(actor=world.anna, task_id=task.pk, status_id=status("Готово").pk)
+    reopened = services.reopen_task(actor=world.anna, task_id=task.pk)
+    assert reopened.completed_at is None
+    assert Task.objects.get(pk=task.pk).priority == "high"
+    with pytest.raises(PermissionDeniedError):
+        services.reassign(actor=world.anna, task_id=task.pk, assignee_id=uid(world.boris))
+    with pytest.raises(PermissionDeniedError):
+        services.trash_task(actor=world.anna, task_id=task.pk)
+
+
+def test_only_a_task_set_to_oneself_is_arranged_that_way(world: World) -> None:
+    from_manager = make_task(world)  # Olga → Anna
+    to_colleague = set_to(world, world.anna, world.boris)
+    for task, who in (
+        (from_manager, world.anna),
+        (to_colleague, world.anna),
+        (to_colleague, world.boris),
+    ):
+        can = policy.actions(who, task)
+        assert not can["task.priority"]
+        assert not can["task.checkpoints.manage"]
+        assert not can["task.archive"]
+        with pytest.raises(PermissionDeniedError):
+            services.change_priority(actor=who, task_id=task.pk, priority="high")
+
+    # Handed to somebody else by the manager, a personal task stops being one.
+    own = set_to(world, world.anna, world.anna)
+    services.reassign(actor=world.olga, task_id=own.pk, assignee_id=uid(world.boris))
+    own.refresh_from_db()
+    assert not policy.allowed(world.anna, "task.priority", own)
+    assert not policy.allowed(world.boris, "task.priority", own)
+
+    # A deactivated account arranges nothing.
+    mine = set_to(world, world.boris, world.boris)
+    users.deactivate_user(actor=world.admin, user=User.objects.get(pk=uid(world.boris)))
+    gone = Actor.for_user(User.objects.get(pk=uid(world.boris)))
+    mine.refresh_from_db()
+    assert not policy.allowed(gone, "task.priority", mine)

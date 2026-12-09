@@ -803,4 +803,95 @@ describe("TaskBoard", () => {
 
     expect(screen.queryByRole("button", { name: "Новая задача" })).toBeNull();
   });
+
+  it("moves several chosen tasks to another status at once", async () => {
+    const user = userEvent.setup();
+    const posted: string[] = [];
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input);
+      if (init?.method === "POST") {
+        posted.push(url);
+        // The second task is refused by the server.
+        return Promise.resolve(
+          url.includes("t-2")
+            ? Response.json({ error: { code: "permission_denied", message: "x" } }, { status: 403 })
+            : Response.json({}),
+        );
+      }
+      return Promise.resolve(Response.json({ results: [] }));
+    });
+    renderWithIntl(
+      <TaskBoard
+        view="mine"
+        statuses={statuses}
+        initialCards={[
+          card(),
+          card({ id: "t-2", title: "Позвонить клиенту" }),
+          card({ id: "t-3", title: "Не трогать" }),
+          // From "Готово" nothing moves: counted as not moved, not sent.
+          card({ id: "t-4", title: "Уже готово", status_id: "done", is_completed: true }),
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Выбрать несколько" }));
+    // A click chooses the card instead of opening it.
+    await user.click(screen.getByRole("checkbox", { name: /Подготовить предложение/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Позвонить клиенту/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Уже готово/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Выбрано задач: 3")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Перенести в статус"), "В работе");
+    await user.click(screen.getByRole("button", { name: "Перенести" }));
+
+    expect(
+      await screen.findByText(/Перенесено задач: 1\. Не удалось перенести: 2/),
+    ).toBeInTheDocument();
+    expect(posted).toEqual(["/api/v1/tasks/t-1/transitions", "/api/v1/tasks/t-2/transitions"]);
+    // The mode is over.
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("narrows the finished column to a department and a project", async () => {
+    const user = userEvent.setup();
+    const finished = { status_id: "done", is_completed: true };
+    renderWithIntl(
+      <TaskBoard
+        view="all"
+        statuses={statuses}
+        initialCards={[
+          card({ ...finished, id: "t-1", title: "Отчёт продаж" }),
+          card({
+            ...finished,
+            id: "t-2",
+            title: "Макет сайта",
+            department: { id: "d2", name: "Дизайн" },
+            project: { id: "p", name: "Новый сайт" },
+          }),
+          card({ ...finished, id: "t-3", title: "Счёт", project: { id: "p", name: "Новый сайт" } }),
+          card({ id: "t-4", title: "В очереди" }),
+        ]}
+      />,
+    );
+    const column = within(screen.getByRole("region", { name: /Готово/ }));
+    // Only the finished column has the filter.
+    expect(screen.getAllByLabelText("Фильтр по отделу")).toHaveLength(1);
+
+    await user.selectOptions(column.getByLabelText("Фильтр по отделу"), "Продажи");
+    expect(column.getByText("Отчёт продаж")).toBeInTheDocument();
+    expect(column.getByText("Счёт")).toBeInTheDocument();
+    expect(column.queryByText("Макет сайта")).toBeNull();
+
+    await user.selectOptions(column.getByLabelText("Фильтр по проекту"), "Новый сайт");
+    expect(column.queryByText("Отчёт продаж")).toBeNull();
+    expect(column.getByText("Счёт")).toBeInTheDocument();
+
+    await user.selectOptions(column.getByLabelText("Фильтр по проекту"), "Без проекта");
+    expect(column.getByText("Отчёт продаж")).toBeInTheDocument();
+    await user.selectOptions(column.getByLabelText("Фильтр по отделу"), "Дизайн");
+    expect(column.getByText("По этому фильтру задач нет.")).toBeInTheDocument();
+    // Other columns are untouched.
+    expect(screen.getByText("В очереди")).toBeInTheDocument();
+  });
 });

@@ -170,6 +170,7 @@ Permission catalogue so far (codes are added together with the feature that chec
 | `role.assign` | company | **No** — administrator only |
 | `audit.read` | managed departments, company | Yes (Q14: a superuser needs this separate grant) |
 | `task.create` | own, managed departments, company | Yes. Baseline `own` for every employee (D050): no department named — to the own circle (oneself, own departments, the head of the company; for a department manager also the managers of other departments) or, through a shared project, to its participants. D037: the department manager names a managed department; company-wide (head of the company, administrator) — any department and any assignee |
+| — a task set to oneself (D058) | — | No role needed: the person who is both author and assignee also holds `task.priority`, `task.checkpoints.manage`, `task.attachment.delete`, `task.archive` on that task |
 | `task.comment.delete` | managed departments, company | Yes. D038: held by the department manager; the comment's author alone cannot delete |
 | — (submitting a request by a template) | — | Not a separate permission: `task.create` in the department **and** the template being available in that department (Q21, D040). The answers of a request are read with `task.read` of that task and with nothing else |
 | `template.manage` | company | **No** — administrator only (Q21). Create, edit, publish, retire request templates and choose their departments. Shows no request and no task |
