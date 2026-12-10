@@ -1812,6 +1812,57 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/sales-stats:
+    get:
+      operationId: sales_dashboard
+      parameters:
+      - in: query
+        name: buyer
+        schema:
+          type: string
+        description: Only this buyer.
+      - in: query
+        name: channel
+        schema:
+          type: string
+        description: Only this channel.
+      tags:
+      - sales
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesDashboard'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/sales-stats/refresh:
+    post:
+      operationId: sales_refresh
+      tags:
+      - sales
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesSync'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/sheets:
     get:
       operationId: sheets_list
@@ -3574,6 +3625,22 @@ components:
             $ref: '#/components/schemas/BonusViewer'
       required:
       - results
+    BuyerLine:
+      type: object
+      properties:
+        name:
+          type: string
+        amount:
+          type: integer
+        count:
+          type: integer
+        debt:
+          type: integer
+      required:
+      - amount
+      - count
+      - debt
+      - name
     Candidate:
       type: object
       properties:
@@ -3877,6 +3944,24 @@ components:
       - me
       - month
       - today
+    Debtor:
+      type: object
+      properties:
+        name:
+          type: string
+        amount:
+          type: integer
+        count:
+          type: integer
+        oldest:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - amount
+      - count
+      - name
+      - oldest
     DeclineRequest:
       type: object
       properties:
@@ -4732,6 +4817,107 @@ components:
           description: 'JSON: see RequestPayload.'
       required:
       - payload
+    SalesDashboard:
+      type: object
+      properties:
+        sync:
+          $ref: '#/components/schemas/SalesSync'
+        channels:
+          type: array
+          items:
+            type: string
+        buyers:
+          type: array
+          items:
+            type: string
+        channel:
+          type: string
+        buyer:
+          type: string
+        debt_total:
+          type: integer
+        debt_count:
+          type: integer
+        debtors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Debtor'
+        debt_other:
+          type: integer
+        month:
+          type: string
+          format: date
+        month_total:
+          type: integer
+        month_paid:
+          type: integer
+        month_debt:
+          type: integer
+        month_count:
+          type: integer
+        month_last_year:
+          type: integer
+        months:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesMonth'
+        top_buyers:
+          type: array
+          items:
+            $ref: '#/components/schemas/BuyerLine'
+      required:
+      - buyer
+      - buyers
+      - channel
+      - channels
+      - debt_count
+      - debt_other
+      - debt_total
+      - debtors
+      - month
+      - month_count
+      - month_debt
+      - month_last_year
+      - month_paid
+      - month_total
+      - months
+      - sync
+      - top_buyers
+    SalesMonth:
+      type: object
+      properties:
+        month:
+          type: string
+          format: date
+        total:
+          type: integer
+        last_year:
+          type: integer
+      required:
+      - last_year
+      - month
+      - total
+    SalesSync:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        synced_at:
+          type: string
+          format: date-time
+          nullable: true
+        error:
+          type: string
+        rows:
+          type: integer
+        skipped:
+          type: integer
+      required:
+      - configured
+      - error
+      - rows
+      - skipped
+      - synced_at
     SessionInfo:
       type: object
       properties:

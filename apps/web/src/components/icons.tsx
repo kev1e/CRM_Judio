@@ -48,6 +48,12 @@ const PATHS = {
       <path d="M4 9.5h16M4 14.5h16M10 9.5v10" />
     </>
   ),
+  sales: (
+    <>
+      <path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z" />
+      <path d="M15 3.9A8.5 8.5 0 0 1 20.1 9H15z" />
+    </>
+  ),
   statistics: <path d="M4.5 19.5h15M7.5 16.5v-5M12 16.5v-9M16.5 16.5v-3" strokeWidth="2.2" />,
   users: (
     <>

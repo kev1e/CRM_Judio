@@ -35,6 +35,11 @@ x-backend: &backend
     FILE_STORAGE_S3_BUCKET: ${FILE_STORAGE_S3_BUCKET:-}
     FILE_STORAGE_S3_ACCESS_KEY_ID: ${FILE_STORAGE_S3_ACCESS_KEY_ID:-}
     FILE_STORAGE_S3_SECRET_ACCESS_KEY: ${FILE_STORAGE_S3_SECRET_ACCESS_KEY:-}
+    # «Продажи и долги» (D062): the Google spreadsheet and the key of the service
+    # account that reads it. Both empty: the screen says the source is not set up.
+    SALES_SPREADSHEET_ID: ${SALES_SPREADSHEET_ID:-}
+    SALES_SHEET_NAME: ${SALES_SHEET_NAME:-Продажи}
+    GOOGLE_SERVICE_ACCOUNT_KEY: ${GOOGLE_SERVICE_ACCOUNT_KEY:-}
   networks: [internal]
   read_only: true
   tmpfs: [/tmp]

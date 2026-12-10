@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D062 | **«Продажи и долги»**: a dashboard of the company's sales spreadsheet (debt by buyer, the month's sales, months against a year before, buyers) for department managers, the head of the company and the administrator; the CRM reads the sheet with a Google service account | APPROVED (2026-12-10, owner); details PROVISIONAL |
 | D061 | **The task screens are filtered by assignee**: a list above the board shows the tasks of one person | APPROVED (2026-12-10, owner) |
 | D060 | **Section «Таблицы»**: named links to Google spreadsheets for department managers, the head of the company and the administrator; the same people add tables | APPROVED (2026-12-09, owner); details PROVISIONAL |
 | D059 | **The board: several tasks are moved to another status at once, and the finished column is filtered by department and project** | APPROVED (2026-12-09, owner) |
@@ -418,6 +419,22 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-10 — D062: «Продажи и долги» (owner's request)
+
+The owner asked for a dashboard "like Yandex DataLens" over the company's sales spreadsheet: the debt by counterparty and in total (a pie), what was earned in the current month, the months as bars with a comparison to the year before and a filter by channel, sales by a particular counterparty, and — later — expenses and the financial result.
+
+Answers of the owner (2026-12-10): the CRM reads the spreadsheet itself with a **Google service account**; "earned in a month" is **every sale dated in the month, paid or not**; the screen is seen by **the same people as «Таблицы»** (department managers, the head, the administrator); **expenses are postponed** until there is a source for them.
+
+As built:
+
+- **Source.** The spreadsheet stays the source of truth. The worker copies its sales tab every 10 minutes (`sales.sync`) into `sales_sale`, replacing the whole copy; a person may ask for a fresh copy (not more often than once a minute, audited as `sales.refreshed`). A failed reading keeps the previous copy and shows the reason. Nothing is edited in the CRM.
+- **What is read.** Only the columns «Канал», «Дата», «Сумма, ₽», «Статус», «Покупатель», found by their headings. A sale is a debt when its status is «ДОЛГ» and paid when «ОПЛАЧЕНО». Lines without a date, an amount or a channel are skipped and counted on the screen.
+- **Access to Google.** A service account with the read-only spreadsheets scope; its key is a secret in the environment (`GOOGLE_SERVICE_ACCOUNT_KEY`), the spreadsheet is named by `SALES_SPREADSHEET_ID`. The spreadsheet's address is not in the code. New dependencies: `google-auth`, `requests`.
+- **Right.** `sales.read`: `department_manager` (managed departments), `company_head` and the administrator (company). The figures are of the whole company — a manager sees all of them, not a department's share.
+- **Screen** `/sales`: two lists (channel, buyer) narrow every block; the month's total with the paid part, the debt part and the same month a year before; the total debt; a ring of the five largest debtors and "the rest"; 12 months of bars beside the same months a year before (also as a table); the 15 largest buyers of the 12 months. Charts are drawn by the CRM itself (SVG), no chart library.
+
+PROVISIONAL (in `OPEN_QUESTIONS.md`): the 10-minute pace; five debtors in the ring and fifteen buyers in the table; a manager sees the whole company's figures; the month is counted by Moscow time (`NOTIFICATION_TIME_ZONE`). Not built: expenses and the financial result.
 
 ### 2026-12-10 — D061: the filter by assignee (owner's request)
 

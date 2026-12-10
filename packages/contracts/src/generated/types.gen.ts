@@ -87,6 +87,13 @@ export type BonusViewerList = {
     results: Array<BonusViewer>;
 };
 
+export type BuyerLine = {
+    name: string;
+    amount: number;
+    count: number;
+    debt: number;
+};
+
 export type Candidate = {
     id: string;
     name: string;
@@ -212,6 +219,13 @@ export type DayOffTable = {
     today: string;
     me: string;
     groups: Array<DayOffGroup>;
+};
+
+export type Debtor = {
+    name: string;
+    amount: number;
+    count: number;
+    oldest: string | null;
 };
 
 export type DeclineRequest = {
@@ -635,6 +649,40 @@ export type RequestSubmitRequest = {
      * JSON: see RequestPayload.
      */
     payload: string;
+};
+
+export type SalesDashboard = {
+    sync: SalesSync;
+    channels: Array<string>;
+    buyers: Array<string>;
+    channel: string;
+    buyer: string;
+    debt_total: number;
+    debt_count: number;
+    debtors: Array<Debtor>;
+    debt_other: number;
+    month: string;
+    month_total: number;
+    month_paid: number;
+    month_debt: number;
+    month_count: number;
+    month_last_year: number;
+    months: Array<SalesMonth>;
+    top_buyers: Array<BuyerLine>;
+};
+
+export type SalesMonth = {
+    month: string;
+    total: number;
+    last_year: number;
+};
+
+export type SalesSync = {
+    configured: boolean;
+    synced_at: string | null;
+    error: string;
+    rows: number;
+    skipped: number;
 };
 
 export type SessionInfo = {
@@ -2129,6 +2177,53 @@ export type RequestsSubmitResponses = {
 };
 
 export type RequestsSubmitResponse = RequestsSubmitResponses[keyof RequestsSubmitResponses];
+
+export type SalesDashboardData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only this buyer.
+         */
+        buyer?: string;
+        /**
+         * Only this channel.
+         */
+        channel?: string;
+    };
+    url: '/api/v1/sales-stats';
+};
+
+export type SalesDashboardErrors = {
+    403: Error;
+};
+
+export type SalesDashboardError = SalesDashboardErrors[keyof SalesDashboardErrors];
+
+export type SalesDashboardResponses = {
+    200: SalesDashboard;
+};
+
+export type SalesDashboardResponse = SalesDashboardResponses[keyof SalesDashboardResponses];
+
+export type SalesRefreshData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales-stats/refresh';
+};
+
+export type SalesRefreshErrors = {
+    403: Error;
+};
+
+export type SalesRefreshError = SalesRefreshErrors[keyof SalesRefreshErrors];
+
+export type SalesRefreshResponses = {
+    200: SalesSync;
+};
+
+export type SalesRefreshResponse = SalesRefreshResponses[keyof SalesRefreshResponses];
 
 export type SheetsListData = {
     body?: never;

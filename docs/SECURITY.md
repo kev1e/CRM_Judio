@@ -198,3 +198,12 @@ Not built: Mini App with `initData` validation, webhook secret, update de-duplic
 ## Implementation status (S6) — `/task` in the bot
 
 Same safeguards as the request dialogue: identity from the numeric Telegram ID on every step, private chat only, per-dialogue nonce on buttons, range-checked choices, `create_task` as the only authority (D037), one answer for everybody who may not create tasks. One dialogue creates at most one task: the state is cleared before creating and updates of a chat are processed sequentially. Note: this sequencing is per bot process — running several bot processes would need a shared lock.
+
+## Implementation status (D062) — reading the Google spreadsheet
+
+- The CRM calls one external service besides Telegram and S3: the Google Sheets API, read-only (`spreadsheets.readonly`), from the worker and — on a person's request — from the API process.
+- The service account's key is a secret of the same class as the bot token: only in the environment (`GOOGLE_SERVICE_ACCOUNT_KEY`, base64 of the JSON key), never in the repository, the database, logs or API answers. The account should be given "Viewer" access to that one spreadsheet and nothing else.
+- Nothing from the CRM is sent to Google except the spreadsheet's id and the tab's name.
+- Cells are treated as untrusted text: only five columns are read, texts are cut to the column sizes, amounts and dates are parsed strictly; the screen renders them as text.
+- The copy holds the company's commercial data (buyers, amounts, debts). It is shown only with `sales.read`; an ordinary employee gets 403 from the API and no page.
+- A person's request for a fresh copy is limited to one reading a minute and audited.
