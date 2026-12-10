@@ -136,6 +136,11 @@ _ALL = (
         _DEPARTMENT_OR_COMPANY,
     ),
     PermissionDef(
+        "sales.read",
+        "See «Продажи и долги»: the figures of the company's sales spreadsheet (D062).",
+        _DEPARTMENT_OR_COMPANY,
+    ),
+    PermissionDef(
         "structure.read",
         "See the company structure: every open department with its managers and employees.",
         _COMPANY_ONLY,
@@ -227,6 +232,7 @@ DEPARTMENT_MANAGER_GRANTS: dict[str, Scope] = dict.fromkeys(
         "dayoff.manage",
         "sheet.read",
         "sheet.manage",
+        "sales.read",
         *(p.code for p in _TASK),
     ),
     Scope.MANAGED_DEPARTMENTS,
@@ -287,6 +293,8 @@ COMPANY_HEAD_GRANTS: dict[str, Scope] = dict.fromkeys(
         # D060: the «Таблицы» section — reading it and adding tables to it.
         "sheet.read",
         "sheet.manage",
+        # D062: the sales and debts dashboard.
+        "sales.read",
         # D050: sets a task for any department and to anybody. Still changes
         # nothing in the tasks of others.
         "task.create",

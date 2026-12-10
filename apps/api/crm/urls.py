@@ -14,6 +14,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/", include("crm.bonuses.api.urls")),
     path("api/v1/", include("crm.daysoff.api.urls")),
     path("api/v1/", include("crm.sheets.api.urls")),
+    path("api/v1/", include("crm.sales.api.urls")),
 ]
 
 if settings.API_SCHEMA_ENABLED:

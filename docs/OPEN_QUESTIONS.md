@@ -90,6 +90,11 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D062: expenses and the financial result | Not built: the spreadsheet has no expenses. Waiting for a source (another spreadsheet or entry in the CRM) | Owner's decision |
+| D062: how often the sheet is read | Every 10 minutes, plus a button; the whole copy is replaced | Owner's confirmation |
+| D062: what a manager sees | The whole company's sales and debts, not only a department's | Owner's confirmation |
+| D062: sizes of the blocks | Five largest debtors in the ring (others as «Остальные»), fifteen buyers in the table, 12 months of bars | Owner's confirmation |
+| D062: which statuses count | «ДОЛГ» is a debt, «ОПЛАЧЕНО» is paid; a sale with any other status counts in the totals only | Owner's confirmation |
 | D061: the filter by assignee | Filters by the assignee only (not by the author); the choice is reset when the page is opened again | Owner's confirmation |
 | D060: how a table is shown | A link that opens Google Sheets in a new tab; the spreadsheet is not embedded in the CRM | Owner's confirmation |
 | D060: who sees which table | Every manager, the head and the administrator see all tables; no division by department | Owner's confirmation |

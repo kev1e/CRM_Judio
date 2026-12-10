@@ -46,6 +46,8 @@ def test_schema_contains_only_own_tables() -> None:
         "request_templates_submission",
         "request_templates_template",
         "request_templates_version",
+        "sales_sale",
+        "sales_sync",
         "sheets_sheet",
         "system_heartbeat",
         "tasks_attachment",

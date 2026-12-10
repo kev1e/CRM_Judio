@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "crm.bonuses",
     "crm.daysoff",
     "crm.sheets",
+    "crm.sales",
 ]
 
 AUTH_USER_MODEL = "identity.User"
@@ -168,6 +169,8 @@ CELERY_BEAT_SCHEDULE = {
     "archive-completed-tasks": {"task": "tasks.archive_completed", "schedule": 60 * 60},
     # Asked every 10 minutes; it sends only in the morning window, once a day.
     "morning-digest": {"task": "notifications.morning_digest", "schedule": 10 * 60},
+    # D062: the sales sheet is copied into the CRM.
+    "sales-sync": {"task": "sales.sync", "schedule": 10 * 60},
 }
 
 # PROVISIONAL: dates in Telegram messages are shown in this zone until every
@@ -287,3 +290,13 @@ except ValueError as error:
     ) from error
 if not frozenset(range(1, 8)) >= MORNING_DIGEST_WEEKDAYS:
     raise ImproperlyConfigured("MORNING_DIGEST_WEEKDAYS takes numbers from 1 to 7.")
+
+# --- Sales and debts (D062) ---------------------------------------------------
+# The Google spreadsheet whose sales sheet the dashboard shows, and the key of
+# the Google service account that reads it (the JSON key file, base64-encoded).
+# The key is a secret: it lives only in the environment. Both empty: the screen
+# says the source is not set up and the worker reads nothing.
+SALES_SPREADSHEET_ID: str = env.str("SALES_SPREADSHEET_ID", default="")
+SALES_SHEET_NAME: str = env.str("SALES_SHEET_NAME", default="Продажи")
+GOOGLE_SERVICE_ACCOUNT_KEY: str = env.str("GOOGLE_SERVICE_ACCOUNT_KEY", default="")
+SALES_GATEWAY: str = env.str("SALES_GATEWAY", default="crm.sales.gateway.GoogleSheetsGateway")
