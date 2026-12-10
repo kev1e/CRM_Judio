@@ -183,6 +183,12 @@ export function TaskBoard({
   const [doneDepartment, setDoneDepartment] = useState(ANY);
   const [doneProject, setDoneProject] = useState(ANY);
   const canSelect = view === "mine" || view === "all";
+  // D061: the whole screen narrowed to the tasks of one assignee.
+  const [onlyAssignee, setOnlyAssignee] = useState(ANY);
+  const people = uniqueNamed(cards.map((card) => card.assignee));
+  const assigneeFilter = people.some((one) => one.id === onlyAssignee) ? onlyAssignee : ANY;
+  const shown =
+    assigneeFilter === ANY ? cards : cards.filter((card) => card.assignee.id === assigneeFilter);
 
   function toggleSelected(taskId: string) {
     setSelected((current) => {
@@ -325,9 +331,24 @@ export function TaskBoard({
     <div className="flex min-h-dvh flex-col gap-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t(`titles.${view}`)}</h1>
-        {isBoard && (canCreate || canSelect) ? (
+        {people.length > 1 || (isBoard && (canCreate || canSelect)) ? (
           <div className="flex flex-wrap gap-2">
-            {canSelect && cards.length > 0 ? (
+            {people.length > 1 ? (
+              <select
+                aria-label={t("filterAssignee")}
+                value={assigneeFilter}
+                onChange={(event) => setOnlyAssignee(event.target.value)}
+                className="theme h-10 max-w-60 rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <option value={ANY}>{t("allAssignees")}</option>
+                {people.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {one.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {isBoard && canSelect && cards.length > 0 ? (
               <button
                 type="button"
                 aria-pressed={selecting}
@@ -337,7 +358,7 @@ export function TaskBoard({
                 {t(selecting ? "selectCancel" : "selectSeveral")}
               </button>
             ) : null}
-            {canCreate && canChooseDepartment ? (
+            {isBoard && canCreate && canChooseDepartment ? (
               <button
                 type="button"
                 onClick={() => setRequesting(true)}
@@ -346,7 +367,7 @@ export function TaskBoard({
                 {t("newRequest")}
               </button>
             ) : null}
-            {canCreate ? (
+            {isBoard && canCreate ? (
               <button
                 type="button"
                 onClick={() => setCreating(true)}
@@ -436,7 +457,7 @@ export function TaskBoard({
             >
               <div className="quiet-scroll flex flex-1 items-start gap-3 overflow-x-auto pb-3">
                 {statuses.map((status) => {
-                  const everyCard = cards.filter((card) => card.status_id === status.id);
+                  const everyCard = shown.filter((card) => card.status_id === status.id);
                   // D059: the finished column can be narrowed to a department and a project.
                   const filterable = status.category === "completed" && everyCard.length > 0;
                   const departments = filterable
@@ -605,7 +626,7 @@ export function TaskBoard({
         <p className="text-muted-foreground">{t("emptyList")}</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {cards.map((card) => (
+          {shown.map((card) => (
             <li key={card.id}>
               <TaskCardView card={card} onOpen={setOpenId} now={now} />
             </li>
