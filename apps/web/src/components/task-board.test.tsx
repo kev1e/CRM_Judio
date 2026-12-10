@@ -894,4 +894,39 @@ describe("TaskBoard", () => {
     // Other columns are untouched.
     expect(screen.getByText("В очереди")).toBeInTheDocument();
   });
+
+  it("narrows the whole board to one assignee (D061)", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(
+      <TaskBoard
+        view="all"
+        statuses={statuses}
+        initialCards={[
+          card({ id: "t-1", title: "Отчёт продаж", assignee: { id: "u1", name: "Никита" } }),
+          card({ id: "t-2", title: "Макет сайта", assignee: { id: "u2", name: "Кирилл" } }),
+          card({
+            id: "t-3",
+            title: "Счёт",
+            status_id: "done",
+            is_completed: true,
+            assignee: { id: "u1", name: "Никита" },
+          }),
+        ]}
+      />,
+    );
+    await user.selectOptions(screen.getByLabelText("Фильтр по исполнителю"), "Никита");
+    expect(screen.getByText("Отчёт продаж")).toBeInTheDocument();
+    expect(screen.getByText("Счёт")).toBeInTheDocument();
+    expect(screen.queryByText("Макет сайта")).toBeNull();
+
+    await user.selectOptions(screen.getByLabelText("Фильтр по исполнителю"), "Все исполнители");
+    expect(screen.getByText("Макет сайта")).toBeInTheDocument();
+  });
+
+  it("offers no assignee filter when every task has the same assignee", () => {
+    renderWithIntl(
+      <TaskBoard view="mine" statuses={statuses} initialCards={[card({ id: "t-1" })]} />,
+    );
+    expect(screen.queryByLabelText("Фильтр по исполнителю")).toBeNull();
+  });
 });

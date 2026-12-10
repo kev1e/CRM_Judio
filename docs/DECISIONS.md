@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D061 | **The task screens are filtered by assignee**: a list above the board shows the tasks of one person | APPROVED (2026-12-10, owner) |
 | D060 | **Section «Таблицы»**: named links to Google spreadsheets for department managers, the head of the company and the administrator; the same people add tables | APPROVED (2026-12-09, owner); details PROVISIONAL |
 | D059 | **The board: several tasks are moved to another status at once, and the finished column is filtered by department and project** | APPROVED (2026-12-09, owner) |
 | D058 | **A task somebody set to themselves is theirs to arrange**: besides the assignee's rights, its author-and-assignee sets the priority, edits the checklist, removes files, archives and reopens it | APPROVED (2026-12-09, owner); the exact set PROVISIONAL |
@@ -417,6 +418,10 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-10 — D061: the filter by assignee (owner's request)
+
+Above every task screen there is a list «Все исполнители» with the people whose tasks are on that screen; choosing one leaves only that person's tasks in every column (and in the lists of the non-board screens). The list appears only when the screen holds tasks of more than one assignee. It only hides cards on the screen: no new API, no new right, and what the viewer may see is still decided by the server. The choice is not remembered between visits (PROVISIONAL).
 
 ### 2026-12-09 — D060: the «Таблицы» section (owner's request)
 
