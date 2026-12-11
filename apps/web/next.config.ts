@@ -17,6 +17,13 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   transpilePackages: ["@crm/contracts"],
   poweredByHeader: false,
+  experimental: {
+    // D066 (owner's decision): a screen opened less than 15 seconds ago is shown
+    // again from the browser's memory, without asking the server. The price,
+    // accepted by the owner: for those seconds it may be out of date, and a
+    // screen already opened stays visible after access was taken away.
+    staleTimes: { dynamic: 15 },
+  },
   reactStrictMode: true,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

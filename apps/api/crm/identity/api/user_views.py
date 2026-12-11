@@ -1,6 +1,8 @@
+from collections.abc import Iterable
 from typing import Any, cast
 from uuid import UUID
 
+from django.db.models import Prefetch
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -20,6 +22,7 @@ from crm.identity.api.serializers import (
     UserUpdateRequestSerializer,
 )
 from crm.identity.models import User
+from crm.organization.models import DepartmentManager, DepartmentMembership
 
 # Every view here needs a session (the API default); what the signed-in user may
 # do is decided by the domain services, never by the view.
@@ -45,10 +48,20 @@ def _user_body(user: User) -> dict[str, Any]:
 
 
 def _departments_of(user: User) -> list[dict[str, Any]]:
-    managed = set(user.managed_departments.values_list("department_id", flat=True))
-    memberships = user.department_memberships.select_related("department").order_by(
-        "-is_primary", "department__name"
-    )
+    # The list of employees reads these for everybody at once (`_listed`); a
+    # single account is asked directly.
+    listed = "department_memberships" in getattr(user, "_prefetched_objects_cache", {})
+    if listed:
+        managed = {link.department_id for link in user.managed_departments.all()}
+        memberships: Iterable[DepartmentMembership] = sorted(
+            user.department_memberships.all(),
+            key=lambda m: (not m.is_primary, m.department.name),
+        )
+    else:
+        managed = set(user.managed_departments.values_list("department_id", flat=True))
+        memberships = user.department_memberships.select_related("department").order_by(
+            "-is_primary", "department__name"
+        )
     rows = [
         {
             "id": m.department_id,
@@ -60,7 +73,12 @@ def _departments_of(user: User) -> list[dict[str, Any]]:
     ]
     member_of = {row["id"] for row in rows}
     # Managing without belonging is possible: show those departments too.
-    for link in user.managed_departments.select_related("department").order_by("department__name"):
+    links: Iterable[DepartmentManager] = (
+        sorted(user.managed_departments.all(), key=lambda link: link.department.name)
+        if listed
+        else user.managed_departments.select_related("department").order_by("department__name")
+    )
+    for link in links:
         if link.department_id not in member_of:
             rows.append(
                 {
@@ -102,7 +120,17 @@ class UserCollectionView(APIView):
         tags=["users"],
     )
     def get(self, request: Request) -> Response:
-        accounts = users.list_users(actor=_actor(request))
+        # Departments of everybody in two queries instead of several per person.
+        accounts = users.list_users(actor=_actor(request)).prefetch_related(
+            Prefetch(
+                "managed_departments",
+                queryset=DepartmentManager.objects.select_related("department"),
+            ),
+            Prefetch(
+                "department_memberships",
+                queryset=DepartmentMembership.objects.select_related("department"),
+            ),
+        )
         return _no_store(Response({"results": [_user_body(user) for user in accounts]}))
 
     @extend_schema(

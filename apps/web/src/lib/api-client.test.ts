@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { callApi } from "./api-client";
+import { CHANGED_EVENT, callApi } from "./api-client";
 
 describe("callApi", () => {
   it("sends JSON to this origin with the session cookie and returns the body", async () => {
@@ -50,5 +50,26 @@ describe("callApi", () => {
       ok: false,
       code: "unavailable",
     });
+  });
+});
+
+describe("the change announcement", () => {
+  it("is made after a successful change and never after a read or a refusal", async () => {
+    const heard = vi.fn();
+    window.addEventListener(CHANGED_EVENT, heard);
+    const ok = () => Promise.resolve(Response.json({ id: 1 }));
+    const refused = () =>
+      Promise.resolve(Response.json({ error: { code: "permission_denied" } }, { status: 403 }));
+
+    await callApi("/api/v1/tasks", { method: "GET" }, ok);
+    await callApi("/api/v1/tasks", { method: "POST", body: {} }, refused);
+    expect(heard).not.toHaveBeenCalled();
+
+    await callApi("/api/v1/tasks", { method: "POST", body: {} }, ok);
+    await callApi("/api/v1/tasks/1", { method: "DELETE" }, () =>
+      Promise.resolve(new Response(null, { status: 204 })),
+    );
+    expect(heard).toHaveBeenCalledTimes(2);
+    window.removeEventListener(CHANGED_EVENT, heard);
   });
 });

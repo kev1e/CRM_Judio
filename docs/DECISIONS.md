@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D066 | **A screen opened in the last 15 seconds is shown again from the browser's memory**; two API processes; the employees list reads departments in bulk | APPROVED (2026-12-11, owner: "варианты 2 и 3, 15 секунд") |
 | D065 | **Switching sections does not reload the page**: only the new screen is fetched; the server still reads the session and the data for every screen | APPROVED (2026-12-11, owner asked for fast switching) |
 | D064 | **The CRM on a phone**: the sections are a bar at the bottom with «Ещё»; the board is one list whose statuses fold; a task is moved by a button that lists the statuses | APPROVED (2026-12-11, owner, chosen from drawn variants) |
 | D063 | **The CRM opens inside Telegram as a Mini App**, beside the site; there the person is signed in by Telegram's signature, without the password and the approval prompt | APPROVED (2026-12-11, owner); details PROVISIONAL |
@@ -422,6 +423,17 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-11 — D066: screens kept for 15 seconds; a lighter server path (owner's decision)
+
+After D065 switching was still slow for the owner. Measured on the production server: the network is fine (26 ms), memory and load are fine, but its CPU cores are about four times slower than usual (a simple loop: 0.8 s against 0.2 s), so every screen costs the server 0.2–0.5 s. The owner was offered a faster server plan, code optimisation, and keeping opened screens in memory, and chose the last two, with 15 seconds.
+
+- **Kept for 15 seconds** (`staleTimes.dynamic` of the web app). Returning to a screen opened less than 15 seconds ago shows it from the browser's memory, with no request. **This narrows two earlier rules, by the owner's decision:** such a screen may be up to 15 seconds out of date, and after a session is revoked or an account deactivated the screens already opened stay visible for up to 15 seconds. Every action is still checked by the server, and a screen not in memory is still read anew (D065's "nothing is kept" no longer holds).
+- **After the person's own change** (any successful request that is not a read) that memory is dropped and the current screen is read again, so what was just done is never hidden by an older copy.
+- **Two API processes** (`--workers 2`): a screen asks the API several things at once, and one Python process answers them one after another. A process is replaced after about 5000 requests.
+- **«Сотрудники»**: departments of everybody are read in two queries instead of three per person (64 queries → 6 for 20 people).
+
+Measured here with a throttled browser: a first visit 0.4–0.5 s, a return within 15 seconds 0.12–0.14 s with no request. Not measured on the production server.
 
 ### 2026-12-11 — D065: switching sections without a page reload (owner's request)
 

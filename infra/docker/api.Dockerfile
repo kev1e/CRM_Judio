@@ -49,4 +49,7 @@ USER 10001:10001
 EXPOSE 8000
 
 # Threaded workers: a slow 100 MB upload or download must not look like a hung worker.
-CMD ["gunicorn", "crm.wsgi:application", "--bind", "0.0.0.0:8000", "--worker-class", "gthread", "--threads", "4", "--timeout", "120", "--worker-tmp-dir", "/dev/shm", "--access-logfile", "-"]
+# Two processes: a screen asks the API several things at once, and one Python
+# process answers them one after another on a single core (D066). A process is
+# replaced after some thousands of requests, so its memory does not keep growing.
+CMD ["gunicorn", "crm.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--max-requests", "5000", "--max-requests-jitter", "500", "--worker-class", "gthread", "--threads", "4", "--timeout", "120", "--worker-tmp-dir", "/dev/shm", "--access-logfile", "-"]

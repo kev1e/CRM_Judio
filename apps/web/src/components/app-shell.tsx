@@ -10,6 +10,7 @@ import { Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
 import { MobileNav, type MobileNavItem } from "@/components/mobile-nav";
 import { NavPending } from "@/components/nav-pending";
+import { RefreshOnChange } from "@/components/refresh-on-change";
 import { getApiInternalUrl } from "@/lib/env";
 
 export type NavKey =
@@ -116,6 +117,7 @@ export async function AppShell({
 
   return (
     <AvatarsProvider versions={avatars}>
+      <RefreshOnChange />
       <div className="flex min-h-dvh flex-col pb-[calc(3.75rem+max(1rem,env(safe-area-inset-bottom)))] md:flex-row md:pb-0">
         {/* From the tablet width up: the list on the left. On a phone: the bar below. */}
         <aside className="sidebar hidden shrink-0 flex-col gap-3 p-3 md:sticky md:top-0 md:flex md:h-dvh md:w-60">
