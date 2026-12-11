@@ -39,6 +39,15 @@ function errorCode(body: unknown): string | null {
   return typeof error.code === "string" ? error.code : null;
 }
 
+/** Announced after every change sent to the API (see `RefreshOnChange`). */
+export const CHANGED_EVENT = "crm:changed";
+
+function announceChange(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(CHANGED_EVENT));
+  }
+}
+
 /**
  * Sends a request and returns either the parsed body or the API's stable error
  * code. Anything unexpected (network failure, a body that is not ours) is
@@ -56,6 +65,9 @@ export async function callApi<T>(
       credentials: "same-origin",
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
+    if (response.ok && init.method !== "GET") {
+      announceChange();
+    }
     if (response.status === 204) {
       return { ok: true, data: undefined as T };
     }
@@ -84,6 +96,7 @@ export async function sendForm<T>(
     });
     const body: unknown = await response.json();
     if (response.ok) {
+      announceChange();
       return { ok: true, data: body as T };
     }
     return { ok: false, code: errorCode(body) ?? "unavailable", details: errorDetails(body) };

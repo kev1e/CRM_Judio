@@ -219,3 +219,8 @@ Same safeguards as the request dialogue: identity from the numeric Telegram ID o
 - The page that receives it loads no third-party script; the target of the redirect after sign-in is limited to paths of this site.
 - The CRM still refuses to be framed, so Telegram's web client cannot show it.
 - Without a bot token nobody can sign in this way.
+
+## Implementation status (D066) — screens kept in the browser for 15 seconds
+
+- **Owner's decision.** A screen opened in the last 15 seconds is shown again from the browser's memory. Consequence: after a session is revoked, an account is deactivated or a right is taken away, screens that person has **already opened** may stay visible for up to 15 seconds. No new data reaches them in that time, and every action (any request to the API) is refused at once as before.
+- The memory lives in the page only: it is gone when the page is closed or reloaded, and it is dropped after any change the person makes.
