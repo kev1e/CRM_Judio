@@ -8,6 +8,7 @@ export const API_PATHS = {
   ready: "/api/v1/ready",
   login: "/api/v1/auth/login",
   loginComplete: "/api/v1/auth/login/complete",
+  telegramApp: "/api/v1/auth/telegram-app",
   me: "/api/v1/auth/me",
   myPassword: "/api/v1/auth/me/password",
   myAvatar: "/api/v1/auth/me/avatar",

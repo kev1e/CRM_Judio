@@ -13,6 +13,7 @@ from crm.identity.api.views import (
     LoginView,
     LogoutView,
     MeView,
+    MiniAppLoginView,
     OwnAvatarView,
     PasswordChangeView,
     PasswordSetupView,
@@ -22,6 +23,7 @@ from crm.identity.api.views import (
 urlpatterns = [
     path("auth/login", LoginView.as_view(), name="auth-login"),
     path("auth/login/complete", LoginCompleteView.as_view(), name="auth-login-complete"),
+    path("auth/telegram-app", MiniAppLoginView.as_view(), name="auth-telegram-app"),
     path("auth/me", MeView.as_view(), name="auth-me"),
     path("auth/me/password", PasswordChangeView.as_view(), name="auth-me-password"),
     path("auth/me/avatar", OwnAvatarView.as_view(), name="auth-me-avatar"),

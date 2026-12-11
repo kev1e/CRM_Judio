@@ -22,6 +22,8 @@ START_HELP = (
 BUTTON_MENU_TASK = "Новая задача"
 BUTTON_MENU_REQUEST = "Заявка по шаблону"
 BUTTON_OPEN_CRM = "Открыть CRM"
+# The button next to the input field that opens the Mini App (D063).
+BUTTON_MINI_APP = "CRM"
 # Shown by Telegram behind the "Menu" button of the chat.
 COMMANDS = (
     ("menu", "Меню"),

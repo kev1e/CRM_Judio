@@ -40,7 +40,15 @@ def test_manager_gets_the_three_choices(
         texts.BUTTON_MENU_REQUEST,
         texts.BUTTON_OPEN_CRM,
     ]
-    assert links(olga) == {texts.BUTTON_OPEN_CRM: "https://crm.example.com"}
+    # D063: over https the CRM opens inside Telegram, as a Mini App.
+    assert links(olga) == {}
+    opened = {
+        button.text: button.web_app.url
+        for row in olga.keyboard.inline_keyboard
+        for button in row
+        if button.web_app
+    }
+    assert opened == {texts.BUTTON_OPEN_CRM: "https://crm.example.com/tg"}
 
 
 def test_new_task_from_the_menu_runs_the_task_dialogue(staff: dict[str, Any]) -> None:  # noqa: F811

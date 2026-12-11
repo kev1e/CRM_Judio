@@ -127,3 +127,30 @@ def test_task_message_links_by_button_or_by_text(
         # Telegram refuses a button with a dot-less host: the address goes as text.
         assert sent["text"] == f"Текст\n\n{url}"
         assert sent["reply_markup"] is None
+
+
+def test_crm_pages_open_inside_telegram_only_over_https(settings: Settings) -> None:
+    settings.WEB_PUBLIC_URL = "https://crm.example.com"
+    assert gateway.mini_app_url() == "https://crm.example.com/tg"
+    assert gateway.mini_app_url("https://crm.example.com/") == "https://crm.example.com/tg"
+    assert (
+        gateway.mini_app_url("https://crm.example.com/?view=all&task=1")
+        == "https://crm.example.com/tg?to=%2F%3Fview%3Dall%26task%3D1"
+    )
+    # Not a page of the CRM: never wrapped into the Mini App.
+    assert gateway.mini_app_url("https://crm.example.com.evil.example/x") is None
+    assert gateway.mini_app_url("https://other.example/") is None
+
+    inside = gateway.open_button(text="Открыть", url="https://crm.example.com/sales", private=True)
+    assert inside.url is None
+    assert inside.web_app is not None
+    assert inside.web_app.url == "https://crm.example.com/tg?to=%2Fsales"
+    # A group chat cannot hold such a button: a plain link there.
+    group = gateway.open_button(text="Открыть", url="https://crm.example.com/sales", private=False)
+    assert (group.url, group.web_app) == ("https://crm.example.com/sales", None)
+
+    # A local http address: Telegram would refuse it as a Mini App.
+    settings.WEB_PUBLIC_URL = "http://127.0.0.1:3000"
+    assert gateway.mini_app_url() is None
+    local = gateway.open_button(text="Открыть", url="http://127.0.0.1:3000/", private=True)
+    assert (local.url, local.web_app) == ("http://127.0.0.1:3000/", None)

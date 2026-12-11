@@ -352,7 +352,11 @@ async def _create(message: Message, state: FSMContext, data: dict[str, Any]) -> 
             title=task.title, assignee=str(dict(data["people"]).get(data["assignee_id"], ""))
         ),
         reply_markup=(
-            gateway.link_keyboard(text=texts.BUTTON_OPEN_TASK, url=url)
+            gateway.open_keyboard(
+                text=texts.BUTTON_OPEN_TASK,
+                url=url,
+                private=message.chat.type == ChatType.PRIVATE,
+            )
             if gateway.is_linkable(url)
             else None
         ),

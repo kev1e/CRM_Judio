@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D063 | **The CRM opens inside Telegram as a Mini App**, beside the site; there the person is signed in by Telegram's signature, without the password and the approval prompt | APPROVED (2026-12-11, owner); details PROVISIONAL |
 | D062 | **«Продажи и долги»**: a dashboard of the company's sales spreadsheet (debt by buyer, the month's sales, months against a year before, buyers) for department managers, the head of the company and the administrator; the CRM reads the sheet with a Google service account | APPROVED (2026-12-10, owner); details PROVISIONAL |
 | D061 | **The task screens are filtered by assignee**: a list above the board shows the tasks of one person | APPROVED (2026-12-10, owner) |
 | D060 | **Section «Таблицы»**: named links to Google spreadsheets for department managers, the head of the company and the administrator; the same people add tables | APPROVED (2026-12-09, owner); details PROVISIONAL |
@@ -419,6 +420,20 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-11 — D063: the CRM as a Telegram Mini App (owner's request)
+
+The owner asked to "move everything into a Telegram Mini App". Answers (2026-12-11): **the site stays** — the CRM opens both in the browser and inside Telegram; inside Telegram the person is **signed in automatically by the Telegram account**; **the whole CRM** is to be available there, built in parts.
+
+This first part is the door:
+
+- **Sign-in.** `POST /api/v1/auth/telegram-app` takes the launch data Telegram gives the page. Its signature (HMAC with the bot's token) and age are checked; the active account bound to that numeric Telegram ID gets a session — the same kind of session as after the browser sign-in (a day without use, 30 days at most, D057). No password and no approval prompt: opening the Mini App from one's own Telegram is what the prompt used to prove. The browser sign-in is unchanged.
+- **What it changes for security.** Inside Telegram the account is as safe as the person's Telegram: whoever holds the unlocked Telegram holds the CRM. The password no longer adds a second factor there. This is the owner's decision; it is recorded in `SECURITY.md`.
+- **The same session is kept** when the Mini App is opened again by the same person; a session of somebody else on the same phone is never reused.
+- **Page `/tg`** reads the launch data from the address fragment, removes it from the address, signs in and goes on to the page asked for (`?to=`, pages of this site only). Telegram's own script is not loaded.
+- **Bot.** Over https the button next to the input field opens the CRM, and «Открыть CRM» / «Открыть в CRM» in private chats open inside Telegram; in a group chat and over a local http address they stay plain links. The password-setup link stays a browser link.
+
+PROVISIONAL (in `OPEN_QUESTIONS.md`): launch data is accepted for 10 minutes; Telegram in a browser (web.telegram.org) is not supported, because the CRM forbids being shown in a frame; the bot's button replaces the list of commands. Not yet done: fitting every screen to a phone inside Telegram, Telegram's colours and back button.
 
 ### 2026-12-10 — D062: «Продажи и долги» (owner's request)
 
