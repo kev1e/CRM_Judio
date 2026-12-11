@@ -50,7 +50,7 @@ export function MobileNav({
           />
           <div
             id="mobile-more"
-            className="theme fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex max-h-[70dvh] flex-col gap-2 overflow-y-auto rounded-t-2xl border-t border-border bg-background p-3 shadow-2xl"
+            className="theme fixed inset-x-0 bottom-[calc(3.5rem+max(1rem,env(safe-area-inset-bottom)))] z-40 flex max-h-[70dvh] flex-col gap-2 overflow-y-auto rounded-t-2xl border-t border-border bg-background p-3 shadow-2xl"
           >
             {profile}
             <ul className="grid grid-cols-2 gap-1.5">
@@ -73,7 +73,9 @@ export function MobileNav({
       ) : null}
       <nav
         aria-label={label}
-        className="theme fixed inset-x-0 bottom-0 z-40 flex gap-0.5 border-t border-border bg-background px-1 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]"
+        // Kept away from the edges: a phone's rounded corners and the home bar eat
+        // the taps there.
+        className="theme fixed inset-x-0 bottom-0 z-40 flex gap-0.5 border-t border-border bg-background px-5 pt-1.5 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         {primary.map((item) => (
           // A full page load on purpose: every screen re-reads the session and the data.

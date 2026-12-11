@@ -18,7 +18,7 @@ const STATES = ["not_configured", "refused", "unavailable", "format"] as const;
 type StateKey = (typeof STATES)[number] | "failed";
 
 const card =
-  "theme flex flex-col gap-3 rounded-xl border border-border bg-background p-4 shadow-md";
+  "theme flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background p-4 shadow-md";
 const field =
   "h-10 min-w-44 max-w-64 rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -78,7 +78,7 @@ function DebtRing({ board }: { board: SalesDashboard }) {
       {parts.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("noDebt")}</p>
       ) : (
-        <div className="flex flex-wrap items-center gap-5">
+        <div className="flex flex-wrap items-center justify-center gap-5">
           <svg
             viewBox="0 0 180 180"
             className="size-44 shrink-0"
@@ -113,7 +113,7 @@ function DebtRing({ board }: { board: SalesDashboard }) {
               {compact(board.debt_total)} ₽
             </text>
           </svg>
-          <ul className="flex min-w-56 flex-1 flex-col gap-1.5 text-sm">
+          <ul className="flex min-w-0 flex-1 basis-56 flex-col gap-1.5 text-sm">
             {parts.map((part, index) => (
               <li
                 key={part.key}
@@ -484,7 +484,7 @@ export function SalesDashboardPanel({ initial }: { initial: SalesDashboard }) {
         <p className="text-xs text-muted-foreground">{t("skipped", { count: sync.skipped })}</p>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Tile
           label={t("earned", { month: monthName(board.month) })}
           value={money(board.month_total)}
@@ -518,7 +518,7 @@ export function SalesDashboardPanel({ initial }: { initial: SalesDashboard }) {
         </Tile>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <DebtRing board={board} />
         <MonthlyBars board={board} />
       </div>
