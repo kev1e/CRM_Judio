@@ -6,6 +6,11 @@ LOGIN_STATES = ["pending", "denied", "expired", "invalid", "authenticated"]
 DELIVERY_STATES = ["pending", "sent", "failed"]
 
 
+class MiniAppLoginSerializer(serializers.Serializer[Any]):
+    # The launch data exactly as Telegram gave it to the page.
+    init_data = serializers.CharField(max_length=4096, trim_whitespace=False)
+
+
 class LoginRequestSerializer(serializers.Serializer[Any]):
     login = serializers.CharField(max_length=64, trim_whitespace=True)
     # Not trimmed: spaces may be part of a password. The length limit is enforced

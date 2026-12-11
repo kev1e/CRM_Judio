@@ -399,6 +399,10 @@ export type MemberCandidateList = {
     results: Array<MemberCandidate>;
 };
 
+export type MiniAppLoginRequest = {
+    init_data: string;
+};
+
 export type Named = {
     id: string;
     name: string;
@@ -1206,6 +1210,30 @@ export type AuthPasswordSetupResponses = {
 };
 
 export type AuthPasswordSetupResponse = AuthPasswordSetupResponses[keyof AuthPasswordSetupResponses];
+
+export type AuthTelegramAppData = {
+    body: MiniAppLoginRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/telegram-app';
+};
+
+export type AuthTelegramAppErrors = {
+    401: Error;
+    403: Error;
+    429: Error;
+};
+
+export type AuthTelegramAppError = AuthTelegramAppErrors[keyof AuthTelegramAppErrors];
+
+export type AuthTelegramAppResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type AuthTelegramAppResponse = AuthTelegramAppResponses[keyof AuthTelegramAppResponses];
 
 export type AvatarsListData = {
     body?: never;

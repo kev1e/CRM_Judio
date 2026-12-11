@@ -204,7 +204,7 @@ Notes:
 | Table | Columns | Constraints |
 |---|---|---|
 | `identity_login_challenge` | `id` UUIDv7, `user_id`, `telegram_user_id` (the binding at creation), `attempt_key_hash` (SHA-256 hex of the browser's secret), `status` (`pending`/`approved`/`denied`/`consumed`/`cancelled`), `delivery` (`pending`/`sent`/`failed`), `telegram_message_id`, `ip_address`, `user_agent`, `created_at`, `expires_at`, `decided_at`, `consumed_at` | at most one `pending` row per user; `expires_at` ≤ `created_at` + 180 s; `consumed_at` set ⇔ status `consumed`; hash unique and format-checked |
-| `identity_session` | `id` UUIDv7, `user_id`, `challenge_id`, `token_hash` (SHA-256 hex), `permissions_version` (informational), `ip_address`, `user_agent`, `created_at`, `expires_at`, `revoked_at`, `revoked_reason` | one session per challenge; `expires_at` ≤ `created_at` + 12 h; hash unique and format-checked; revocation time and reason set together |
+| `identity_session` | `id` UUIDv7, `user_id`, `challenge_id` (empty for a session opened in the Telegram Mini App, D063), `token_hash` (SHA-256 hex), `permissions_version` (informational), `ip_address`, `user_agent`, `created_at`, `expires_at`, `revoked_at`, `revoked_reason` | one session per challenge; `expires_at` ≤ `created_at` + 12 h; hash unique and format-checked; revocation time and reason set together |
 | `identity_throttle_counter` | `id`, `kind` (`login_source`/`login`/`source`/`mfa`/`enrollment`), `subject_digest` (HMAC-SHA-256 of the subject), `failures`, `last_failure_at`, `blocked_until` | one row per (kind, subject) |
 
 ### S1.4 — first password

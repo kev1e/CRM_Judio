@@ -207,3 +207,15 @@ Same safeguards as the request dialogue: identity from the numeric Telegram ID o
 - Cells are treated as untrusted text: only five columns are read, texts are cut to the column sizes, amounts and dates are parsed strictly; the screen renders them as text.
 - The copy holds the company's commercial data (buyers, amounts, debts). It is shown only with `sales.read`; an ordinary employee gets 403 from the API and no page.
 - A person's request for a fresh copy is limited to one reading a minute and audited.
+
+## Implementation status (D063) — sign-in inside the Telegram Mini App
+
+- **Owner's decision:** inside Telegram a person is signed in by Telegram's signature alone. There the password is not asked and no approval prompt is sent, so the account is exactly as safe as the person's Telegram account and device. The browser sign-in keeps login + password + approval.
+- The launch data is verified as Telegram documents it: HMAC-SHA256 over the sorted fields with a key derived from the bot's token; compared in constant time; refused when a field repeats, when it is longer than 4096 characters, older than 10 minutes, or names a bot. Only the numeric Telegram ID is used — never the username.
+- Only an **active** account bound to that ID gets a session. A deactivated or unbound account is refused and the refusal is audited (`auth.login_failed`, reason `mini_app_not_bound`).
+- Forged or stale data counts against the source address (the same progressive delay as wrong passwords) and is audited (`mini_app_invalid`).
+- The session is the ordinary one (HttpOnly cookie, `SameSite=Lax`, revocable, a day idle / 30 days at most). An existing session is reused only when it belongs to the same person.
+- The launch data is a short-lived credential: the page removes it from the address at once, it is sent only to this API over TLS, and it is neither stored nor logged. Within its 10 minutes it can be replayed by whoever obtained it — the same exposure as a stolen session cookie, for a shorter time.
+- The page that receives it loads no third-party script; the target of the redirect after sign-in is limited to paths of this site.
+- The CRM still refuses to be framed, so Telegram's web client cannot show it.
+- Without a bot token nobody can sign in this way.

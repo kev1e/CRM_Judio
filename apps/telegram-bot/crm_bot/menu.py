@@ -54,7 +54,8 @@ async def show(message: Message, sender_id: int) -> bool:
     url = settings.WEB_PUBLIC_URL
     linkable = gateway.is_linkable(url)
     if linkable:
-        rows.append([InlineKeyboardButton(text=texts.BUTTON_OPEN_CRM, url=url)])
+        # The menu is shown in a private chat only.
+        rows.append([gateway.open_button(text=texts.BUTTON_OPEN_CRM, url=url, private=True)])
     await message.answer(
         texts.menu(url=None if linkable else url),
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows) if rows else None,

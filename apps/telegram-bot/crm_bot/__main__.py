@@ -20,10 +20,10 @@ def main() -> None:
     django.setup()
 
     from aiogram.fsm.storage.redis import RedisStorage
-    from aiogram.types import BotCommand
+    from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
     from django.conf import settings
 
-    from crm.telegram import texts
+    from crm.telegram import gateway, texts
     from crm.telegram.client import build_bot
     from crm_bot.app import ALLOWED_UPDATES, build_dispatcher
 
@@ -46,6 +46,14 @@ def main() -> None:
         await bot.set_my_commands(
             [BotCommand(command=name, description=text) for name, text in texts.COMMANDS]
         )
+        # D063: with an https address the button next to the input field opens
+        # the CRM inside Telegram; the commands stay available by typing "/".
+        if app_url := gateway.mini_app_url():
+            await bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(
+                    text=texts.BUTTON_MINI_APP, web_app=WebAppInfo(url=app_url)
+                )
+            )
         logger.info("CRM bot is polling for updates")
         await dispatcher.start_polling(bot, allowed_updates=ALLOWED_UPDATES)
 

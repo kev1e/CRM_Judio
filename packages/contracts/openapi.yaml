@@ -239,6 +239,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/auth/telegram-app:
+    post:
+      operationId: auth_telegram_app
+      description: |-
+        Sign-in inside the Telegram Mini App (D063): Telegram's signed launch data
+        opens the session of the account bound to that Telegram account.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MiniAppLoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/avatars:
     get:
       operationId: avatars_list
@@ -4318,6 +4355,15 @@ components:
             $ref: '#/components/schemas/MemberCandidate'
       required:
       - results
+    MiniAppLoginRequest:
+      type: object
+      properties:
+        init_data:
+          type: string
+          minLength: 1
+          maxLength: 4096
+      required:
+      - init_data
     Named:
       type: object
       properties:

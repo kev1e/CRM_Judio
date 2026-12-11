@@ -300,8 +300,10 @@ class Session(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="sessions"
     )
     # The approved challenge this session was issued for: one session per challenge.
+    # Empty for a session opened inside the Telegram Mini App (D063), where
+    # Telegram's signature stands in for the approval.
     challenge = models.OneToOneField(
-        LoginChallenge, on_delete=models.PROTECT, related_name="session"
+        LoginChallenge, on_delete=models.PROTECT, related_name="session", null=True, blank=True
     )
     token_hash = models.CharField(max_length=64, unique=True)
     # Informational: the user's permission version at issuance. Rights are always

@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from crm.access import services as access
 from crm.common.actors import Actor
 from crm.common.http import client_ip, user_agent
-from crm.identity import auth, password_setup, profile, sessions
+from crm.identity import auth, miniapp, password_setup, profile, sessions
 from crm.identity.api import cookies
 from crm.identity.api.serializers import (
     AvatarListSerializer,
@@ -26,6 +26,7 @@ from crm.identity.api.serializers import (
     LoginRequestSerializer,
     LoginStartedSerializer,
     MeSerializer,
+    MiniAppLoginSerializer,
     PasswordChangeSerializer,
     PasswordSetupRequestSerializer,
     ProfileUpdateSerializer,
@@ -141,6 +142,59 @@ class LoginCompleteView(APIView):
             )
         if progress.state is not auth.LoginState.PENDING:
             cookies.clear_attempt(response)
+        return _never_cache(response)
+
+
+class InvalidInitData(APIException):
+    status_code = status.HTTP_401_UNAUTHORIZED
+    default_code = "invalid_init_data"
+    default_detail = "The Telegram launch data is not valid."
+
+
+class MiniAppNotBound(APIException):
+    status_code = status.HTTP_403_FORBIDDEN
+    default_code = "telegram_not_bound"
+    default_detail = "This Telegram account is not bound to an active CRM account."
+
+
+class MiniAppLoginView(APIView):
+    """Sign-in inside the Telegram Mini App (D063): Telegram's signed launch data
+    opens the session of the account bound to that Telegram account."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @extend_schema(
+        operation_id="auth_telegram_app",
+        request=MiniAppLoginSerializer,
+        responses={204: None, 401: ErrorSerializer, 403: ErrorSerializer, 429: ErrorSerializer},
+        tags=["auth"],
+    )
+    def post(self, request: Request) -> Response:
+        serializer = MiniAppLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        raw_session = request.COOKIES.get(cookies.session_cookie_name(), "")
+        try:
+            login = miniapp.sign_in(
+                init_data=serializer.validated_data["init_data"],
+                current=sessions.authenticate(raw_session) if raw_session else None,
+                ip_address=client_ip(request),
+                user_agent=user_agent(request),
+            )
+        except auth.ThrottledError as exc:
+            raise Throttled(exc.retry_after) from None
+        except miniapp.InvalidInitDataError:
+            raise InvalidInitData from None
+        except miniapp.MiniAppNotBoundError:
+            raise MiniAppNotBound from None
+
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        if login.session_key is not None:
+            cookies.set_session(
+                response,
+                session_key=login.session_key,
+                expires_at=login.session.created_at + sessions.SESSION_ABSOLUTE_LIFETIME,
+            )
         return _never_cache(response)
 
 

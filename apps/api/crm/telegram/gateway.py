@@ -8,7 +8,7 @@ import asyncio
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol, cast
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 from aiogram.exceptions import (
@@ -18,7 +18,7 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
     TelegramUnauthorizedError,
 )
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiogram.utils.token import TokenValidationError
 from django.conf import settings
 from django.utils.module_loading import import_string
@@ -99,6 +99,36 @@ def link_keyboard(*, text: str, url: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=text, url=url)]])
 
 
+def mini_app_url(url: str | None = None) -> str | None:
+    """The address that opens a CRM page inside the Telegram Mini App (D063), or
+    None when it cannot be opened there: Telegram takes only https addresses, and
+    only the CRM's own pages are opened this way. Without `url`: the CRM itself.
+
+    The page `/tg` signs the person in with Telegram's launch data and goes on
+    to the page named by `to`."""
+    base: str = settings.WEB_PUBLIC_URL
+    target = url or base
+    if not base.startswith("https://") or not (target == base or target.startswith(f"{base}/")):
+        return None
+    path = target[len(base) :]
+    return f"{base}/tg" if path in ("", "/") else f"{base}/tg?to={quote(path, safe='')}"
+
+
+def open_button(*, text: str, url: str, private: bool) -> InlineKeyboardButton:
+    """A button that opens a CRM page: inside Telegram where that is possible
+    (a private chat and an https address), in the browser otherwise."""
+    app = mini_app_url(url) if private else None
+    if app is not None:
+        return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=app))
+    return InlineKeyboardButton(text=text, url=url)
+
+
+def open_keyboard(*, text: str, url: str, private: bool) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[open_button(text=text, url=url, private=private)]]
+    )
+
+
 class AiogramGateway:
     def send_login_prompt(self, prompt: LoginPrompt) -> int:
         return asyncio.run(
@@ -119,7 +149,8 @@ class AiogramGateway:
         if is_linkable(message.url):
             text, markup = (
                 message.text,
-                link_keyboard(text=texts.BUTTON_OPEN_TASK, url=message.url),
+                # Notifications go to the person's own chat with the bot.
+                open_keyboard(text=texts.BUTTON_OPEN_TASK, url=message.url, private=True),
             )
         else:
             text, markup = f"{message.text}\n\n{message.url}", None
