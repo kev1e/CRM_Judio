@@ -1,13 +1,15 @@
 import { API_PATHS, type AvatarList, type Me } from "@crm/contracts";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
+import Link from "next/link";
+import { cache, type ReactNode } from "react";
 
 import { EnvironmentBadge } from "@/components/environment-badge";
 import { Avatar, AvatarsProvider, type AvatarVersions } from "@/components/avatar";
 import { Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
 import { MobileNav, type MobileNavItem } from "@/components/mobile-nav";
+import { NavPending } from "@/components/nav-pending";
 import { getApiInternalUrl } from "@/lib/env";
 
 export type NavKey =
@@ -42,7 +44,7 @@ const MOBILE_TABS = 4;
 const ON_SCENE: readonly NavKey[] = ["mine", "set", "all", "archive", "trash"];
 
 /** Who has a picture. Without an answer everybody simply gets initials. */
-async function fetchAvatars(): Promise<AvatarVersions> {
+const fetchAvatars = cache(async function fetchAvatars(): Promise<AvatarVersions> {
   try {
     const response = await fetch(new URL(API_PATHS.avatars, getApiInternalUrl()), {
       cache: "no-store",
@@ -57,6 +59,11 @@ async function fetchAvatars(): Promise<AvatarVersions> {
   } catch {
     return {};
   }
+});
+
+/** Start reading the pictures early, beside the page's own data; the frame reuses the answer. */
+export function preloadAvatars(): void {
+  void fetchAvatars();
 }
 
 /**
@@ -130,15 +137,20 @@ export async function AppShell({
                 .filter((item) => item.show)
                 .map((item) => (
                   <li key={item.key}>
-                    {/* A full page load on purpose: every screen re-reads the session and the data. */}
-                    <a
+                    {/* Only the screen is fetched, not the whole page (D065); the
+                        server still reads the session and the data anew. */}
+                    <Link
                       href={item.href}
+                      // Nothing is fetched until the link is pressed: a screen
+                      // read in advance could be shown stale.
+                      prefetch={false}
                       aria-current={item.key === active ? "page" : undefined}
                       className={`${linkClass} ${item.key === active ? "bg-muted font-medium" : ""}`}
                     >
                       <Icon name={item.key} className="size-[18px]" />
-                      {t(item.key)}
-                    </a>
+                      <span className="flex-1">{t(item.key)}</span>
+                      <NavPending />
+                    </Link>
                   </li>
                 ))}
             </ul>

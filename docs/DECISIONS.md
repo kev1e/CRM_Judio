@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D065 | **Switching sections does not reload the page**: only the new screen is fetched; the server still reads the session and the data for every screen | APPROVED (2026-12-11, owner asked for fast switching) |
 | D064 | **The CRM on a phone**: the sections are a bar at the bottom with «Ещё»; the board is one list whose statuses fold; a task is moved by a button that lists the statuses | APPROVED (2026-12-11, owner, chosen from drawn variants) |
 | D063 | **The CRM opens inside Telegram as a Mini App**, beside the site; there the person is signed in by Telegram's signature, without the password and the approval prompt | APPROVED (2026-12-11, owner); details PROVISIONAL |
 | D062 | **«Продажи и долги»**: a dashboard of the company's sales spreadsheet (debt by buyer, the month's sales, months against a year before, buyers) for department managers, the head of the company and the administrator; the CRM reads the sheet with a Google service account | APPROVED (2026-12-10, owner); details PROVISIONAL |
@@ -421,6 +422,16 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-11 — D065: switching sections without a page reload (owner's request)
+
+The owner found switching between sections slow (1–2 seconds on a phone). Every section link used to load the whole page again — the document, the scripts, their start-up. Now the links of the side list and of the phone's bar fetch only the new screen.
+
+- What did **not** change: every screen is still rendered on the server on demand, which asks the API who the session belongs to and reads the data anew. A revoked session or a deactivated account still loses the next screen at once (checked). Nothing is fetched in advance and nothing is kept for later, so no screen is shown stale.
+- The pressed tab takes the chosen colour at once and a dot shows that the screen is on its way.
+- The start page asks for the session, the statuses and the tasks together instead of one after another.
+
+Measured here with a throttled browser the gain is small (0.47 s → 0.42 s per switch), because locally the server answers in 40–100 ms; on a real phone the reload of the whole page costs more, but that was not measured — the production server is not reachable from the development environment.
 
 ### 2026-12-11 — D064: the phone layout (owner's choice)
 

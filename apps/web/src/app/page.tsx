@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { ApiStatus } from "@/components/api-status";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, preloadAvatars } from "@/components/app-shell";
 import { TaskBoard } from "@/components/task-board";
 import { fetchApiState } from "@/lib/api-state";
 import { getApiInternalUrl } from "@/lib/env";
@@ -36,7 +36,16 @@ export default async function HomePage({
 }) {
   const t = await getTranslations("home");
   const cookieHeader = (await cookies()).toString();
-  const session = await fetchCurrentSession(cookieHeader);
+  const params = await searchParams;
+  const view = toBoardView(params.view);
+  // Asked together, not one after another: the API decides for each request
+  // what this viewer may see, so nothing is gained by waiting for the session.
+  preloadAvatars();
+  const [session, statuses, tasks] = await Promise.all([
+    fetchCurrentSession(cookieHeader),
+    fetchJson<StatusList>(API_PATHS.taskStatuses, cookieHeader),
+    fetchJson<TaskList>(`${API_PATHS.tasks}?view=${view}`, cookieHeader),
+  ]);
   if (session.state === "anonymous") {
     redirect("/login");
   }
@@ -49,14 +58,7 @@ export default async function HomePage({
     );
   }
 
-  const params = await searchParams;
-  const view = toBoardView(params.view);
   // The API returns only what this viewer may see; the page adds nothing to that.
-  const [statuses, tasks] = await Promise.all([
-    fetchJson<StatusList>(API_PATHS.taskStatuses, cookieHeader),
-    fetchJson<TaskList>(`${API_PATHS.tasks}?view=${view}`, cookieHeader),
-  ]);
-
   return (
     <AppShell me={session.me} active={view}>
       <TaskBoard
