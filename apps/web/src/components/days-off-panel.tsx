@@ -9,7 +9,7 @@ import {
   type DayOffTable,
 } from "@crm/contracts";
 import { useFormatter, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Avatar } from "@/components/avatar";
 import { Modal } from "@/components/modal";
@@ -187,6 +187,16 @@ export function DaysOffPanel({ initial }: { initial: DayOffTable }) {
     });
   }
 
+  // On a narrow screen a month does not fit: start each table at today.
+  useEffect(() => {
+    document.querySelectorAll<HTMLElement>("[data-days-scroll]").forEach((box) => {
+      const today = box.querySelector<HTMLElement>("[data-today]");
+      const names = box.querySelector<HTMLElement>("thead th");
+      if (today && names && box.scrollWidth > box.clientWidth) {
+        box.scrollLeft = today.offsetLeft - names.offsetWidth;
+      }
+    });
+  }, [initial.today, initial.month]);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
@@ -211,13 +221,13 @@ export function DaysOffPanel({ initial }: { initial: DayOffTable }) {
       {initial.groups.map((group) => (
         <section key={`${group.kind}:${group.id ?? ""}`} className="flex flex-col gap-2">
           <h3 className="text-base font-medium">{groupTitle(group)}</h3>
-          <div className="overflow-x-auto rounded-xl border border-border">
+          <div data-days-scroll className="overflow-x-auto rounded-xl border border-border">
             <table className="border-collapse text-sm" aria-label={groupTitle(group)}>
               <thead>
                 <tr>
                   <th
                     scope="col"
-                    className="sticky left-0 z-10 min-w-52 border-b border-border bg-card px-3 py-2 text-left font-medium"
+                    className="sticky left-0 z-10 max-w-32 min-w-32 border-b border-border bg-card px-2 py-2 text-left font-medium md:max-w-none md:min-w-52 md:px-3"
                   >
                     {t("employee")}
                   </th>
@@ -225,6 +235,7 @@ export function DaysOffPanel({ initial }: { initial: DayOffTable }) {
                     <th
                       key={day.iso}
                       scope="col"
+                      data-today={day.iso === initial.today ? "" : undefined}
                       className={`w-9 min-w-9 border-b border-l border-border px-0 py-1 text-center font-normal ${
                         day.weekend ? "bg-muted text-danger" : ""
                       } ${day.iso === initial.today ? "outline-2 -outline-offset-2 outline-ring" : ""}`}
@@ -252,13 +263,13 @@ export function DaysOffPanel({ initial }: { initial: DayOffTable }) {
                     <tr key={person.id} className={own ? "bg-muted/40" : undefined}>
                       <th
                         scope="row"
-                        className="sticky left-0 z-10 border-b border-border bg-card px-3 py-1.5 text-left font-normal"
+                        className="sticky left-0 z-10 max-w-32 border-b border-border bg-card px-2 py-1.5 text-left font-normal md:max-w-none md:px-3"
                       >
                         <span className="flex items-center gap-2">
                           <Avatar
                             name={person.name}
                             userId={person.id}
-                            className="size-6 text-[10px]"
+                            className="hidden size-6 text-[10px] md:inline-flex"
                           />
                           <span className="truncate">{person.name}</span>
                           {own && <span className="text-xs text-muted-foreground">{t("you")}</span>}

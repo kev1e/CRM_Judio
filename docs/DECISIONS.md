@@ -430,6 +430,14 @@ The owner was shown three ways to move between sections and three ways to show t
 - **Board.** On a phone the statuses lie one under another; each folds by the button in its heading. The finished and the cancelled statuses start folded. Folding exists only on a phone — wider, a column is always whole.
 - **Moving a task.** Dragging does not work under a finger, so beside each card there is a button that lists the statuses the task may go to (the same rule as dragging, the same request to the server). Not shown on «Поставленные мной» and while several tasks are being chosen.
 
+**Added 2026-12-11, after the owner tried it on a phone** (screens were cut off at the right edge; the outer buttons of the bar sat in the rounded corners):
+
+- The bar keeps away from the screen's edges and bottom, so the outer buttons are not in the rounded corners.
+- «Структура» on a phone is an indented list (a department, its manager, the employees under them) instead of the sideways chart.
+- «Карта участия» opens at the scale at which the whole figure fits the width (down to 33%).
+- «Выходные»: a narrow name column, and each table opens at today.
+- «Продажи и долги»: every block fits the width; only the bars of the months scroll sideways inside their block.
+
 No API and no right changed. PROVISIONAL (in `OPEN_QUESTIONS.md`): which four sections are in the bar; which statuses start folded; the folded state is not remembered between visits.
 
 ### 2026-12-11 — D063: the CRM as a Telegram Mini App (owner's request)

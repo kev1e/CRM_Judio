@@ -19,7 +19,7 @@ import type { Named } from "@/lib/project-zones";
 
 type View = "euler" | "board" | "list";
 const VIEWS: readonly View[] = ["euler", "board", "list"];
-const ZOOM_STEPS = [50, 67, 80, 100, 125, 150, 200];
+const ZOOM_STEPS = [33, 40, 50, 67, 80, 100, 125, 150, 200];
 
 const iconButton =
   "inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50";
@@ -85,6 +85,7 @@ export function ParticipationMap({
   const [open, setOpen] = useState<string | null>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -124,6 +125,30 @@ export function ParticipationMap({
     };
   }, [picking, menu]);
 
+  // A phone is narrower than the figure: it opens at the scale that shows it whole.
+  useEffect(() => {
+    const box = canvas.current;
+    if (!box || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    // The observer reports the size once it is known; only that first report counts.
+    let measured = false;
+    const observer = new ResizeObserver(() => {
+      if (measured) {
+        return;
+      }
+      measured = true;
+      const scale = fitting();
+      if (scale < 100) {
+        setZoom(scale);
+      }
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+    // Only when another project or another view is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, view]);
+
   function choose(id: string) {
     setProjectId(id);
     setPicking(false);
@@ -147,8 +172,25 @@ export function ParticipationMap({
     });
   }
 
+  /** The largest scale, up to 100%, at which the whole figure fits the width. */
+  function fitting(): number {
+    const width = canvas.current?.clientWidth ?? 0;
+    if (!map || width === 0) {
+      return 100;
+    }
+    const figure = layout(map.departments.length);
+    const need =
+      2 *
+      Math.max(
+        figure.radius,
+        ...figure.centers.map((center) => Math.abs(center.x) + figure.radius),
+      );
+    const fits = ZOOM_STEPS.filter((one) => one <= 100 && (need * one) / 100 <= width - 16);
+    return fits[fits.length - 1] ?? ZOOM_STEPS[0] ?? 100;
+  }
+
   function fit() {
-    setZoom(100);
+    setZoom(fitting());
     setOffset({ x: 0, y: 0 });
   }
 
@@ -462,6 +504,7 @@ export function ParticipationMap({
       <div ref={stage} className="flex flex-1 flex-col gap-4 bg-background lg:flex-row">
         {view === "euler" ? (
           <div
+            ref={canvas}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={() => (drag.current = null)}

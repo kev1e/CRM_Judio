@@ -32,7 +32,7 @@ const buttonClass =
   "min-h-8 rounded-md border border-border px-2 py-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
 const fieldClass =
   "h-8 w-full rounded-md border border-border bg-background px-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const boxClass = "w-60 rounded-md border border-border bg-surface px-3 py-2 text-center";
+const boxClass = "w-full md:w-60 rounded-md border border-border bg-surface px-3 py-2 text-center";
 
 type Role = "designated" | "manager" | "employee" | "none";
 type Step = { path: string; method: "POST" | "DELETE"; body?: unknown };
@@ -433,9 +433,10 @@ export function StructureTree({
         </p>
       ) : null}
 
-      {/* A wide company does not fit a screen: the tree scrolls sideways. */}
-      <div className="overflow-x-auto pb-4">
-        <ul className="org-tree w-max min-w-full">
+      {/* A wide company does not fit a screen: the tree scrolls sideways. On a
+          phone it is an indented list instead (the styles of .org-tree). */}
+      <div className="pb-4 md:overflow-x-auto">
+        <ul className="org-tree w-full md:w-max md:min-w-full">
           <li>
             {top()}
             {tree.length > 0 ? (
