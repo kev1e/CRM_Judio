@@ -94,8 +94,15 @@ function Column({
   addLabel,
   onAdd,
   top,
+  folded,
+  foldLabel,
+  onFold,
   children,
 }: {
+  /** On a phone the column is a section that folds (D064); wider, it never does. */
+  folded: boolean;
+  foldLabel: string;
+  onFold: () => void;
   status: Status;
   count: number;
   highlight: boolean;
@@ -112,28 +119,42 @@ function Column({
       ref={setNodeRef}
       aria-labelledby={`column-${status.id}`}
       data-category={status.category}
-      className={`theme board-column flex max-w-72 min-w-56 flex-1 basis-0 flex-col gap-2.5 p-2.5 ${isOver && highlight ? "outline-3 outline-white" : ""}`}
+      className={`theme board-column flex w-full flex-col gap-2.5 p-2.5 md:w-auto md:max-w-72 md:min-w-56 md:flex-1 md:basis-0 ${isOver && highlight ? "outline-3 outline-white" : ""}`}
     >
       <h2
         id={`column-${status.id}`}
-        className="flex items-center justify-between px-1.5 pt-1 text-base font-semibold"
+        className="flex items-center justify-between gap-2 px-1.5 pt-1 text-base font-semibold"
       >
         {status.name}
-        <span className="font-normal text-muted-foreground">{count}</span>
+        <span className="flex items-center gap-1 font-normal text-muted-foreground">
+          {count}
+          <button
+            type="button"
+            aria-expanded={!folded}
+            aria-label={foldLabel}
+            onClick={onFold}
+            className="-my-2 -mr-1.5 flex size-11 items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
+          >
+            <Icon name={folded ? "chevronRight" : "chevronDown"} className="size-5" />
+          </button>
+        </span>
       </h2>
-      {top}
-      {children}
-      {onAdd && addLabel ? (
-        <button
-          type="button"
-          onClick={onAdd}
-          // Looks like a link under the cards; it opens the new-task window.
-          className="flex min-h-9 w-fit items-center gap-1.5 rounded px-1.5 text-left text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Icon name="plus" className="size-4" />
-          {addLabel}
-        </button>
-      ) : null}
+      {/* Folding is a phone matter: from the tablet width up the column is always whole. */}
+      <div className={folded ? "hidden md:contents" : "contents"}>
+        {top}
+        {children}
+        {onAdd && addLabel ? (
+          <button
+            type="button"
+            onClick={onAdd}
+            // Looks like a link under the cards; it opens the new-task window.
+            className="flex min-h-9 w-fit items-center gap-1.5 rounded px-1.5 text-left text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Icon name="plus" className="size-4" />
+            {addLabel}
+          </button>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -183,6 +204,60 @@ export function TaskBoard({
   const [doneDepartment, setDoneDepartment] = useState(ANY);
   const [doneProject, setDoneProject] = useState(ANY);
   const canSelect = view === "mine" || view === "all";
+  // D064, on a phone: the statuses are sections of one list. The finished and
+  // the cancelled ones start folded; the choice is kept while the page is open.
+  const [folded, setFolded] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        statuses
+          .filter((status) => status.category === "completed" || status.category === "cancelled")
+          .map((status) => status.id),
+      ),
+  );
+  // The task whose status is being chosen from the list (the phone's way to move it).
+  const [statusFor, setStatusFor] = useState<string | null>(null);
+  const movable = view !== "set" && !selecting;
+
+  function toggleFolded(statusId: string) {
+    setFolded((current) => {
+      const next = new Set(current);
+      if (!next.delete(statusId)) {
+        next.add(statusId);
+      }
+      return next;
+    });
+  }
+
+  /** A card and, on a phone, the button that moves it to another status. */
+  function cardRow(card: TaskCard, status: Status) {
+    return (
+      <Draggable key={card.id} id={card.id} disabled={!movable}>
+        <div className="flex items-stretch gap-1.5">
+          <div className="min-w-0 flex-1">
+            <TaskCardView
+              card={card}
+              onOpen={setOpenId}
+              now={now}
+              showProject={status.show_project}
+              selected={selected.has(card.id)}
+              onToggle={selecting ? toggleSelected : undefined}
+            />
+          </div>
+          {movable ? (
+            <button
+              type="button"
+              // Named without the title: the card beside it is the button that carries it.
+              aria-label={t("changeStatus")}
+              onClick={() => setStatusFor(card.id)}
+              className="theme flex w-11 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-(--shadow-card) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
+            >
+              <Icon name="set" className="size-5" />
+            </button>
+          ) : null}
+        </div>
+      </Draggable>
+    );
+  }
   // D061: the whole screen narrowed to the tasks of one assignee.
   const [onlyAssignee, setOnlyAssignee] = useState(ANY);
   const people = uniqueNamed(cards.map((card) => card.assignee));
@@ -327,6 +402,8 @@ export function TaskBoard({
     });
   }
 
+  const statusCard = statusFor ? (cards.find((card) => card.id === statusFor) ?? null) : null;
+
   return (
     <div className="flex min-h-dvh flex-col gap-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -455,7 +532,7 @@ export function TaskBoard({
               onDragCancel={() => setDraggingFrom(null)}
               onDragEnd={onDragEnd}
             >
-              <div className="quiet-scroll flex flex-1 items-start gap-3 overflow-x-auto pb-3">
+              <div className="quiet-scroll flex flex-1 flex-col gap-3 pb-3 md:flex-row md:items-start md:overflow-x-auto">
                 {statuses.map((status) => {
                   const everyCard = shown.filter((card) => card.status_id === status.id);
                   // D059: the finished column can be narrowed to a department and a project.
@@ -484,6 +561,11 @@ export function TaskBoard({
                       status={status}
                       count={inColumn.length}
                       highlight={allowed}
+                      folded={folded.has(status.id)}
+                      foldLabel={t(folded.has(status.id) ? "unfold" : "fold", {
+                        name: status.name,
+                      })}
+                      onFold={() => toggleFolded(status.id)}
                       top={
                         filterable ? (
                           <div className="flex flex-col gap-1.5 px-0.5">
@@ -568,43 +650,11 @@ export function TaskBoard({
                                     </span>
                                   </button>
                                 </h3>
-                                {open
-                                  ? group.cards.map((card) => (
-                                      <Draggable
-                                        key={card.id}
-                                        id={card.id}
-                                        disabled={view === "set" || selecting}
-                                      >
-                                        <TaskCardView
-                                          card={card}
-                                          onOpen={setOpenId}
-                                          now={now}
-                                          showProject={status.show_project}
-                                          selected={selected.has(card.id)}
-                                          onToggle={selecting ? toggleSelected : undefined}
-                                        />
-                                      </Draggable>
-                                    ))
-                                  : null}
+                                {open ? group.cards.map((card) => cardRow(card, status)) : null}
                               </section>
                             );
                           })
-                        : inColumn.map((card) => (
-                            <Draggable
-                              key={card.id}
-                              id={card.id}
-                              disabled={view === "set" || selecting}
-                            >
-                              <TaskCardView
-                                card={card}
-                                onOpen={setOpenId}
-                                now={now}
-                                showProject={status.show_project}
-                                selected={selected.has(card.id)}
-                                onToggle={selecting ? toggleSelected : undefined}
-                              />
-                            </Draggable>
-                          ))}
+                        : inColumn.map((card) => cardRow(card, status))}
                       {inColumn.length === 0 ? (
                         <p className="px-1 py-3 text-xs text-muted-foreground">
                           {everyCard.length > 0
@@ -619,7 +669,7 @@ export function TaskBoard({
                 })}
               </div>
             </DndContext>
-            <p className="text-xs text-muted-foreground">{t("dragHint")}</p>
+            <p className="hidden text-xs text-muted-foreground md:block">{t("dragHint")}</p>
           </>
         )
       ) : cards.length === 0 ? (
@@ -634,6 +684,55 @@ export function TaskBoard({
         </ul>
       )}
 
+      {statusCard ? (
+        <>
+          <button
+            type="button"
+            aria-label={t("statusClose")}
+            onClick={() => setStatusFor(null)}
+            className="fixed inset-0 z-40 bg-black/50 md:hidden"
+          />
+          <div
+            role="dialog"
+            aria-labelledby="status-sheet-title"
+            className="theme fixed inset-x-0 bottom-0 z-50 flex max-h-[80dvh] flex-col gap-2 overflow-y-auto rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl md:hidden"
+          >
+            <h2 id="status-sheet-title" className="text-base font-semibold">
+              {t("moveTo")}
+            </h2>
+            <p className="text-sm break-words text-muted-foreground">{statusCard.title}</p>
+            {statuses
+              .filter(
+                (status) =>
+                  status.id === statusCard.status_id ||
+                  canMove(statuses, statusCard.status_id, status.id),
+              )
+              .map((status) => {
+                const current = status.id === statusCard.status_id;
+                return (
+                  <button
+                    key={status.id}
+                    type="button"
+                    aria-pressed={current}
+                    disabled={current}
+                    onClick={() => {
+                      setStatusFor(null);
+                      void move(statusCard.id, status.id);
+                    }}
+                    className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-3.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${current ? "border-primary bg-muted font-semibold" : "border-border"}`}
+                  >
+                    {status.name}
+                    {current ? (
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {t("statusNow")}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+          </div>
+        </>
+      ) : null}
       {openId ? (
         <TaskModal
           key={openId}

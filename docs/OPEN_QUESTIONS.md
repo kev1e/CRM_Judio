@@ -90,6 +90,9 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D064: the bar on a phone | The first four available of: «Мои задачи», «Все задачи», «Проекты», «Выходные», «Поставленные мной», «Архив»; the rest behind «Ещё» | Owner's confirmation |
+| D064: folded statuses | Finished and cancelled statuses start folded on a phone; what the person folds is forgotten when the page is opened again | Owner's confirmation |
+| D064: the rest of the phone layout | Not done yet: the task window as a full screen, days off by week, tables as cards, Telegram's back button and colours | Owner's priorities |
 | D063: how long launch data is accepted | 10 minutes after Telegram issued it (one more minute for clock difference); the same data can be used again within that time | Owner's confirmation |
 | D063: Telegram in a browser | Not supported: the CRM forbids being shown inside a frame (`X-Frame-Options: DENY`). The Mini App works in the Telegram apps for phone and computer | Owner's decision |
 | D063: the bot's button | Over https the button next to the input field opens the CRM instead of the list of commands; the commands work when typed | Owner's confirmation |

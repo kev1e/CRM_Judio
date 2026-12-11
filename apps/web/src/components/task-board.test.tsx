@@ -219,7 +219,10 @@ describe("TaskBoard", () => {
         column("Готово").getByRole("button", { name: /Подготовить предложение/ }),
       ).toBeInTheDocument(),
     );
-    expect(column("Нужно сделать").queryByRole("button")).not.toBeInTheDocument();
+    // (The column keeps its own fold button; no task is left in it.)
+    expect(
+      column("Нужно сделать").queryByRole("button", { name: /Подготовить предложение/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("lets a manager return a completed task to work or archive it at once", async () => {
@@ -928,5 +931,50 @@ describe("TaskBoard", () => {
       <TaskBoard view="mine" statuses={statuses} initialCards={[card({ id: "t-1" })]} />,
     );
     expect(screen.queryByLabelText("Фильтр по исполнителю")).toBeNull();
+  });
+
+  it("on a phone folds a status and moves a task from the list of statuses (D064)", async () => {
+    const user = userEvent.setup();
+    const posted: string[] = [];
+    fetchMock.mockImplementation(async (input, init) => {
+      if (init?.method === "POST") {
+        posted.push(`${String(input)} ${String(init.body)}`);
+      }
+      return new Response(JSON.stringify({ results: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    renderWithIntl(
+      <TaskBoard view="mine" statuses={statuses} initialCards={[card({ id: "t-1" })]} />,
+    );
+
+    // The finished column starts folded, the others open.
+    expect(screen.getByRole("button", { name: "Развернуть «Готово»" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    const fold = screen.getByRole("button", { name: `Свернуть «${statuses[0]?.name}»` });
+    await user.click(fold);
+    expect(
+      screen.getByRole("button", { name: `Развернуть «${statuses[0]?.name}»` }),
+    ).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(screen.getByRole("button", { name: "Сменить статус" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Перенести в статус" }));
+    // Where the task stands is shown and cannot be chosen.
+    expect(sheet.getByRole("button", { name: /сейчас/ })).toBeDisabled();
+    await user.click(sheet.getByRole("button", { name: "Готово" }));
+    expect(screen.queryByRole("dialog", { name: "Перенести в статус" })).toBeNull();
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toContain("/api/v1/tasks/t-1/transitions");
+    expect(posted[0]).toContain('"status_id":"done"');
+  });
+
+  it("offers no status button on tasks set to others", () => {
+    renderWithIntl(
+      <TaskBoard view="set" statuses={statuses} initialCards={[card({ id: "t-1" })]} />,
+    );
+    expect(screen.queryByRole("button", { name: "Сменить статус" })).toBeNull();
   });
 });

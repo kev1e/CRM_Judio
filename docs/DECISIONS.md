@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D064 | **The CRM on a phone**: the sections are a bar at the bottom with «Ещё»; the board is one list whose statuses fold; a task is moved by a button that lists the statuses | APPROVED (2026-12-11, owner, chosen from drawn variants) |
 | D063 | **The CRM opens inside Telegram as a Mini App**, beside the site; there the person is signed in by Telegram's signature, without the password and the approval prompt | APPROVED (2026-12-11, owner); details PROVISIONAL |
 | D062 | **«Продажи и долги»**: a dashboard of the company's sales spreadsheet (debt by buyer, the month's sales, months against a year before, buyers) for department managers, the head of the company and the administrator; the CRM reads the sheet with a Google service account | APPROVED (2026-12-10, owner); details PROVISIONAL |
 | D061 | **The task screens are filtered by assignee**: a list above the board shows the tasks of one person | APPROVED (2026-12-10, owner) |
@@ -420,6 +421,16 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-11 — D064: the phone layout (owner's choice)
+
+The owner was shown three ways to move between sections and three ways to show the board on a phone, and chose **the bar at the bottom** and **the board as one list with sections**.
+
+- **Sections.** Below the tablet width the side list is replaced by a bar fixed at the bottom: the first four sections the person has, in the order «Мои задачи», «Все задачи», «Проекты», «Выходные», «Поставленные мной», «Архив», and «Ещё», which opens the rest, the profile and the sign-out. From the tablet width up nothing changes.
+- **Board.** On a phone the statuses lie one under another; each folds by the button in its heading. The finished and the cancelled statuses start folded. Folding exists only on a phone — wider, a column is always whole.
+- **Moving a task.** Dragging does not work under a finger, so beside each card there is a button that lists the statuses the task may go to (the same rule as dragging, the same request to the server). Not shown on «Поставленные мной» and while several tasks are being chosen.
+
+No API and no right changed. PROVISIONAL (in `OPEN_QUESTIONS.md`): which four sections are in the bar; which statuses start folded; the folded state is not remembered between visits.
 
 ### 2026-12-11 — D063: the CRM as a Telegram Mini App (owner's request)
 
