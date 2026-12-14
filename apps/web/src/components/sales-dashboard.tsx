@@ -329,29 +329,30 @@ function MonthsTable({ board }: { board: SalesDashboard }) {
           {t("copyFailed")}
         </p>
       ) : null}
-      <div className="quiet-scroll overflow-x-auto">
-        <table className="w-full min-w-[40rem] text-left text-sm tabular-nums">
+      {/* `relative`: the hidden heading of the last column stays inside the scrolled box. */}
+      <div className="quiet-scroll relative overflow-x-auto">
+        <table className="w-full min-w-[56rem] text-left text-sm tabular-nums">
           <thead className="text-xs text-muted-foreground">
             <tr>
               <th scope="col" className="py-1.5 font-medium">
                 {labels.month}
               </th>
-              <th scope="col" className="py-1.5 text-right font-medium">
+              <th scope="col" className="py-1.5 pl-6 text-right font-medium whitespace-nowrap">
                 {labels.total}
               </th>
-              <th scope="col" className="py-1.5 text-right font-medium">
+              <th scope="col" className="py-1.5 pl-6 text-right font-medium whitespace-nowrap">
                 {labels.paid}
               </th>
-              <th scope="col" className="py-1.5 text-right font-medium">
+              <th scope="col" className="py-1.5 pl-6 text-right font-medium whitespace-nowrap">
                 {labels.debt}
               </th>
-              <th scope="col" className="py-1.5 text-right font-medium">
+              <th scope="col" className="py-1.5 pl-6 text-right font-medium whitespace-nowrap">
                 {labels.count}
               </th>
-              <th scope="col" className="py-1.5 text-right font-medium">
+              <th scope="col" className="py-1.5 pl-6 text-right font-medium whitespace-nowrap">
                 {labels.lastYear}
               </th>
-              <th scope="col" className="py-1.5">
+              <th scope="col" className="sticky right-0 bg-background py-1.5">
                 <span className="sr-only">{t("copy")}</span>
               </th>
             </tr>
@@ -362,16 +363,17 @@ function MonthsTable({ board }: { board: SalesDashboard }) {
                 <th scope="row" className="py-1.5 pr-3 font-normal whitespace-nowrap">
                   {monthName(one.month)}
                 </th>
-                <td className="py-1.5 text-right whitespace-nowrap">{money(one.total)}</td>
-                <td className="py-1.5 text-right whitespace-nowrap">{money(one.paid)}</td>
-                <td className="py-1.5 text-right whitespace-nowrap">
+                <td className="py-1.5 pl-6 text-right whitespace-nowrap">{money(one.total)}</td>
+                <td className="py-1.5 pl-6 text-right whitespace-nowrap">{money(one.paid)}</td>
+                <td className="py-1.5 pl-6 text-right whitespace-nowrap">
                   {one.debt > 0 ? money(one.debt) : "—"}
                 </td>
-                <td className="py-1.5 text-right">{one.count}</td>
-                <td className="py-1.5 text-right whitespace-nowrap text-muted-foreground">
+                <td className="py-1.5 pl-6 text-right">{one.count}</td>
+                <td className="py-1.5 pl-6 text-right whitespace-nowrap text-muted-foreground">
                   {money(one.last_year)}
                 </td>
-                <td className="py-1 pl-3 text-right">
+                {/* Stays in sight while the figures scroll sideways under it. */}
+                <td className="sticky right-0 bg-background py-1 pl-4 text-right">
                   <button
                     type="button"
                     aria-label={t("copyMonth", { month: monthName(one.month) })}
@@ -504,7 +506,7 @@ export function SalesDashboardPanel({ initial }: { initial: SalesDashboard }) {
   const monthChange = changePercent(board.month_total, board.month_last_year);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {t("channel")}
