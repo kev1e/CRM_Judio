@@ -90,6 +90,9 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D068: what is copied for a month | Month, the chosen channel/buyer, sales, paid, in debt, number of sales, a year before; debtors by name are not included | Owner's confirmation |
+| D068: which months | Only the 12 months shown on the screen | Owner's confirmation |
+| D067: what an additional account at the top may do | The same as the first: reads everything, changes nothing; a caption is one for the whole top | Owner's confirmation |
 | D064: the bar on a phone | The first four available of: «Мои задачи», «Все задачи», «Проекты», «Выходные», «Поставленные мной», «Архив»; the rest behind «Ещё» | Owner's confirmation |
 | D064: folded statuses | Finished and cancelled statuses start folded on a phone; what the person folds is forgotten when the page is opened again | Owner's confirmation |
 | D064: the rest of the phone layout | Not done yet: the task window as a full screen, days off by week, tables as cards, Telegram's back button and colours | Owner's priorities |

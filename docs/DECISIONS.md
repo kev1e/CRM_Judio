@@ -20,6 +20,8 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D068 | **«Продажи и долги»: the months as a table whose figures are copied** — one month as text, all months as a table for a spreadsheet | APPROVED (2026-12-14, owner); the layout of the copied text PROVISIONAL |
+| D067 | **Several accounts may stand at the top of the company**; each holds the `company_head` role | APPROVED (2026-12-14, owner) |
 | D066 | **A screen opened in the last 15 seconds is shown again from the browser's memory**; two API processes; the employees list reads departments in bulk | APPROVED (2026-12-11, owner: "варианты 2 и 3, 15 секунд") |
 | D065 | **Switching sections does not reload the page**: only the new screen is fetched; the server still reads the session and the data for every screen | APPROVED (2026-12-11, owner asked for fast switching) |
 | D064 | **The CRM on a phone**: the sections are a bar at the bottom with «Ещё»; the board is one list whose statuses fold; a task is moved by a button that lists the statuses | APPROVED (2026-12-11, owner, chosen from drawn variants) |
@@ -423,6 +425,29 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-14 — D067: several accounts at the top of the company (owner's request)
+
+"Добавить ещё одну роль того, кто стоит как компания, сделай там кнопку «Добавить»." Until now one account could be attached to the top of the structure (D048).
+
+- The first account stays where it was (`CompanyHead`, changed with «Изменить»). Any number of **additional** accounts can be put beside it (`organization_company_co_head`) with the «Добавить» button in the top box; each has «Убрать».
+- Every account at the top holds the same built-in `company_head` role: it reads everything the departments have and changes nothing by that. The role is given with the place and taken with it; an account keeps it while it stands there in either way.
+- An additional account that is made the first one is no longer listed twice. Nobody stands at the top twice.
+- Only whoever manages the organization (the administrator) changes the top; standing there gives no right to change it.
+- D050 follows: everybody may set a task to any of the accounts at the top.
+- A deleted account leaves the top together with its other places.
+
+API: `head.others` in `GET /structure` and `/structure/head`; `POST /structure/heads {user_id}`; `DELETE /structure/heads/{user_id}`. Audit: `structure.head_added`, `structure.head_removed`.
+
+### 2026-12-14 — D068: copying the figures by month (owner's request)
+
+"Информацию из статистики продаж и долгов можно было копировать помесячно."
+
+- «Продажи и долги» has a table «Цифры по месяцам» for the 12 months shown, newest first: sales, paid, in debt, the number of sales, the same month a year before. It replaces the folded table under the chart. The API gives each month `paid`, `debt` and `count`.
+- «Копировать» beside a month puts its figures on the clipboard as a few lines of text; «Копировать все месяцы» copies the table tab-separated, numbers without spaces or a currency sign, so that it pastes into a spreadsheet as numbers. The chosen channel and buyer are applied and named in what is copied.
+- Nothing leaves the CRM by itself: copying is the viewer's own action, with the data they already see (`sales.read`).
+
+PROVISIONAL (in `OPEN_QUESTIONS.md`): which lines the copied text has; only the 12 months on the screen can be copied.
 
 ### 2026-12-11 — D066: screens kept for 15 seconds; a lighter server path (owner's decision)
 

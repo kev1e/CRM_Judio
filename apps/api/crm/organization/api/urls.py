@@ -5,6 +5,12 @@ from crm.organization.api import views
 urlpatterns = [
     path("structure", views.StructureView.as_view(), name="structure"),
     path("structure/head", views.CompanyHeadView.as_view(), name="structure-head"),
+    path("structure/heads", views.CompanyHeadsView.as_view(), name="structure-heads"),
+    path(
+        "structure/heads/<uuid:user_id>",
+        views.CompanyHeadOtherView.as_view(),
+        name="structure-head-other",
+    ),
     path(
         "department-candidates",
         views.MemberCandidatesView.as_view(),

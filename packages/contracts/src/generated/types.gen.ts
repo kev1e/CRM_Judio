@@ -147,6 +147,11 @@ export type CommentWriteRequest = {
 export type CompanyHead = {
     title: string;
     user: Person | null;
+    others: Array<Person>;
+};
+
+export type CompanyHeadAddRequest = {
+    user_id: string;
 };
 
 /**
@@ -679,6 +684,9 @@ export type SalesMonth = {
     month: string;
     total: number;
     last_year: number;
+    paid: number;
+    debt: number;
+    count: number;
 };
 
 export type SalesSync = {
@@ -2389,6 +2397,50 @@ export type StructureHeadUpdateResponses = {
 };
 
 export type StructureHeadUpdateResponse = StructureHeadUpdateResponses[keyof StructureHeadUpdateResponses];
+
+export type StructureHeadAddData = {
+    body: CompanyHeadAddRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/structure/heads';
+};
+
+export type StructureHeadAddErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type StructureHeadAddError = StructureHeadAddErrors[keyof StructureHeadAddErrors];
+
+export type StructureHeadAddResponses = {
+    200: CompanyHead;
+};
+
+export type StructureHeadAddResponse = StructureHeadAddResponses[keyof StructureHeadAddResponses];
+
+export type StructureHeadRemoveData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/structure/heads/{user_id}';
+};
+
+export type StructureHeadRemoveErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type StructureHeadRemoveError = StructureHeadRemoveErrors[keyof StructureHeadRemoveErrors];
+
+export type StructureHeadRemoveResponses = {
+    200: CompanyHead;
+};
+
+export type StructureHeadRemoveResponse = StructureHeadRemoveResponses[keyof StructureHeadRemoveResponses];
 
 export type TaskAssigneesData = {
     body?: never;

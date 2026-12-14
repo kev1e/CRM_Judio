@@ -55,6 +55,12 @@ class ManagerAddSerializer(serializers.Serializer[Any]):
 class CompanyHeadSerializer(serializers.Serializer[Any]):
     title = serializers.CharField(allow_blank=True)
     user = PersonSerializer(allow_null=True)
+    # D067: the other accounts standing at the top beside `user`.
+    others = PersonSerializer(many=True)
+
+
+class CompanyHeadAddSerializer(serializers.Serializer[Any]):
+    user_id = serializers.UUIDField()
 
 
 class StructureSerializer(serializers.Serializer[Any]):

@@ -1,5 +1,5 @@
 import type { Department, User } from "@crm/contracts";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,7 +54,7 @@ function show(overrides: Partial<Parameters<typeof StructureTree>[0]> = {}) {
       users={users}
       canEdit
       canManage
-      initialHead={{ title: "", user: null }}
+      initialHead={{ title: "", user: null, others: [] }}
       {...overrides}
     />,
   );
@@ -226,7 +226,7 @@ describe("StructureTree", () => {
       canEdit: false,
       canManage: false,
       users: null,
-      initialHead: { title: "Директор", user: null },
+      initialHead: { title: "Директор", user: null, others: [] },
     });
 
     expect(screen.getByText("Директор")).toBeInTheDocument();
@@ -247,7 +247,7 @@ describe("StructureTree", () => {
   });
 
   it("names the top of the tree and attaches an account to it", async () => {
-    fetchMock.mockResolvedValueOnce(answer({ title: "Директор", user: pavel }));
+    fetchMock.mockResolvedValueOnce(answer({ title: "Директор", user: pavel, others: [] }));
     show();
 
     await userEvent.click(screen.getByRole("button", { name: "Изменить верх дерева" }));
@@ -268,5 +268,45 @@ describe("StructureTree", () => {
       method: "PATCH",
       body: { title: "Директор", user_id: "u-pavel" },
     });
+  });
+
+  it("puts one more person at the top and takes one away (D067)", async () => {
+    fetchMock
+      .mockResolvedValueOnce(answer({ title: "", user: pavel, others: [anna] }))
+      .mockResolvedValueOnce(answer({ title: "", user: pavel, others: [] }));
+    show({ initialHead: { title: "", user: pavel, others: [] } });
+
+    const add = screen.getByRole("combobox", { name: "Добавить в компанию" });
+    // Whoever already stands there is not offered again.
+    expect(within(add).queryByRole("option", { name: "Павел Орлов" })).toBeNull();
+    await userEvent.selectOptions(add, "u-anna");
+    const top = add.closest("form");
+    await userEvent.click(within(top as HTMLElement).getByRole("button", { name: "Добавить" }));
+
+    const others = await screen.findByRole("list", { name: "Также в компании" });
+    expect(within(others).getByText("Анна Петрова")).toBeInTheDocument();
+    expect(sent(0)).toEqual({
+      path: "/api/v1/structure/heads",
+      method: "POST",
+      body: { user_id: "u-anna" },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Убрать из компании: Анна Петрова" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("list", { name: "Также в компании" })).toBeNull(),
+    );
+    expect(sent(1)).toMatchObject({ path: "/api/v1/structure/heads/u-anna", method: "DELETE" });
+  });
+
+  it("shows the others at the top to a reader, without buttons", () => {
+    show({
+      canEdit: false,
+      canManage: false,
+      users: null,
+      initialHead: { title: "", user: pavel, others: [anna] },
+    });
+    const others = screen.getByRole("list", { name: "Также в компании" });
+    expect(within(others).getByText("Анна Петрова")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

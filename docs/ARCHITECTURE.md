@@ -33,7 +33,7 @@ Stack revised on 2026-11-19 (D025, D026, D029, D030 in `DECISIONS.md`).
 | OpenAPI → TS types | `@hey-api/openapi-ts` 0.99.0 | `openapi-typescript` requires TypeScript 5 |
 | Python | **3.14.10** primary; 3.15.2 CI compatibility run | D033, `.python-version` |
 | uv | 0.13.7 | |
-| Django / DRF / drf-spectacular | 6.1.3 / 3.18.3 / 0.30.0 | Django 6.1 is not an LTS line; plan the move to the next LTS when it ships |
+| Django / DRF / drf-spectacular | 6.1.4 / 3.18.3 / 0.30.0 | Django 6.1 is not an LTS line; plan the move to the next LTS when it ships |
 | psycopg | 3.3.9 (binary wheels) | |
 | Celery / redis-py | 5.7.0 / 8.1.0 | `packaging` 26.3 is declared explicitly: kombu 5.7.0 imports it without declaring it |
 | gunicorn | 27.0.0 | |

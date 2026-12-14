@@ -32,6 +32,7 @@ def test_schema_contains_only_own_tables() -> None:
         "identity_throttle_counter",
         "identity_user",
         "notifications_notification",
+        "organization_company_co_head",
         "organization_company_head",
         "organization_department",
         "organization_department_manager",

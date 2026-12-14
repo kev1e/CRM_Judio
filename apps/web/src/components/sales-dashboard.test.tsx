@@ -36,8 +36,15 @@ function board(overrides: Partial<SalesDashboard> = {}): SalesDashboard {
     month_count: 3,
     month_last_year: 120000,
     months: [
-      { month: "2026-11-01", total: 20000, last_year: 0 },
-      { month: "2026-12-01", total: 180000, last_year: 120000 },
+      { month: "2026-11-01", total: 20000, last_year: 0, paid: 20000, debt: 0, count: 1 },
+      {
+        month: "2026-12-01",
+        total: 180000,
+        last_year: 120000,
+        paid: 100000,
+        debt: 80000,
+        count: 3,
+      },
     ],
     top_buyers: [
       { name: "Агентство 1", amount: 130000, count: 2, debt: 30000 },
@@ -125,5 +132,42 @@ describe("SalesDashboardPanel", () => {
     await user.click(screen.getByRole("button", { name: "Обновить" }));
     expect(await screen.findByText("Неоплаченных размещений: 77")).toBeInTheDocument();
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "POST" });
+  });
+
+  it("copies one month as text and all months as a table", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    renderWithIntl(<SalesDashboardPanel initial={board({ channel: "Канал А" })} />);
+
+    const months = within(screen.getByRole("region", { name: "Цифры по месяцам" }));
+    // Newest first.
+    expect(months.getAllByRole("row")[1]).toHaveTextContent("декабрь 2026");
+
+    await user.click(months.getByRole("button", { name: "Копировать декабрь 2026" }));
+    expect(writeText).toHaveBeenLastCalledWith(
+      [
+        "Декабрь 2026",
+        "Канал: Канал А",
+        "Продажи: 180 000 ₽",
+        "Оплачено: 100 000 ₽",
+        "В долг: 80 000 ₽",
+        "Размещений: 3",
+        "Год назад: 120 000 ₽",
+      ].join("\n"),
+    );
+    expect(months.getByRole("button", { name: "Копировать декабрь 2026" })).toHaveTextContent(
+      "Скопировано",
+    );
+
+    await user.click(months.getByRole("button", { name: "Копировать все месяцы" }));
+    expect(writeText).toHaveBeenLastCalledWith(
+      [
+        "Канал: Канал А",
+        "Месяц\tПродажи\tОплачено\tВ долг\tРазмещений\tГод назад",
+        "Ноябрь 2026\t20000\t20000\t0\t1\t0",
+        "Декабрь 2026\t180000\t100000\t80000\t3\t120000",
+      ].join("\n"),
+    );
   });
 });
