@@ -31,7 +31,12 @@ from crm.common.actors import Actor
 from crm.common.exceptions import DomainError, PermissionDeniedError
 from crm.identity.models import User
 from crm.notifications import services as notifications
-from crm.organization.models import CompanyHead, Department, DepartmentMembership
+from crm.organization.models import (
+    CompanyCoHead,
+    CompanyHead,
+    Department,
+    DepartmentMembership,
+)
 from crm.projects import services as projects
 from crm.projects.models import Project
 from crm.tasks import policy, timeline
@@ -220,6 +225,8 @@ def _own_circle(user: User) -> QuerySet[User]:
     circle = (
         Q(pk=user.pk)
         | Q(pk__in=head_id)
+        # D067: everybody who stands at the top, not only the first account.
+        | Q(pk__in=CompanyCoHead.objects.values("user_id"))
         | Q(department_memberships__department__in=own_departments)
         | Q(managed_departments__department__in=own_departments)
     )

@@ -5,7 +5,18 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
 import { callApi } from "@/lib/api-client";
-import { changePercent, compact, money, monthName, niceMax, ringSlices, yearOf } from "@/lib/sales";
+import {
+  changePercent,
+  compact,
+  copyText,
+  money,
+  monthAsText,
+  monthName,
+  monthsAsTable,
+  niceMax,
+  ringSlices,
+  yearOf,
+} from "@/lib/sales";
 
 // Chart colours for the CRM's single dark theme: a fixed categorical order for
 // the debtors (checked for colour-blind separation), a neutral for "the rest"
@@ -19,6 +30,8 @@ type StateKey = (typeof STATES)[number] | "failed";
 
 const card =
   "theme flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background p-4 shadow-md";
+const copyButton =
+  "min-h-9 rounded-lg border border-border px-3 text-xs font-medium whitespace-nowrap hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const field =
   "h-10 min-w-44 max-w-64 rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -267,37 +280,112 @@ function MonthlyBars({ board }: { board: SalesDashboard }) {
           })}
         </svg>
       </div>
-      <details className="text-sm">
-        <summary className="w-fit cursor-pointer rounded text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {t("asTable")}
-        </summary>
-        <table className="mt-2 w-full max-w-xl text-left tabular-nums">
+    </section>
+  );
+}
+
+/**
+ * The months as a table, newest first, each with a button that copies its
+ * figures as text, and one that copies the whole table for a spreadsheet.
+ */
+function MonthsTable({ board }: { board: SalesDashboard }) {
+  const t = useTranslations("sales");
+  // What was copied last: a month, "all", or nothing; "failed" when the browser refused.
+  const [copied, setCopied] = useState<string | null>(null);
+  const months = [...board.months].reverse();
+  const labels = {
+    month: t("colMonth"),
+    total: t("colTotal"),
+    paid: t("paid"),
+    debt: t("inDebt"),
+    count: t("colCount"),
+    lastYear: t("colLastYear"),
+    channel: t("channel"),
+    buyer: t("buyer"),
+  };
+  const filter = { channel: board.channel, buyer: board.buyer };
+
+  async function copy(key: string, text: string) {
+    setCopied((await copyText(text)) ? key : "failed");
+  }
+
+  return (
+    <section className={card} aria-labelledby="sales-months-title">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="sales-months-title" className="text-base font-semibold">
+          {t("byMonth")}
+        </h2>
+        <button
+          type="button"
+          onClick={() => void copy("all", monthsAsTable(board.months, labels, filter))}
+          className={copyButton}
+        >
+          {t(copied === "all" ? "copied" : "copyAll")}
+        </button>
+      </div>
+      <p className="text-xs text-muted-foreground">{t("copyHint")}</p>
+      {copied === "failed" ? (
+        <p role="alert" className="text-sm text-danger">
+          {t("copyFailed")}
+        </p>
+      ) : null}
+      <div className="quiet-scroll overflow-x-auto">
+        <table className="w-full min-w-[40rem] text-left text-sm tabular-nums">
           <thead className="text-xs text-muted-foreground">
             <tr>
-              <th scope="col" className="py-1 font-medium">
-                {t("colMonth")}
+              <th scope="col" className="py-1.5 font-medium">
+                {labels.month}
               </th>
-              <th scope="col" className="py-1 text-right font-medium">
-                {t("colTotal")}
+              <th scope="col" className="py-1.5 text-right font-medium">
+                {labels.total}
               </th>
-              <th scope="col" className="py-1 text-right font-medium">
-                {t("colLastYear")}
+              <th scope="col" className="py-1.5 text-right font-medium">
+                {labels.paid}
+              </th>
+              <th scope="col" className="py-1.5 text-right font-medium">
+                {labels.debt}
+              </th>
+              <th scope="col" className="py-1.5 text-right font-medium">
+                {labels.count}
+              </th>
+              <th scope="col" className="py-1.5 text-right font-medium">
+                {labels.lastYear}
+              </th>
+              <th scope="col" className="py-1.5">
+                <span className="sr-only">{t("copy")}</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {months.map((one) => (
               <tr key={one.month} className="border-t border-border">
-                <th scope="row" className="py-1 font-normal">
+                <th scope="row" className="py-1.5 pr-3 font-normal whitespace-nowrap">
                   {monthName(one.month)}
                 </th>
-                <td className="py-1 text-right">{money(one.total)}</td>
-                <td className="py-1 text-right text-muted-foreground">{money(one.last_year)}</td>
+                <td className="py-1.5 text-right whitespace-nowrap">{money(one.total)}</td>
+                <td className="py-1.5 text-right whitespace-nowrap">{money(one.paid)}</td>
+                <td className="py-1.5 text-right whitespace-nowrap">
+                  {one.debt > 0 ? money(one.debt) : "—"}
+                </td>
+                <td className="py-1.5 text-right">{one.count}</td>
+                <td className="py-1.5 text-right whitespace-nowrap text-muted-foreground">
+                  {money(one.last_year)}
+                </td>
+                <td className="py-1 pl-3 text-right">
+                  <button
+                    type="button"
+                    aria-label={t("copyMonth", { month: monthName(one.month) })}
+                    onClick={() => void copy(one.month, monthAsText(one, labels, filter))}
+                    className={copyButton}
+                  >
+                    {t(copied === one.month ? "copied" : "copy")}
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </details>
+      </div>
     </section>
   );
 }
@@ -522,6 +610,7 @@ export function SalesDashboardPanel({ initial }: { initial: SalesDashboard }) {
         <DebtRing board={board} />
         <MonthlyBars board={board} />
       </div>
+      <MonthsTable board={board} />
       <TopBuyers board={board} />
       <p className="text-xs text-muted-foreground">{t("expensesLater")}</p>
     </div>

@@ -690,7 +690,7 @@ def test_the_top_of_the_structure_over_http(
     admin = sign_in(Employee(administrator, STRONG_PASSWORD, 424242))
     path = "/api/v1/structure/head"
 
-    assert admin.get(path).json() == {"title": "", "user": None}
+    assert admin.get(path).json() == {"title": "", "user": None, "others": []}
     named = call(admin, "patch", path, {"title": "Директор"})
     assert named.status_code == 200
     attached = call(admin, "patch", path, {"user_id": str(manager.user.pk)}).json()
@@ -740,7 +740,7 @@ def test_every_employee_sees_the_whole_structure(
     assert set(names) == {"Поддержка", "Продажи"}
     assert [m["display_name"] for m in names["Продажи"]["managers"]] == [manager.user.display_name]
     assert [m["id"] for m in names["Поддержка"]["members"]] == [str(anna.user.pk)]
-    assert body["head"] == {"title": "", "user": None}
+    assert body["head"] == {"title": "", "user": None, "others": []}
     # Seeing the structure is all she got: the lists and the editing stay closed.
     client = sign_in(anna)
     assert client.get("/api/v1/departments").status_code == 403
@@ -857,3 +857,87 @@ def test_the_role_follows_whoever_stands_at_the_top(
     org.set_company_head(actor=admin_actor, user_id=first.user.pk)
     users.delete_user(actor=admin_actor, user=first.user)
     assert not first.user.role_links.exists()
+
+
+# --- More than one account at the top (D067) ----------------------------------
+
+
+def test_several_accounts_stand_at_the_top(
+    admin_actor: Actor, make_employee: EmployeeFactory, manager: Employee
+) -> None:
+    from crm.access.permissions import COMPANY_HEAD_GRANTS
+
+    first, second, third = (make_employee(name) for name in ("dima", "vanya", "kolya"))
+    org.set_company_head(actor=admin_actor, user_id=first.user.pk)
+    org.add_company_head(actor=admin_actor, user_id=second.user.pk)
+    org.add_company_head(actor=admin_actor, user_id=third.user.pk)
+
+    for one in (first, second, third):
+        assert access.effective_grants(one.user) == {**BASELINE_GRANTS, **COMPANY_HEAD_GRANTS}
+    found = org.structure(actor=admin_actor)
+    assert found.head.user == first.user
+    assert found.co_heads == [second.user, third.user]
+    assert AuditEvent.objects.filter(action="structure.head_added").count() == 2
+
+    # Nobody stands there twice.
+    for again in (first, second):
+        with pytest.raises(DomainError) as error:
+            org.add_company_head(actor=admin_actor, user_id=again.user.pk)
+        assert error.value.code == "already_head"
+
+    # Taken from the top: the role goes with it, the others keep theirs.
+    org.remove_company_head(actor=admin_actor, user_id=second.user.pk)
+    assert access.effective_grants(second.user) == BASELINE_GRANTS
+    assert access.effective_grants(third.user) == {**BASELINE_GRANTS, **COMPANY_HEAD_GRANTS}
+    with pytest.raises(DomainError) as error:
+        org.remove_company_head(actor=admin_actor, user_id=second.user.pk)
+    assert error.value.code == "head_not_found"
+
+    # An additional account made the first one: it is not listed twice, and the
+    # previous first one loses the role.
+    org.set_company_head(actor=admin_actor, user_id=third.user.pk)
+    found = org.structure(actor=admin_actor)
+    assert (found.head.user, found.co_heads) == (third.user, [])
+    assert access.effective_grants(first.user) == BASELINE_GRANTS
+    assert access.effective_grants(third.user) == {**BASELINE_GRANTS, **COMPANY_HEAD_GRANTS}
+
+    # Only whoever manages the organization changes the top.
+    for stranger in (Actor.for_user(manager.user), Actor.for_user(first.user)):
+        with pytest.raises(PermissionDeniedError):
+            org.add_company_head(actor=stranger, user_id=second.user.pk)
+        with pytest.raises(PermissionDeniedError):
+            org.remove_company_head(actor=stranger, user_id=third.user.pk)
+
+
+def test_the_first_account_keeps_the_role_while_it_is_also_listed(
+    admin_actor: Actor, make_employee: EmployeeFactory
+) -> None:
+    from crm.access.permissions import COMPANY_HEAD_GRANTS
+
+    first, second = make_employee("dima"), make_employee("vanya")
+    org.set_company_head(actor=admin_actor, user_id=first.user.pk)
+    org.add_company_head(actor=admin_actor, user_id=second.user.pk)
+    # The first place is emptied: the additional account still reads everything.
+    org.set_company_head(actor=admin_actor, user_id=None)
+    assert access.effective_grants(first.user) == BASELINE_GRANTS
+    assert access.effective_grants(second.user) == {**BASELINE_GRANTS, **COMPANY_HEAD_GRANTS}
+
+
+def test_the_top_over_http(admin_actor: Actor, make_employee: EmployeeFactory) -> None:
+    second = make_employee("vanya")
+    anna = make_employee("anna")
+    org.add_company_head(actor=admin_actor, user_id=second.user.pk)
+
+    reader = sign_in(second)
+    body = reader.get("/api/v1/structure").json()
+    assert [one["id"] for one in body["head"]["others"]] == [str(second.user.pk)]
+    # Standing at the top gives no right to change it.
+    refused = reader.post(
+        "/api/v1/structure/heads",
+        {"user_id": str(anna.user.pk)},
+        format="json",
+        headers={"Origin": ORIGIN},
+    )
+    assert refused.status_code == 403
+    gone = reader.delete(f"/api/v1/structure/heads/{second.user.pk}", headers={"Origin": ORIGIN})
+    assert gone.status_code == 403

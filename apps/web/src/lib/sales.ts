@@ -91,3 +91,105 @@ export function ringSlices(
     return { value, share, path };
   });
 }
+
+type MonthFigures = {
+  month: string;
+  total: number;
+  paid: number;
+  debt: number;
+  count: number;
+  last_year: number;
+};
+type CopyLabels = {
+  month: string;
+  total: string;
+  paid: string;
+  debt: string;
+  count: string;
+  lastYear: string;
+  channel: string;
+  buyer: string;
+};
+type CopyFilter = { channel: string; buyer: string };
+
+function filterLines(labels: CopyLabels, filter: CopyFilter): string[] {
+  return [
+    ...(filter.channel ? [`${labels.channel}: ${filter.channel}`] : []),
+    ...(filter.buyer ? [`${labels.buyer}: ${filter.buyer}`] : []),
+  ];
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+// A plain space between thousands: it survives any messenger.
+const plain = (amount: number) => money(amount).replace(/\s/g, " ");
+
+/** One month as a few lines of text, to paste into a message. */
+export function monthAsText(one: MonthFigures, labels: CopyLabels, filter: CopyFilter): string {
+  return [
+    capital(monthName(one.month)),
+    ...filterLines(labels, filter),
+    `${labels.total}: ${plain(one.total)}`,
+    `${labels.paid}: ${plain(one.paid)}`,
+    `${labels.debt}: ${plain(one.debt)}`,
+    `${labels.count}: ${one.count}`,
+    `${labels.lastYear}: ${plain(one.last_year)}`,
+  ].join("\n");
+}
+
+/**
+ * Every month as tab-separated rows, oldest first, to paste into a
+ * spreadsheet: numbers without spaces or a currency sign, so they stay numbers.
+ */
+export function monthsAsTable(
+  months: MonthFigures[],
+  labels: CopyLabels,
+  filter: CopyFilter,
+): string {
+  const head = [
+    labels.month,
+    labels.total,
+    labels.paid,
+    labels.debt,
+    labels.count,
+    labels.lastYear,
+  ];
+  const rows = months.map((one) => [
+    capital(monthName(one.month)),
+    one.total,
+    one.paid,
+    one.debt,
+    one.count,
+    one.last_year,
+  ]);
+  return [
+    ...filterLines(labels, filter),
+    head.join("\t"),
+    ...rows.map((row) => row.join("\t")),
+  ].join("\n");
+}
+
+/** Puts text on the clipboard; false when the browser does not allow it. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the older way below.
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const done = document.execCommand("copy");
+    area.remove();
+    return done;
+  } catch {
+    return false;
+  }
+}

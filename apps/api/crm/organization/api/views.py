@@ -15,6 +15,7 @@ from crm.identity.api.serializers import ErrorSerializer
 from crm.identity.models import User
 from crm.organization import services
 from crm.organization.api.serializers import (
+    CompanyHeadAddSerializer,
     CompanyHeadSerializer,
     CompanyHeadUpdateSerializer,
     DepartmentCreateSerializer,
@@ -236,7 +237,11 @@ class DepartmentManagerView(APIView):
 
 
 def _head_body(head: CompanyHead) -> dict[str, Any]:
-    return {"title": head.title, "user": _person(head.user) if head.user else None}
+    return {
+        "title": head.title,
+        "user": _person(head.user) if head.user else None,
+        "others": [_person(user) for user in services.co_heads()],
+    }
 
 
 class StructureView(APIView):
@@ -293,4 +298,36 @@ class CompanyHeadView(APIView):
             title=data.get("title", services.KEEP),
             user_id=data.get("user_id", services.KEEP),
         )
+        return _head_response(head)
+
+
+_HEAD_ERRORS = {400: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer}
+
+
+class CompanyHeadsView(APIView):
+    """D067: one more account at the top of the company."""
+
+    @extend_schema(
+        operation_id="structure_head_add",
+        request=CompanyHeadAddSerializer,
+        responses={200: CompanyHeadSerializer, **_HEAD_ERRORS},
+        tags=["departments"],
+    )
+    def post(self, request: Request) -> Response:
+        serializer = CompanyHeadAddSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        head = services.add_company_head(
+            actor=_actor(request), user_id=serializer.validated_data["user_id"]
+        )
+        return _head_response(head)
+
+
+class CompanyHeadOtherView(APIView):
+    @extend_schema(
+        operation_id="structure_head_remove",
+        responses={200: CompanyHeadSerializer, **_HEAD_ERRORS},
+        tags=["departments"],
+    )
+    def delete(self, request: Request, user_id: UUID) -> Response:
+        head = services.remove_company_head(actor=_actor(request), user_id=user_id)
         return _head_response(head)

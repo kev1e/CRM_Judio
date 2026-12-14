@@ -15,6 +15,9 @@ import {
 const ERROR_KEYS = [
   "invalid_responsibility",
   "invalid_head_title",
+  "already_head",
+  "head_not_found",
+  "user_not_found",
   "user_inactive",
   "department_closed",
   "primary_department_required",
@@ -144,6 +147,25 @@ export function StructureTree({
         }
         setHead(result.data);
         setEditingHead(false);
+      })
+      .finally(() => setBusy(false));
+  }
+
+  /** D067: one more account at the top, or one of them taken away. */
+  function changeHeads(method: "POST" | "DELETE", userId: string, done?: () => void) {
+    setBusy(true);
+    setError(null);
+    void callApi<CompanyHead>(
+      method === "POST" ? API_PATHS.structureHeads : `${API_PATHS.structureHeads}/${userId}`,
+      method === "POST" ? { method, body: { user_id: userId } } : { method },
+    )
+      .then((result) => {
+        if (!result.ok) {
+          setError(toErrorKey(result.code));
+          return;
+        }
+        setHead(result.data);
+        done?.();
       })
       .finally(() => setBusy(false));
   }
@@ -352,6 +374,8 @@ export function StructureTree({
       );
     }
     const note = head.user ? (notes[head.user.id] ?? head.user.responsibility) : "";
+    const atTop = new Set([head.user?.id, ...head.others.map((one) => one.id)]);
+    const candidates = people.filter((one) => !atTop.has(one.id));
     return (
       <div className={`${boxClass} flex flex-col items-center gap-1`}>
         <span className="font-semibold">{head.title || t("company")}</span>
@@ -360,6 +384,56 @@ export function StructureTree({
             <span className="text-sm">{head.user.display_name}</span>
             {note ? <span className="text-sm">{`${t("responsibility")}: ${note}`}</span> : null}
           </>
+        ) : null}
+        {head.others.length > 0 ? (
+          // Not a <ul>: inside the tree a list is drawn as a branch with lines.
+          <div role="list" aria-label={t("headOthers")} className="flex w-full flex-col gap-1">
+            {head.others.map((one) => (
+              <div
+                key={one.id}
+                role="listitem"
+                className="flex items-center justify-center gap-2 text-sm"
+              >
+                <span className="min-w-0 break-words">{one.display_name}</span>
+                {canManage ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={t("headRemove", { name: one.display_name })}
+                    onClick={() => changeHeads("DELETE", one.id)}
+                    className={buttonClass}
+                  >
+                    {t("remove")}
+                  </button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {canManage && candidates.length > 0 ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const userId = String(new FormData(form).get("user_id") ?? "");
+              if (userId) {
+                changeHeads("POST", userId, () => form.reset());
+              }
+            }}
+            className="flex w-full flex-col gap-1"
+          >
+            <select name="user_id" defaultValue="" aria-label={t("headAdd")} className={fieldClass}>
+              <option value="">{t("headAdd")}</option>
+              {candidates.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.display_name}
+                </option>
+              ))}
+            </select>
+            <button type="submit" disabled={busy} className={buttonClass}>
+              {t("add")}
+            </button>
+          </form>
         ) : null}
         {canManage ? (
           <button

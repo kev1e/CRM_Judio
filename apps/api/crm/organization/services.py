@@ -35,6 +35,7 @@ from crm.common.actors import Actor
 from crm.common.exceptions import DomainError
 from crm.identity.models import User
 from crm.organization.models import (
+    CompanyCoHead,
     CompanyHead,
     Department,
     DepartmentManager,
@@ -407,7 +408,9 @@ def forget_user(*, actor: Actor, user: User) -> int:
     memberships = DepartmentMembership.objects.filter(user_id=user.pk)
     member_ids = [str(pk) for pk in memberships.values_list("department_id", flat=True)]
     memberships.delete()
-    if CompanyHead.objects.filter(user_id=user.pk).update(user=None):
+    was_head = bool(CompanyHead.objects.filter(user_id=user.pk).update(user=None))
+    was_co_head, _ = CompanyCoHead.objects.filter(user_id=user.pk).delete()
+    if was_head or was_co_head:
         access.sync_system_role(
             actor=actor, user=user, role_key=COMPANY_HEAD_ROLE_KEY, should_hold=False
         )
@@ -507,6 +510,8 @@ def delete_department(
 @dataclass(frozen=True, slots=True)
 class Structure:
     head: CompanyHead
+    # D067: the other accounts at the top, beside the head's own.
+    co_heads: list[User]
     departments: list[Department]
     unplaced: list[User]
 
@@ -527,6 +532,7 @@ def structure(*, actor: Actor) -> Structure:
     )
     return Structure(
         head=head if head is not None else CompanyHead(),
+        co_heads=co_heads(),
         departments=departments,
         unplaced=list(unplaced),
     )
@@ -542,6 +548,76 @@ class _Keep:
 
 
 KEEP = _Keep()
+
+
+def co_heads() -> list[User]:
+    """The other accounts at the top of the company, in the order they were added."""
+    return [
+        link.user
+        for link in CompanyCoHead.objects.select_related("user").filter(
+            user__deleted_at__isnull=True
+        )
+    ]
+
+
+def _stands_at_top(user_id: UUID) -> bool:
+    return (
+        CompanyHead.objects.filter(user_id=user_id).exists()
+        or CompanyCoHead.objects.filter(user_id=user_id).exists()
+    )
+
+
+def add_company_head(*, actor: Actor, user_id: UUID) -> CompanyHead:
+    """Put one more account at the top of the company (D067). It gets the same
+    built-in `company_head` role as the first one: it reads everything the
+    departments have and changes nothing by that."""
+    _require_manage(actor)
+    with transaction.atomic():
+        head, _created = CompanyHead.objects.select_for_update().get_or_create(
+            pk=CompanyHead.SINGLETON_ID
+        )
+        user = _active_user(user_id)
+        if head.user_id == user.pk or CompanyCoHead.objects.filter(user=user).exists():
+            raise DomainError("already_head", "This account already stands at the top.")
+        CompanyCoHead.objects.create(user=user)
+        access.sync_system_role(
+            actor=actor, user=user, role_key=COMPANY_HEAD_ROLE_KEY, should_hold=True
+        )
+        audit.record(
+            actor=actor,
+            action="structure.head_added",
+            entity_type="company_head",
+            entity_id=str(head.pk),
+            metadata={"user_id": str(user.pk)},
+        )
+    return head
+
+
+def remove_company_head(*, actor: Actor, user_id: UUID) -> CompanyHead:
+    """Take one of the additional accounts from the top. The first account is
+    changed with `set_company_head`."""
+    _require_manage(actor)
+    with transaction.atomic():
+        head, _created = CompanyHead.objects.select_for_update().get_or_create(
+            pk=CompanyHead.SINGLETON_ID
+        )
+        link = CompanyCoHead.objects.select_related("user").filter(user_id=user_id).first()
+        if link is None:
+            raise DomainError("head_not_found", "This account does not stand at the top.")
+        user = link.user
+        link.delete()
+        if not _stands_at_top(user.pk):
+            access.sync_system_role(
+                actor=actor, user=user, role_key=COMPANY_HEAD_ROLE_KEY, should_hold=False
+            )
+        audit.record(
+            actor=actor,
+            action="structure.head_removed",
+            entity_type="company_head",
+            entity_id=str(head.pk),
+            metadata={"user_id": str(user.pk)},
+        )
+    return head
 
 
 def company_head(*, actor: Actor) -> CompanyHead:
@@ -574,12 +650,15 @@ def set_company_head(
         previous = head.user
         if not isinstance(user_id, _Keep):
             head.user = None if user_id is None else _active_user(user_id)
+            if head.user is not None:
+                # Already at the top as one more account: now it is the first one.
+                CompanyCoHead.objects.filter(user_id=head.user.pk).delete()
         after = {"title": head.title, "user_id": str(head.user_id) if head.user_id else None}
         if after != before:
             head.save()
             if after["user_id"] != before["user_id"]:
                 for holder, should_hold in ((previous, False), (head.user, True)):
-                    if holder is not None:
+                    if holder is not None and (should_hold or not _stands_at_top(holder.pk)):
                         access.sync_system_role(
                             actor=actor,
                             user=holder,

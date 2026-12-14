@@ -33,6 +33,10 @@ class SalesMonthSerializer(serializers.Serializer[Any]):
     total = _Money()
     # The same month a year earlier.
     last_year = _Money()
+    # Of `total`: paid, still owed, and the number of sales.
+    paid = _Money()
+    debt = _Money()
+    count = serializers.IntegerField()
 
 
 class BuyerLineSerializer(serializers.Serializer[Any]):

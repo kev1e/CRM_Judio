@@ -119,3 +119,22 @@ class CompanyHead(models.Model):
 
     def __str__(self) -> str:
         return self.title or "company head"
+
+
+class CompanyCoHead(models.Model):
+    """One more account standing at the top of the company, beside the one in
+    `CompanyHead` (owner's request, D067). It reads what the first one reads:
+    the same built-in `company_head` role follows this row."""
+
+    id = models.UUIDField(primary_key=True, default=new_id, editable=False)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "organization_company_co_head"
+        ordering = ["created_at", "id"]
+
+    def __str__(self) -> str:
+        return f"co-head:{self.user_id}"

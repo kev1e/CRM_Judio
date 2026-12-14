@@ -191,6 +191,10 @@ class MonthPoint:
     month: date
     total: Decimal
     last_year: Decimal
+    # Of `total`: what is paid, what is still owed, and how many sales it is.
+    paid: Decimal
+    debt: Decimal
+    count: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -266,18 +270,27 @@ def dashboard(*, actor: Actor, channel: str = "", buyer: str = "") -> Dashboard:
     month = _today().replace(day=1)
     in_month = sales.filter(day__gte=month, day__lt=_shift(month, 1))
     first = _shift(month, -(MONTHS_SHOWN - 1))
-    by_month = {
-        row["month"]: row["total"]
+    rows = {
+        row["month"]: row
         for row in sales.filter(day__gte=_shift(first, -12), day__lt=_shift(month, 1))
         .annotate(month=TruncMonth("day"))
         .values("month")
-        .annotate(total=Sum("amount"))
+        .annotate(
+            total=Sum("amount"),
+            paid=Sum("amount", filter=Q(is_paid=True)),
+            debt=Sum("amount", filter=Q(is_debt=True)),
+            count=Count("id"),
+        )
     }
+    by_month = {one: row["total"] for one, row in rows.items()}
     months = [
         MonthPoint(
             month=one,
             total=by_month.get(one, Decimal(0)),
             last_year=by_month.get(_shift(one, -12), Decimal(0)),
+            paid=(rows[one]["paid"] if one in rows else None) or Decimal(0),
+            debt=(rows[one]["debt"] if one in rows else None) or Decimal(0),
+            count=rows[one]["count"] if one in rows else 0,
         )
         for one in (_shift(first, step) for step in range(MONTHS_SHOWN))
     ]

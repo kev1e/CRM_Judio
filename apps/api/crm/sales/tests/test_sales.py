@@ -171,6 +171,10 @@ def test_the_figures(world: World) -> None:  # noqa: F811
     assert board.months[-1].total == Decimal("180000.50")
     assert board.months[-1].last_year == 70000
     assert board.months[-2].total == 20000
+    last = board.months[-1]
+    assert (last.paid, last.debt, last.count) == (Decimal(100000), Decimal("80000.50"), 3)
+    assert board.months[0].paid == 0
+    assert board.months[0].count == 0
     # The year's buyers; the sale of December 2025 is outside the 12 months.
     assert [(one.name, one.amount, one.debt) for one in board.top_buyers] == [
         ("Агентство 1", Decimal("130000.50"), Decimal("30000.50")),
@@ -234,5 +238,12 @@ def test_api(world: World) -> None:  # noqa: F811
     assert body["debtors"] == [
         {"name": "Агентство 1", "amount": 30001, "count": 1, "oldest": "2026-12-01"}
     ]
-    assert body["months"][-1] == {"month": "2026-12-01", "total": 30001, "last_year": 70000}
+    assert body["months"][-1] == {
+        "month": "2026-12-01",
+        "total": 30001,
+        "last_year": 70000,
+        "paid": 0,
+        "debt": 30001,
+        "count": 1,
+    }
     assert body["sync"]["error"] == ""

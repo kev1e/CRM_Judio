@@ -2084,6 +2084,84 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/structure/heads:
+    post:
+      operationId: structure_head_add
+      description: 'D067: one more account at the top of the company.'
+      tags:
+      - departments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyHeadAddRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyHead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/structure/heads/{user_id}:
+    delete:
+      operationId: structure_head_remove
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - departments
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyHead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/task-assignees:
     get:
       operationId: task_assignees
@@ -3791,9 +3869,22 @@ components:
           allOf:
           - $ref: '#/components/schemas/Person'
           nullable: true
+        others:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
       required:
+      - others
       - title
       - user
+    CompanyHeadAddRequest:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+      required:
+      - user_id
     CurrencyEnum:
       enum:
       - RUB
@@ -4939,9 +5030,18 @@ components:
           type: integer
         last_year:
           type: integer
+        paid:
+          type: integer
+        debt:
+          type: integer
+        count:
+          type: integer
       required:
+      - count
+      - debt
       - last_year
       - month
+      - paid
       - total
     SalesSync:
       type: object
