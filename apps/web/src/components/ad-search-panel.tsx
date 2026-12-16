@@ -153,7 +153,17 @@ export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; searc
   const jobActive = job !== null && ACTIVE_JOB.includes(job.status);
 
   return (
-    <div className="flex flex-col gap-4">
+    // On a wide screen (D071) everything is on one screen: the channels on the
+    // left, the search and what it found on the right.
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+      {error ? (
+        <p
+          role="alert"
+          className="theme rounded-lg lg:col-span-2 border border-danger bg-background px-3 py-2 text-sm text-danger"
+        >
+          {t(`errors.${error}`)}
+        </p>
+      ) : null}
       <div
         role="tablist"
         aria-label={t("phone.tabs")}
@@ -178,235 +188,238 @@ export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; searc
           </button>
         ))}
       </div>
-      <AdSearchRun
-        initial={search}
-        onError={report}
-        onJob={follow}
-        refresh={changes}
-        phone={{
-          open: sheet,
-          onClose: () => setSheet(false),
-          hidden: tab !== "results" && !sheet,
-          selected,
-          total: channels.length,
-          onChannels: () => {
-            setSheet(false);
-            setTab("channels");
-          },
-        }}
-      />
-      {sheet || jobActive ? null : (
-        <button
-          type="button"
-          onClick={() => setSheet(true)}
-          className="fixed right-4 bottom-[calc(4.5rem+max(1rem,env(safe-area-inset-bottom)))] z-20 inline-flex h-12 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
-        >
-          {t("phone.newSearch")}
-        </button>
-      )}
-      <div className={tab === "results" ? "contents" : "contents max-md:hidden"}>
-        {job ? (
-          <AdSearchResults
-            jobId={job.id}
-            channels={channels}
-            // The list follows the search: every new count asks for it again.
-            refreshKey={`${job.status}:${job.ads_found}:${job.possible_ads_found}`}
-            onError={report}
-            onChanged={() => setChanges((count) => count + 1)}
-          />
-        ) : null}
-      </div>
-
-      <div className={`flex gap-2 md:hidden ${tab === "channels" ? "" : "hidden"}`}>
-        {(["add", "import"] as const).map((one) => (
-          <button
-            key={one}
-            type="button"
-            aria-expanded={tool === one}
-            onClick={() => setTool(tool === one ? null : one)}
-            className={`${buttonClass} min-h-11 flex-1 ${tool === one ? "bg-muted" : "theme bg-background"}`}
-          >
-            {t(`phone.${one}`)}
-          </button>
-        ))}
-      </div>
-
-      <form
-        onSubmit={(event) => void add(event)}
-        className={`${card} ${tab === "channels" && tool === "add" ? "" : "max-md:hidden"}`}
-      >
-        <h2 className="text-base font-semibold">{t("addTitle")}</h2>
-        <textarea
-          name="text"
-          rows={3}
-          aria-label={t("addLabel")}
-          placeholder={t("addPlaceholder")}
-          className={`${fieldClass} py-2`}
+      <div className="flex min-w-0 flex-col gap-4 max-md:contents lg:order-2">
+        <AdSearchRun
+          initial={search}
+          onError={report}
+          onJob={follow}
+          refresh={changes}
+          phone={{
+            open: sheet,
+            onClose: () => setSheet(false),
+            hidden: tab !== "results" && !sheet,
+            selected,
+            total: channels.length,
+            onChannels: () => {
+              setSheet(false);
+              setTab("channels");
+            },
+          }}
         />
-        <p className="text-xs text-muted-foreground">{t("addHint")}</p>
-        <button type="submit" disabled={busy} className={primaryClass}>
-          {t(busy ? "adding" : "add")}
-        </button>
-        {outcome ? (
-          <div role="status" className="flex flex-col gap-1 text-sm">
-            <p>
-              {t("added", { count: outcome.added.length })}
-              {outcome.duplicates > 0 ? ` ${t("duplicates", { count: outcome.duplicates })}` : ""}
-            </p>
-            {outcome.invalid.length > 0 ? (
-              <>
-                <p className="text-danger">{t("invalidTitle")}</p>
-                <ul className="list-inside list-disc text-danger">
-                  {outcome.invalid.map((one, index) => (
-                    <li key={`${one.input}:${index}`} className="break-all">
-                      {one.input} —{" "}
-                      {t(
-                        `invalid.${(INVALID_CODES as readonly string[]).includes(one.code) ? (one.code as InvalidCode) : "invalid_format"}`,
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
-          </div>
-        ) : null}
-      </form>
-
-      <div
-        className={tab === "channels" && tool === "import" ? "contents" : "contents max-md:hidden"}
-      >
-        <AdSearchImport onImported={setChannels} />
+        {sheet || jobActive ? null : (
+          <button
+            type="button"
+            onClick={() => setSheet(true)}
+            className="fixed right-4 bottom-[calc(4.5rem+max(1rem,env(safe-area-inset-bottom)))] z-20 inline-flex h-12 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
+          >
+            {t("phone.newSearch")}
+          </button>
+        )}
+        <div className={tab === "results" ? "contents" : "contents max-md:hidden"}>
+          {job ? (
+            <AdSearchResults
+              jobId={job.id}
+              channels={channels}
+              // The list follows the search: every new count asks for it again.
+              refreshKey={`${job.status}:${job.ads_found}:${job.possible_ads_found}`}
+              onError={report}
+              onChanged={() => setChanges((count) => count + 1)}
+            />
+          ) : null}
+        </div>
       </div>
 
-      {error ? (
-        <p
-          role="alert"
-          className="theme rounded-lg border border-danger bg-background px-3 py-2 text-sm text-danger"
-        >
-          {t(`errors.${error}`)}
-        </p>
-      ) : null}
-
-      <section
-        className={`${card} ${tab === "channels" ? "" : "max-md:hidden"}`}
-        aria-labelledby="ad-channels-title"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="ad-channels-title" className="text-base font-semibold">
-            {t("channels")}
-          </h2>
-          <span className="text-xs text-muted-foreground">
-            {t("channelsCount", { count: channels.length, selected })}
-          </span>
+      <div className="flex min-w-0 flex-col gap-4 max-md:contents lg:order-1">
+        <div className={`flex gap-2 ${tab === "channels" ? "" : "max-md:hidden"}`}>
+          {(["add", "import"] as const).map((one) => (
+            <button
+              key={one}
+              type="button"
+              aria-expanded={tool === one}
+              onClick={() => setTool(tool === one ? null : one)}
+              className={`${buttonClass} min-h-11 flex-1 ${tool === one ? "bg-muted" : "theme bg-background"}`}
+            >
+              {t(`phone.${one}`)}
+            </button>
+          ))}
         </div>
-        {channels.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("empty")}</p>
-        ) : (
-          <ul className="flex flex-col">
-            {channels.map((channel) => (
-              <li
-                key={channel.id}
-                className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0 first:pt-0"
-              >
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <input
-                    type="checkbox"
-                    checked={channel.is_selected}
-                    disabled={busy}
-                    aria-label={t("select", { name: channel.name })}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      void act(() =>
-                        callApi<AdChannel>(base(channel.id), {
-                          method: "PATCH",
-                          body: { is_selected: checked },
-                        }),
-                      ).then((updated) => updated && replace(updated));
-                    }}
-                    className="size-5 accent-primary"
-                  />
-                  <span className="min-w-0 font-medium break-all">{channel.name}</span>
-                  {channel.title ? (
-                    <span className="min-w-0 text-sm break-words text-muted-foreground">
-                      {channel.title}
-                    </span>
-                  ) : null}
-                  <span
-                    className="chip"
-                    data-tone={channel.access_status === "ok" ? "green" : undefined}
-                  >
-                    {t(
-                      `status.${(STATUSES as readonly string[]).includes(channel.access_status) ? (channel.access_status as Status) : "pending"}`,
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={t("removeLabel", { name: channel.name })}
-                    onClick={() => {
-                      if (window.confirm(t("confirmRemove", { name: channel.name }))) {
-                        void act(() => callApi<null>(base(channel.id), { method: "DELETE" })).then(
-                          (done) =>
-                            done !== null &&
-                            setChannels((current) =>
-                              current.filter((one) => one.id !== channel.id),
-                            ),
-                        );
-                      }
-                    }}
-                    className={`${buttonClass} ml-auto`}
-                  >
-                    {t("remove")}
-                  </button>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 pl-8">
-                  <span className="text-xs text-muted-foreground">{t("dates")}:</span>
-                  {channel.known_dates.length === 0 ? (
-                    <span className="text-xs text-muted-foreground">{t("noDates")}</span>
-                  ) : (
-                    channel.known_dates.map((day) => (
-                      <span key={day} className="chip">
-                        {showDay(day)}
-                        <button
-                          type="button"
-                          disabled={busy}
-                          aria-label={t("removeDate", { date: showDay(day), name: channel.name })}
-                          onClick={() =>
-                            void act(() =>
-                              callApi<AdChannel>(`${base(channel.id)}/dates/${day}`, {
-                                method: "DELETE",
-                              }),
-                            ).then((updated) => updated && replace(updated))
-                          }
-                          className="-mr-1 rounded p-0.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                        >
-                          <Icon name="close" className="size-3.5" />
-                        </button>
-                      </span>
-                    ))
-                  )}
-                  <form
-                    onSubmit={(event) => void addDate(event, channel)}
-                    className="flex items-center gap-1.5"
-                  >
+
+        <form
+          onSubmit={(event) => void add(event)}
+          className={`${card} ${tool !== "add" ? "hidden" : tab === "channels" ? "" : "max-md:hidden"}`}
+        >
+          <h2 className="text-base font-semibold">{t("addTitle")}</h2>
+          <textarea
+            name="text"
+            rows={3}
+            aria-label={t("addLabel")}
+            placeholder={t("addPlaceholder")}
+            className={`${fieldClass} py-2`}
+          />
+          <p className="text-xs text-muted-foreground">{t("addHint")}</p>
+          <button type="submit" disabled={busy} className={primaryClass}>
+            {t(busy ? "adding" : "add")}
+          </button>
+          {outcome ? (
+            <div role="status" className="flex flex-col gap-1 text-sm">
+              <p>
+                {t("added", { count: outcome.added.length })}
+                {outcome.duplicates > 0 ? ` ${t("duplicates", { count: outcome.duplicates })}` : ""}
+              </p>
+              {outcome.invalid.length > 0 ? (
+                <>
+                  <p className="text-danger">{t("invalidTitle")}</p>
+                  <ul className="list-inside list-disc text-danger">
+                    {outcome.invalid.map((one, index) => (
+                      <li key={`${one.input}:${index}`} className="break-all">
+                        {one.input} —{" "}
+                        {t(
+                          `invalid.${(INVALID_CODES as readonly string[]).includes(one.code) ? (one.code as InvalidCode) : "invalid_format"}`,
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </form>
+
+        <div
+          className={
+            tool !== "import"
+              ? "hidden"
+              : tab === "channels"
+                ? "contents"
+                : "contents max-md:hidden"
+          }
+        >
+          <AdSearchImport onImported={setChannels} />
+        </div>
+
+        <section
+          className={`${card} ${tab === "channels" ? "" : "max-md:hidden"}`}
+          aria-labelledby="ad-channels-title"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="ad-channels-title" className="text-base font-semibold">
+              {t("channels")}
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {t("channelsCount", { count: channels.length, selected })}
+            </span>
+          </div>
+          {channels.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("empty")}</p>
+          ) : (
+            <ul className="flex flex-col">
+              {channels.map((channel) => (
+                <li
+                  key={channel.id}
+                  className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0 first:pt-0"
+                >
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <input
-                      type="date"
-                      name="day"
-                      max={today}
-                      min="2013-08-01"
-                      aria-label={t("dateLabel", { name: channel.name })}
-                      className={`${fieldClass} h-9`}
+                      type="checkbox"
+                      checked={channel.is_selected}
+                      disabled={busy}
+                      aria-label={t("select", { name: channel.name })}
+                      onChange={(event) => {
+                        const checked = event.target.checked;
+                        void act(() =>
+                          callApi<AdChannel>(base(channel.id), {
+                            method: "PATCH",
+                            body: { is_selected: checked },
+                          }),
+                        ).then((updated) => updated && replace(updated));
+                      }}
+                      className="size-5 accent-primary"
                     />
-                    <button type="submit" disabled={busy} className={buttonClass}>
-                      {t("addDate")}
+                    <span className="min-w-0 font-medium break-all">{channel.name}</span>
+                    {channel.title ? (
+                      <span className="min-w-0 text-sm break-words text-muted-foreground">
+                        {channel.title}
+                      </span>
+                    ) : null}
+                    <span
+                      className="chip"
+                      data-tone={channel.access_status === "ok" ? "green" : undefined}
+                    >
+                      {t(
+                        `status.${(STATUSES as readonly string[]).includes(channel.access_status) ? (channel.access_status as Status) : "pending"}`,
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={t("removeLabel", { name: channel.name })}
+                      onClick={() => {
+                        if (window.confirm(t("confirmRemove", { name: channel.name }))) {
+                          void act(() =>
+                            callApi<null>(base(channel.id), { method: "DELETE" }),
+                          ).then(
+                            (done) =>
+                              done !== null &&
+                              setChannels((current) =>
+                                current.filter((one) => one.id !== channel.id),
+                              ),
+                          );
+                        }
+                      }}
+                      className={`${buttonClass} ml-auto`}
+                    >
+                      {t("remove")}
                     </button>
-                  </form>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 pl-8">
+                    <span className="text-xs text-muted-foreground">{t("dates")}:</span>
+                    {channel.known_dates.length === 0 ? (
+                      <span className="text-xs text-muted-foreground">{t("noDates")}</span>
+                    ) : (
+                      channel.known_dates.map((day) => (
+                        <span key={day} className="chip">
+                          {showDay(day)}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            aria-label={t("removeDate", { date: showDay(day), name: channel.name })}
+                            onClick={() =>
+                              void act(() =>
+                                callApi<AdChannel>(`${base(channel.id)}/dates/${day}`, {
+                                  method: "DELETE",
+                                }),
+                              ).then((updated) => updated && replace(updated))
+                            }
+                            className="-mr-1 rounded p-0.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                          >
+                            <Icon name="close" className="size-3.5" />
+                          </button>
+                        </span>
+                      ))
+                    )}
+                    <form
+                      onSubmit={(event) => void addDate(event, channel)}
+                      className="flex items-center gap-1.5"
+                    >
+                      <input
+                        type="date"
+                        name="day"
+                        max={today}
+                        min="2013-08-01"
+                        aria-label={t("dateLabel", { name: channel.name })}
+                        className={`${fieldClass} h-9`}
+                      />
+                      <button type="submit" disabled={busy} className={buttonClass}>
+                        {t("addDate")}
+                      </button>
+                    </form>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
       {/* Room for the round button, so that it covers nothing at the end of the list. */}
       <div aria-hidden className="h-14 md:hidden" />
     </div>

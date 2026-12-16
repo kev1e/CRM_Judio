@@ -41,7 +41,7 @@ export default async function AdSearchPage() {
 
   return (
     <AppShell me={session.me} active="adSearch">
-      <main className="mx-auto flex max-w-5xl flex-col gap-5 p-5">
+      <main className="mx-auto flex max-w-7xl flex-col gap-5 p-5">
         <div className="flex flex-col gap-1">
           <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">{t("intro")}</p>
