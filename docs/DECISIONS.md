@@ -21,6 +21,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
 | D069 | **«Поиск рекламы»**: the company's Ads Parser Mini App moves into the CRM as a section for department managers, the head(s) of the company and the administrator; one shared list of channels; Telegram is read by a separate working account | APPROVED (2026-12-16, owner); built in parts |
+| D070 | «Поиск рекламы» on a phone: two tabs («Результаты», «Каналы») and a bottom sheet to start a search | Owner chose it from three drawn variants (2026-12-16) |
 | D068 | **«Продажи и долги»: the months as a table whose figures are copied** — one month as text, all months as a table for a spreadsheet | APPROVED (2026-12-14, owner); the layout of the copied text PROVISIONAL |
 | D067 | **Several accounts may stand at the top of the company**; each holds the `company_head` role | APPROVED (2026-12-14, owner) |
 | D066 | **A screen opened in the last 15 seconds is shown again from the browser's memory**; two API processes; the employees list reads departments in bulk | APPROVED (2026-12-11, owner: "варианты 2 и 3, 15 секунд") |
@@ -426,6 +427,17 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-16 — D070: «Поиск рекламы» on a phone (owner's choice)
+
+The owner was shown three drawn variants (tabs; a wizard; a feed with sheets) and chose a mix: **the tabs of the first and the sheet of the third**.
+
+- Below 48rem the screen has two tabs: «Результаты · N» (what the search is doing and what it found) and «Каналы · N» (the list, «+ Добавить», «Импорт из файла» — the two forms open by their buttons). A person with no search yet starts on «Каналы».
+- A search is started from a round button «＋ Новый поиск», which raises a sheet from the bottom: the modes are eight tiles to tap instead of a drop-down list, then the fields the chosen mode needs, how many channels are marked (with a way to change them), and a full-width «Начать поиск». Starting a search closes the sheet and shows «Результаты». The button is absent while a search is going on.
+- The wide screen is unchanged: it is the same components, the phone's parts are hidden by width. No new API, no new data.
+- Fixed on the way: the drop-down lists could run out of their card on a narrow screen.
+
+Checked in a browser at 390 px against an in-memory Telegram; not checked inside the real Telegram client.
 
 ### 2026-12-16 — D069: «Поиск рекламы» — the Ads Parser Mini App inside the CRM (owner's request)
 

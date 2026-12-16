@@ -8,7 +8,7 @@ import {
   type AdSearch,
 } from "@crm/contracts";
 import { useFormatter, useTranslations } from "next-intl";
-import { type FormEvent, useCallback, useState } from "react";
+import { type FormEvent, useCallback, useRef, useState } from "react";
 
 import { AdSearchImport } from "@/components/ad-search-import";
 import { AdSearchResults } from "@/components/ad-search-results";
@@ -41,6 +41,15 @@ type InvalidCode = (typeof INVALID_CODES)[number];
 const STATUSES = ["pending", "ok", "not_found", "unavailable", "forbidden", "temp_error"] as const;
 type Status = (typeof STATUSES)[number];
 
+const ACTIVE_JOB = [
+  "queued",
+  "running",
+  "pause_requested",
+  "paused",
+  "waiting_rate_limit",
+  "cancel_requested",
+];
+
 function toErrorKey(code: string): ErrorKey {
   return (ERROR_KEYS as readonly string[]).includes(code) ? (code as ErrorKey) : "unavailable";
 }
@@ -67,6 +76,20 @@ export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; searc
   const [job, setJob] = useState<AdJob | null>(search.job);
   // Counts a person's verdicts, so that the search block reads its numbers again.
   const [changes, setChanges] = useState(0);
+  // On a phone (D070) the screen is two tabs, and a search is started from a sheet.
+  const [tab, setTab] = useState<"results" | "channels">(search.job ? "results" : "channels");
+  const [sheet, setSheet] = useState(false);
+  const [tool, setTool] = useState<"add" | "import" | null>(null);
+  const lastJob = useRef(search.job?.id ?? null);
+  const follow = useCallback((next: AdJob | null) => {
+    setJob(next);
+    if (next && next.id !== lastJob.current) {
+      // A search has just been started: show what it finds.
+      lastJob.current = next.id;
+      setSheet(false);
+      setTab("results");
+    }
+  }, []);
   const report = useCallback((code: string | null) => setError(code ? toErrorKey(code) : null), []);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -127,22 +150,91 @@ export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; searc
   }
 
   const selected = channels.filter((one) => one.is_selected).length;
+  const jobActive = job !== null && ACTIVE_JOB.includes(job.status);
 
   return (
     <div className="flex flex-col gap-4">
-      <AdSearchRun initial={search} onError={report} onJob={setJob} refresh={changes} />
-      {job ? (
-        <AdSearchResults
-          jobId={job.id}
-          channels={channels}
-          // The list follows the search: every new count asks for it again.
-          refreshKey={`${job.status}:${job.ads_found}:${job.possible_ads_found}`}
-          onError={report}
-          onChanged={() => setChanges((count) => count + 1)}
-        />
-      ) : null}
+      <div
+        role="tablist"
+        aria-label={t("phone.tabs")}
+        className="theme flex rounded-xl border border-border bg-background p-1 md:hidden"
+      >
+        {(["results", "channels"] as const).map((one) => (
+          <button
+            key={one}
+            type="button"
+            role="tab"
+            aria-selected={tab === one}
+            onClick={() => setTab(one)}
+            className={`min-h-10 flex-1 rounded-lg px-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+              tab === one
+                ? "bg-primary font-medium text-primary-foreground"
+                : "text-muted-foreground"
+            }`}
+          >
+            {one === "results"
+              ? t("phone.results", { count: job ? job.ads_found + job.possible_ads_found : 0 })
+              : t("phone.channels", { count: channels.length })}
+          </button>
+        ))}
+      </div>
+      <AdSearchRun
+        initial={search}
+        onError={report}
+        onJob={follow}
+        refresh={changes}
+        phone={{
+          open: sheet,
+          onClose: () => setSheet(false),
+          hidden: tab !== "results" && !sheet,
+          selected,
+          total: channels.length,
+          onChannels: () => {
+            setSheet(false);
+            setTab("channels");
+          },
+        }}
+      />
+      {sheet || jobActive ? null : (
+        <button
+          type="button"
+          onClick={() => setSheet(true)}
+          className="fixed right-4 bottom-[calc(4.5rem+max(1rem,env(safe-area-inset-bottom)))] z-20 inline-flex h-12 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
+        >
+          {t("phone.newSearch")}
+        </button>
+      )}
+      <div className={tab === "results" ? "contents" : "contents max-md:hidden"}>
+        {job ? (
+          <AdSearchResults
+            jobId={job.id}
+            channels={channels}
+            // The list follows the search: every new count asks for it again.
+            refreshKey={`${job.status}:${job.ads_found}:${job.possible_ads_found}`}
+            onError={report}
+            onChanged={() => setChanges((count) => count + 1)}
+          />
+        ) : null}
+      </div>
 
-      <form onSubmit={(event) => void add(event)} className={card}>
+      <div className={`flex gap-2 md:hidden ${tab === "channels" ? "" : "hidden"}`}>
+        {(["add", "import"] as const).map((one) => (
+          <button
+            key={one}
+            type="button"
+            aria-expanded={tool === one}
+            onClick={() => setTool(tool === one ? null : one)}
+            className={`${buttonClass} min-h-11 flex-1 ${tool === one ? "bg-muted" : "theme bg-background"}`}
+          >
+            {t(`phone.${one}`)}
+          </button>
+        ))}
+      </div>
+
+      <form
+        onSubmit={(event) => void add(event)}
+        className={`${card} ${tab === "channels" && tool === "add" ? "" : "max-md:hidden"}`}
+      >
         <h2 className="text-base font-semibold">{t("addTitle")}</h2>
         <textarea
           name="text"
@@ -180,7 +272,11 @@ export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; searc
         ) : null}
       </form>
 
-      <AdSearchImport onImported={setChannels} />
+      <div
+        className={tab === "channels" && tool === "import" ? "contents" : "contents max-md:hidden"}
+      >
+        <AdSearchImport onImported={setChannels} />
+      </div>
 
       {error ? (
         <p
@@ -191,7 +287,10 @@ export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; searc
         </p>
       ) : null}
 
-      <section className={card} aria-labelledby="ad-channels-title">
+      <section
+        className={`${card} ${tab === "channels" ? "" : "max-md:hidden"}`}
+        aria-labelledby="ad-channels-title"
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="ad-channels-title" className="text-base font-semibold">
             {t("channels")}
@@ -308,6 +407,8 @@ export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; searc
           </ul>
         )}
       </section>
+      {/* Room for the round button, so that it covers nothing at the end of the list. */}
+      <div aria-hidden className="h-14 md:hidden" />
     </div>
   );
 }

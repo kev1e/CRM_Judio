@@ -141,4 +141,31 @@ describe("AdSearchPanel", () => {
     await waitFor(() => expect(list.queryByText("@first_channel")).toBeNull());
     expect(screen.getByText("Каналов пока нет. Добавьте первый в поле выше.")).toBeInTheDocument();
   });
+
+  it("on a phone: two tabs, and a search is started from a sheet", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<AdSearchPanel initial={[channel()]} search={IDLE} />);
+
+    // Nothing has been searched yet: the person starts with the channels.
+    expect(screen.getByRole("tab", { name: "Каналы · 1" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await user.click(screen.getByRole("tab", { name: "Результаты · 0" }));
+    expect(screen.getByRole("tab", { name: "Результаты · 0" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    expect(screen.queryByRole("button", { name: "Закрыть окно нового поиска" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "＋ Новый поиск" }));
+    expect(screen.getByRole("heading", { name: "Новый поиск" })).toBeInTheDocument();
+    // The modes are buttons to tap, and they drive the same form.
+    await user.click(screen.getByRole("radio", { name: /Вокруг дат/ }));
+    expect(screen.getByLabelText("Дней до даты")).toBeInTheDocument();
+    expect(screen.getByText("Каналов выбрано: 1 из 1.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Закрыть окно нового поиска" }));
+    expect(screen.getByRole("button", { name: "＋ Новый поиск" })).toBeInTheDocument();
+  });
 });
