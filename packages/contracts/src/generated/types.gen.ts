@@ -56,6 +56,66 @@ export type AdDatesAddRequest = {
     days: Array<string>;
 };
 
+export type AdImport = {
+    kind: string;
+    sheets: Array<string>;
+    mapping: AdImportMapping;
+    headers: Array<string>;
+    total_rows: number;
+    valid_rows: number;
+    duplicate_rows: number;
+    invalid_rows: number;
+    unique_channels: number;
+    unique_dates: number;
+    needs_date_order: boolean;
+    preview: Array<AdImportRow>;
+    row_errors: Array<AdImportError>;
+    imported: AdImported | null;
+};
+
+export type AdImportError = {
+    row: number;
+    channel: string;
+    date: string;
+    error: string;
+};
+
+export type AdImportMapping = {
+    sheet: string | null;
+    has_header: boolean;
+    channel_col: number | null;
+    date_col: number | null;
+    date_order: string | null;
+};
+
+export type AdImportRequestRequest = {
+    file?: Blob | File;
+    text?: string;
+    sheet?: string;
+    has_header?: boolean | null;
+    channel_col?: number;
+    date_col?: number;
+    date_order?: DateOrderEnum;
+    confirm?: boolean;
+};
+
+export type AdImportRow = {
+    row: number;
+    channel: string;
+    date: string;
+    parsed_date: string | null;
+    status: string;
+    error: string | null;
+};
+
+export type AdImported = {
+    channels_added: number;
+    channels_existing: number;
+    dates_added: number;
+    dates_duplicates: number;
+    invalid_rows: number;
+};
+
 export type AdJob = {
     id: string;
     mode: string;
@@ -323,6 +383,12 @@ export type CurrentUser = {
     display_name: string;
     avatar_version: number | null;
 };
+
+/**
+ * * `dmy` - dmy
+ * * `mdy` - mdy
+ */
+export type DateOrderEnum = 'dmy' | 'mdy';
 
 export type DayOffGroup = {
     kind: KindEnum;
@@ -1350,6 +1416,27 @@ export type AdSearchDateRemoveResponses = {
 };
 
 export type AdSearchDateRemoveResponse = AdSearchDateRemoveResponses[keyof AdSearchDateRemoveResponses];
+
+export type AdSearchImportData = {
+    body?: AdImportRequestRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ad-search/import';
+};
+
+export type AdSearchImportErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchImportError = AdSearchImportErrors[keyof AdSearchImportErrors];
+
+export type AdSearchImportResponses = {
+    200: AdImport;
+};
+
+export type AdSearchImportResponse = AdSearchImportResponses[keyof AdSearchImportResponses];
 
 export type AdSearchResultData = {
     body?: never;

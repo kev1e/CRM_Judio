@@ -233,4 +233,5 @@ Same safeguards as the request dialogue: identity from the numeric Telegram ID o
 - **Telegram's limits.** One request at a time with a pause; a FloodWait is recorded in the database and obeyed in full; nothing — a pause, a restart, a new search — gets around it. No account or proxy rotation.
 - **What is stored.** Only publications taken for an advertisement or a possible one (text up to 8000 characters, a link, the signals). Texts of other posts are not stored. Texts are shown as text, never as markup; a link to a post is built by the CRM from the channel's name and the message number.
 - **Who.** `adsearch.use`; an ordinary employee gets 403 from every endpoint and no page. Starting, pausing, continuing and cancelling a search are audited.
+- **Imported files** (`.xlsx`/`.csv`) are untrusted: size, row and column limits, a zip-bomb and macro check before opening, formulas never evaluated, the file is read in memory and not stored; only the channel and day columns are taken.
 - **No external service** receives channel texts: the classifier is local rules.

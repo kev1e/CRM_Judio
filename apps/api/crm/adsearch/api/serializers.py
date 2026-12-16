@@ -198,3 +198,70 @@ class AdDateOutcomeSerializer(serializers.Serializer[Any]):
 
 class AdDateOutcomeListSerializer(serializers.Serializer[Any]):
     results = AdDateOutcomeSerializer(many=True)
+
+
+class AdImportRequestSerializer(serializers.Serializer[Any]):
+    # An .xlsx or .csv file, or `text`: a table pasted from a spreadsheet.
+    file = serializers.FileField(required=False)
+    text = serializers.CharField(required=False, allow_blank=True, max_length=2_000_000)
+    sheet = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    # Left out: decided by the content.
+    has_header = serializers.BooleanField(required=False, allow_null=True, default=None)
+    channel_col = serializers.IntegerField(required=False, min_value=0, max_value=49)
+    # -1: the file has no column of days.
+    date_col = serializers.IntegerField(required=False, min_value=-1, max_value=49)
+    date_order = serializers.ChoiceField(choices=["dmy", "mdy"], required=False)
+    # False: only show what would be imported.
+    confirm = serializers.BooleanField(required=False, default=False)
+
+
+class AdImportMappingSerializer(serializers.Serializer[Any]):
+    sheet = serializers.CharField(allow_null=True)
+    has_header = serializers.BooleanField()
+    channel_col = serializers.IntegerField(allow_null=True)
+    date_col = serializers.IntegerField(allow_null=True)
+    date_order = serializers.CharField(allow_null=True)
+
+
+class AdImportRowSerializer(serializers.Serializer[Any]):
+    row = serializers.IntegerField()
+    channel = serializers.CharField(allow_blank=True)
+    date = serializers.CharField(allow_blank=True)
+    parsed_date = serializers.DateField(allow_null=True)
+    # ok, duplicate or error.
+    status = serializers.CharField()
+    error = serializers.CharField(allow_null=True)
+
+
+class AdImportErrorSerializer(serializers.Serializer[Any]):
+    row = serializers.IntegerField()
+    channel = serializers.CharField(allow_blank=True)
+    date = serializers.CharField(allow_blank=True)
+    # formula, channel_missing, invalid_format, invite_link or invalid_date.
+    error = serializers.CharField()
+
+
+class AdImportedSerializer(serializers.Serializer[Any]):
+    channels_added = serializers.IntegerField()
+    channels_existing = serializers.IntegerField()
+    dates_added = serializers.IntegerField()
+    dates_duplicates = serializers.IntegerField()
+    invalid_rows = serializers.IntegerField()
+
+
+class AdImportSerializer(serializers.Serializer[Any]):
+    kind = serializers.CharField()
+    sheets = serializers.ListField(child=serializers.CharField())
+    mapping = AdImportMappingSerializer()
+    headers = serializers.ListField(child=serializers.CharField(allow_blank=True))
+    total_rows = serializers.IntegerField()
+    valid_rows = serializers.IntegerField()
+    duplicate_rows = serializers.IntegerField()
+    invalid_rows = serializers.IntegerField()
+    unique_channels = serializers.IntegerField()
+    unique_dates = serializers.IntegerField()
+    needs_date_order = serializers.BooleanField()
+    preview = AdImportRowSerializer(many=True)
+    row_errors = AdImportErrorSerializer(many=True)
+    # Null while the file is only being looked at.
+    imported = AdImportedSerializer(allow_null=True)

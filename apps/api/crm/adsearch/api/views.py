@@ -4,11 +4,12 @@ from uuid import UUID
 
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from crm.adsearch import jobs, results, services
+from crm.adsearch import imports, jobs, results, services
 from crm.adsearch.api.serializers import (
     AdChannelListSerializer,
     AdChannelsAddedSerializer,
@@ -17,6 +18,8 @@ from crm.adsearch.api.serializers import (
     AdChannelUpdateSerializer,
     AdDateOutcomeListSerializer,
     AdDatesAddSerializer,
+    AdImportRequestSerializer,
+    AdImportSerializer,
     AdJobCreateSerializer,
     AdJobSerializer,
     AdResultDetailSerializer,
@@ -34,6 +37,7 @@ from crm.adsearch.models import (
     JobChannelStatus,
 )
 from crm.common.actors import Actor
+from crm.common.exceptions import DomainError
 from crm.identity.api.serializers import ErrorSerializer
 from crm.identity.models import User
 
@@ -396,4 +400,72 @@ class AdDateOutcomeListView(APIView):
                     ]
                 }
             )
+        )
+
+
+# The form's own fields and boundaries, on top of the file.
+_ENVELOPE_BYTES = 64 * 1024
+
+
+class AdImportView(APIView):
+    """Channels and their known days from an .xlsx or .csv file, or from a pasted
+    table. Without `confirm` nothing is changed: the answer says what would be
+    imported. The file is not kept: the browser sends it again to confirm."""
+
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(
+        operation_id="ad_search_import",
+        request={"multipart/form-data": AdImportRequestSerializer},
+        responses={200: AdImportSerializer, **_ERRORS},
+        tags=["ad-search"],
+    )
+    def post(self, request: Request) -> Response:
+        actor = _actor(request)
+        services._require(actor)
+        declared = request.META.get("CONTENT_LENGTH") or "0"
+        if not declared.isdigit() or int(declared) > imports.MAX_UPLOAD_BYTES + _ENVELOPE_BYTES:
+            raise imports.ImportFileError("file_too_large")
+        serializer = AdImportRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        upload = data.get("file")
+        if upload is not None:
+            filename = upload.name or ""
+            content = upload.read(imports.MAX_UPLOAD_BYTES + 1)
+        elif data.get("text", "").strip():
+            filename, content = "", data["text"].encode()
+        else:
+            raise DomainError("file_missing", "Choose a file or paste a table.")
+        mapping = imports.Mapping(
+            sheet=data.get("sheet") or None,
+            has_header=data["has_header"],
+            channel_col=data.get("channel_col"),
+            date_col=data.get("date_col"),
+            date_order=data.get("date_order"),
+        )
+        shown = imports.preview(actor=actor, filename=filename, data=content, mapping=mapping)
+        done = None
+        if data["confirm"]:
+            done = imports.confirm(actor=actor, filename=filename, data=content, mapping=mapping)
+        found = shown.analysis
+        return Response(
+            AdImportSerializer(
+                {
+                    "kind": shown.kind,
+                    "sheets": shown.sheets,
+                    "mapping": shown.mapping,
+                    "headers": found.headers,
+                    "total_rows": found.total_rows,
+                    "valid_rows": found.valid_rows,
+                    "duplicate_rows": found.duplicate_rows,
+                    "invalid_rows": found.invalid_rows,
+                    "unique_channels": found.unique_channels,
+                    "unique_dates": found.unique_dates,
+                    "needs_date_order": shown.needs_date_order,
+                    "preview": found.preview,
+                    "row_errors": found.errors,
+                    "imported": done,
+                }
+            ).data
         )

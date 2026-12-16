@@ -10,6 +10,7 @@ import {
 import { useFormatter, useTranslations } from "next-intl";
 import { type FormEvent, useCallback, useState } from "react";
 
+import { AdSearchImport } from "@/components/ad-search-import";
 import { AdSearchResults } from "@/components/ad-search-results";
 import { AdSearchRun } from "@/components/ad-search-run";
 import { Icon } from "@/components/icons";
@@ -178,6 +179,8 @@ export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; searc
           </div>
         ) : null}
       </form>
+
+      <AdSearchImport onImported={setChannels} />
 
       {error ? (
         <p

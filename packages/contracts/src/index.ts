@@ -37,6 +37,7 @@ export const API_PATHS = {
   salesStats: "/api/v1/sales-stats",
   adSearchChannels: "/api/v1/ad-search/channels",
   adSearch: "/api/v1/ad-search/search",
+  adSearchImport: "/api/v1/ad-search/import",
   adSearchResults: "/api/v1/ad-search/results",
   salesRefresh: "/api/v1/sales-stats/refresh",
   daysOffSubstitute: "/api/v1/days-off/substitute",
