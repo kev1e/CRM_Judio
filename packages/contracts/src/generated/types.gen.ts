@@ -4,6 +4,12 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AdAccount = {
+    configured: boolean;
+    error: string;
+    flood_until: string | null;
+};
+
 export type AdChannel = {
     id: string;
     name: string;
@@ -34,6 +40,50 @@ export type AdChannelsAdded = {
 
 export type AdDatesAddRequest = {
     days: Array<string>;
+};
+
+export type AdJob = {
+    id: string;
+    mode: string;
+    status: string;
+    started_by: string;
+    created_at: string;
+    finished_at: string | null;
+    channels_total: number;
+    channels_processed: number;
+    dates_total: number;
+    dates_processed: number;
+    messages_processed: number;
+    ads_found: number;
+    possible_ads_found: number;
+    errors_count: number;
+    current_channel: string;
+    rate_limit_until: string | null;
+    active_seconds: number;
+    error_code: string;
+    channel_errors: Array<AdJobChannelError>;
+};
+
+export type AdJobChannelError = {
+    channel: string;
+    code: string;
+};
+
+export type AdJobCreateRequest = {
+    mode: string;
+    days_before?: number;
+    days_after?: number;
+    date_from?: string | null;
+    date_to?: string | null;
+    extra_period?: string | null;
+    native_ads?: boolean;
+    max_posts_per_channel?: number | null;
+    confirm_unlimited?: boolean;
+};
+
+export type AdSearch = {
+    account: AdAccount;
+    job: AdJob | null;
 };
 
 export type Attachment = {
@@ -1216,6 +1266,70 @@ export type AdSearchDateRemoveResponses = {
 };
 
 export type AdSearchDateRemoveResponse = AdSearchDateRemoveResponses[keyof AdSearchDateRemoveResponses];
+
+export type AdSearchStateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ad-search/search';
+};
+
+export type AdSearchStateErrors = {
+    403: Error;
+};
+
+export type AdSearchStateError = AdSearchStateErrors[keyof AdSearchStateErrors];
+
+export type AdSearchStateResponses = {
+    200: AdSearch;
+};
+
+export type AdSearchStateResponse = AdSearchStateResponses[keyof AdSearchStateResponses];
+
+export type AdSearchStartData = {
+    body: AdJobCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ad-search/search';
+};
+
+export type AdSearchStartErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchStartError = AdSearchStartErrors[keyof AdSearchStartErrors];
+
+export type AdSearchStartResponses = {
+    201: AdJob;
+};
+
+export type AdSearchStartResponse = AdSearchStartResponses[keyof AdSearchStartResponses];
+
+export type AdSearchSteerData = {
+    body?: never;
+    path: {
+        action: string;
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/v1/ad-search/search/{job_id}/{action}';
+};
+
+export type AdSearchSteerErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchSteerError = AdSearchSteerErrors[keyof AdSearchSteerErrors];
+
+export type AdSearchSteerResponses = {
+    200: AdJob;
+};
+
+export type AdSearchSteerResponse = AdSearchSteerResponses[keyof AdSearchSteerResponses];
 
 export type AuthLoginData = {
     body: LoginRequestRequestWritable;

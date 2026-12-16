@@ -40,6 +40,11 @@ x-backend: &backend
     SALES_SPREADSHEET_ID: ${SALES_SPREADSHEET_ID:-}
     SALES_SHEET_NAME: ${SALES_SHEET_NAME:-Продажи}
     GOOGLE_SERVICE_ACCOUNT_KEY: ${GOOGLE_SERVICE_ACCOUNT_KEY:-}
+    # «Поиск рекламы» (D069): the separate working Telegram account that reads
+    # the channels. Empty: the section works, the search says it is not connected.
+    ADSEARCH_TELEGRAM_API_ID: ${ADSEARCH_TELEGRAM_API_ID:-0}
+    ADSEARCH_TELEGRAM_API_HASH: ${ADSEARCH_TELEGRAM_API_HASH:-}
+    ADSEARCH_TELEGRAM_SESSION: ${ADSEARCH_TELEGRAM_SESSION:-}
   networks: [internal]
   read_only: true
   tmpfs: [/tmp]

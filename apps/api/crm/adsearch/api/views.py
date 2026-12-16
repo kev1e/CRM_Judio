@@ -8,7 +8,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from crm.adsearch import services
+from crm.adsearch import jobs, services
 from crm.adsearch.api.serializers import (
     AdChannelListSerializer,
     AdChannelsAddedSerializer,
@@ -16,8 +16,12 @@ from crm.adsearch.api.serializers import (
     AdChannelSerializer,
     AdChannelUpdateSerializer,
     AdDatesAddSerializer,
+    AdJobCreateSerializer,
+    AdJobSerializer,
+    AdSearchSerializer,
 )
-from crm.adsearch.models import AdChannel
+from crm.adsearch.jobs import JobRequest
+from crm.adsearch.models import AdChannel, AdScanJob, AdScanJobChannel, JobChannelStatus
 from crm.common.actors import Actor
 from crm.identity.api.serializers import ErrorSerializer
 from crm.identity.models import User
@@ -162,3 +166,92 @@ class AdChannelDateView(APIView):
             )
         channel = services.remove_date(actor=_actor(request), channel_id=channel_id, day=parsed)
         return _one(channel)
+
+
+def _channel_name(snapshot: dict[str, Any]) -> str:
+    if snapshot.get("username"):
+        return f"@{snapshot['username']}"
+    return str(snapshot.get("title") or snapshot.get("input_identifier") or "")
+
+
+def _job_body(job: AdScanJob) -> dict[str, Any]:
+    failed = AdScanJobChannel.objects.filter(
+        job=job, status__in=[JobChannelStatus.ERROR, JobChannelStatus.SKIPPED]
+    )
+    return {
+        "id": job.pk,
+        "mode": job.mode,
+        "status": job.status,
+        "started_by": job.created_by.display_name,
+        "created_at": job.created_at,
+        "finished_at": job.finished_at,
+        "channels_total": job.channels_total,
+        "channels_processed": job.channels_processed,
+        "dates_total": job.dates_total,
+        "dates_processed": job.dates_processed,
+        "messages_processed": job.messages_processed,
+        "ads_found": job.ads_found,
+        "possible_ads_found": job.possible_ads_found,
+        "errors_count": job.errors_count,
+        "current_channel": job.current_channel,
+        "rate_limit_until": job.rate_limit_until,
+        "active_seconds": job.active_seconds,
+        "error_code": job.error_code,
+        "channel_errors": [
+            {"channel": _channel_name(link.snapshot), "code": link.error_code} for link in failed
+        ],
+    }
+
+
+class AdSearchView(APIView):
+    """The search: the state of the Telegram account and the job in progress or
+    the last one; starting a new search."""
+
+    @extend_schema(
+        operation_id="ad_search_state",
+        responses={200: AdSearchSerializer, 403: ErrorSerializer},
+        tags=["ad-search"],
+    )
+    def get(self, request: Request) -> Response:
+        actor = _actor(request)
+        account = jobs.account(actor)
+        job = jobs.latest_job(actor)
+        return _no_store(
+            Response(
+                {
+                    "account": {
+                        "configured": account.configured,
+                        "error": account.error,
+                        "flood_until": account.flood_until,
+                    },
+                    "job": _job_body(job) if job is not None else None,
+                }
+            )
+        )
+
+    @extend_schema(
+        operation_id="ad_search_start",
+        request=AdJobCreateSerializer,
+        responses={201: AdJobSerializer, **_ERRORS},
+        tags=["ad-search"],
+    )
+    def post(self, request: Request) -> Response:
+        serializer = AdJobCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        job = jobs.create_job(
+            actor=_actor(request), request=JobRequest(**serializer.validated_data)
+        )
+        return _no_store(Response(_job_body(job), status=status.HTTP_201_CREATED))
+
+
+class AdSearchActionView(APIView):
+    @extend_schema(
+        operation_id="ad_search_steer",
+        request=None,
+        responses={200: AdJobSerializer, **_ERRORS},
+        tags=["ad-search"],
+    )
+    def post(self, request: Request, job_id: UUID, action: str) -> Response:
+        job = jobs.transition(actor=_actor(request), job_id=job_id, action=action)
+        job = AdScanJob.objects.select_related("created_by").get(pk=job.pk)
+        return _no_store(Response(_job_body(job)))

@@ -172,6 +172,8 @@ CELERY_BEAT_SCHEDULE = {
     "morning-digest": {"task": "notifications.morning_digest", "schedule": 10 * 60},
     # D062: the sales sheet is copied into the CRM.
     "sales-sync": {"task": "sales.sync", "schedule": 10 * 60},
+    # D069: a search dropped by a restart goes on from where it stood.
+    "adsearch-watchdog": {"task": "adsearch.watchdog", "schedule": 60},
 }
 
 # PROVISIONAL: dates in Telegram messages are shown in this zone until every
@@ -301,3 +303,22 @@ SALES_SPREADSHEET_ID: str = env.str("SALES_SPREADSHEET_ID", default="")
 SALES_SHEET_NAME: str = env.str("SALES_SHEET_NAME", default="Продажи")
 GOOGLE_SERVICE_ACCOUNT_KEY: str = env.str("GOOGLE_SERVICE_ACCOUNT_KEY", default="")
 SALES_GATEWAY: str = env.str("SALES_GATEWAY", default="crm.sales.gateway.GoogleSheetsGateway")
+
+# --- «Поиск рекламы» (D069) ---------------------------------------------------
+# The separate working Telegram account that reads the channels (never anybody's
+# personal one). API ID / Hash come from https://my.telegram.org; the session is
+# the text printed once by `python manage.py adsearch_login` on the server.
+# All three are secrets of the worker: they live only in the environment. Empty:
+# the section works, the search says the account is not connected.
+ADSEARCH_TELEGRAM_API_ID: int = env.int("ADSEARCH_TELEGRAM_API_ID", default=0)
+ADSEARCH_TELEGRAM_API_HASH: str = env.str("ADSEARCH_TELEGRAM_API_HASH", default="")
+ADSEARCH_TELEGRAM_SESSION: str = env.str("ADSEARCH_TELEGRAM_SESSION", default="")
+ADSEARCH_GATEWAY: str = env.str(
+    "ADSEARCH_GATEWAY", default="crm.adsearch.telethon_gateway.TelethonGateway"
+)
+# The pause between two requests to Telegram, in seconds: one stream, unhurried.
+ADSEARCH_REQUEST_INTERVAL_SECONDS: float = env.float(
+    "ADSEARCH_REQUEST_INTERVAL_SECONDS", default=1.0
+)
+if ADSEARCH_REQUEST_INTERVAL_SECONDS < 0:
+    raise ImproperlyConfigured("ADSEARCH_REQUEST_INTERVAL_SECONDS must not be negative.")
