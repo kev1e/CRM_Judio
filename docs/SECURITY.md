@@ -224,3 +224,13 @@ Same safeguards as the request dialogue: identity from the numeric Telegram ID o
 
 - **Owner's decision.** A screen opened in the last 15 seconds is shown again from the browser's memory. Consequence: after a session is revoked, an account is deactivated or a right is taken away, screens that person has **already opened** may stay visible for up to 15 seconds. No new data reaches them in that time, and every action (any request to the API) is refused at once as before.
 - The memory lives in the page only: it is gone when the page is closed or reloaded, and it is dropped after any change the person makes.
+
+## Implementation status (D069) — «Поиск рекламы» and the working Telegram account
+
+- **A user account, not a bot.** Channel history cannot be read by a bot, so the worker signs in as a separate working Telegram account (owner's decision: never a personal one). Its session is **full access to that account**.
+- **Where the session lives.** Only in the environment (`ADSEARCH_TELEGRAM_SESSION`), never in the repository, the database, a file or a log. It is produced once by `manage.py adsearch_login` in the server's terminal; the phone number, the code and the two-step password are typed there and kept nowhere. PROVISIONAL: the value is present in every backend container's environment, though only the worker uses it.
+- **What the account does.** Reads channels: looks one up, reads its messages, asks for messages by id. It joins nothing, follows no link, starts no bot, sends nothing.
+- **Telegram's limits.** One request at a time with a pause; a FloodWait is recorded in the database and obeyed in full; nothing — a pause, a restart, a new search — gets around it. No account or proxy rotation.
+- **What is stored.** Only publications taken for an advertisement or a possible one (text up to 8000 characters, a link, the signals). Texts of other posts are not stored. Texts are shown as text, never as markup; a link to a post is built by the CRM from the channel's name and the message number.
+- **Who.** `adsearch.use`; an ordinary employee gets 403 from every endpoint and no page. Starting, pausing, continuing and cancelling a search are audited.
+- **No external service** receives channel texts: the classifier is local rules.

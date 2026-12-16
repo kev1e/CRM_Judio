@@ -1,9 +1,10 @@
 "use client";
 
-import { API_PATHS, type AdChannel, type AdChannelsAdded } from "@crm/contracts";
+import { API_PATHS, type AdChannel, type AdChannelsAdded, type AdSearch } from "@crm/contracts";
 import { useFormatter, useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 
+import { AdSearchRun } from "@/components/ad-search-run";
 import { Icon } from "@/components/icons";
 import { callApi } from "@/lib/api-client";
 
@@ -12,6 +13,14 @@ const ERROR_KEYS = [
   "invalid_ad_dates",
   "ad_channel_not_found",
   "ad_date_not_found",
+  "invalid_period",
+  "confirm_unlimited",
+  "telegram_not_connected",
+  "job_already_active",
+  "no_channels",
+  "no_known_dates",
+  "invalid_job_state",
+  "ad_job_not_found",
   "validation_error",
   "unavailable",
 ] as const;
@@ -37,7 +46,7 @@ const primaryClass =
  * «Поиск рекламы» (D069), the first part: the shared list of Telegram channels
  * and the days on which an advertisement is known to have been published.
  */
-export function AdSearchPanel({ initial }: { initial: AdChannel[] }) {
+export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; search: AdSearch }) {
   const t = useTranslations("adSearch");
   const format = useFormatter();
   const [channels, setChannels] = useState(initial);
@@ -106,9 +115,7 @@ export function AdSearchPanel({ initial }: { initial: AdChannel[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">
-        {t("scanSoon")}
-      </p>
+      <AdSearchRun initial={search} onError={(code) => setError(code ? toErrorKey(code) : null)} />
 
       <form onSubmit={(event) => void add(event)} className={card}>
         <h2 className="text-base font-semibold">{t("addTitle")}</h2>

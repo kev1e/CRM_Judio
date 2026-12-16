@@ -442,6 +442,19 @@ Built in parts, each a reviewable change:
 3. The results: filters, manual confirmation and rejection, the days without an advertisement.
 4. Import of channels and days from XLSX / CSV.
 
+**Part 2 — the search (built 2026-12-16).**
+
+- **Engine.** The Mini App's runner, classifier, date intervals and album grouping are carried over with their tests (`crm.adsearch.scan`, `classifier`, `rules`, `intervals`, `posts`). The classifier is rule-based and local: no AI service, no ML model, no link is followed. Only posts taken for an advertisement or a possible one are stored; the text of other posts never is.
+- **How it runs in the CRM.** A Celery task does the search in pieces of at most ten minutes and queues the next piece, so the queue never holds a task for hours; every page saves its results, counters and position in one transaction. A search dropped by a restart is picked up by a watchdog (every minute) and goes on from the saved place — automatically, unlike the Mini App's "press Continue".
+- **One search at a time** for the whole section (a database constraint): the Telegram account is one.
+- **Telegram's wait (FloodWait)** is kept in the database (`adsearch_state`) and obeyed in full: a pause, a restart or a new search cannot get around it. No rotation of accounts or proxies.
+- **The account.** A separate working Telegram account (owner's answer), through Telethon. Its session is a text secret in the environment (`ADSEARCH_TELEGRAM_SESSION`), produced once in the server's terminal by `manage.py adsearch_login`; the phone, the code and the two-step password are typed there and stored nowhere. The account joins no channel.
+- **Private channels are refused** for now (PROVISIONAL) — the list is shared, and who may see a private channel is the owner's decision.
+- **Not carried over:** recognising text in pictures and video (it was switched off in the Mini App too); the standalone "look this channel up" queue — a channel is looked up when it is searched.
+- **A difference found while porting:** in the current Telethon the address of an inline button sits on `button.type.url`, not `button.url`; the reader takes both. The Mini App's own reader would have missed such buttons.
+
+The real Telegram was **not** exercised: there is no account in the development environment. The search is tested on an in-memory Telegram; the Telethon reader — only as far as it goes without a connection.
+
 PROVISIONAL (in `OPEN_QUESTIONS.md`): private channels; how long results are kept; whether the old Mini App's data is moved.
 
 ### 2026-12-14 — D067: several accounts at the top of the company (owner's request)

@@ -1,4 +1,4 @@
-import { API_PATHS, type AdChannelList } from "@crm/contracts";
+import { API_PATHS, type AdChannelList, type AdSearch } from "@crm/contracts";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -10,14 +10,14 @@ import { fetchCurrentSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-async function fetchChannels(cookieHeader: string): Promise<AdChannelList | null> {
+async function fetchJson<T>(path: string, cookieHeader: string): Promise<T | null> {
   try {
-    const response = await fetch(new URL(API_PATHS.adSearchChannels, getApiInternalUrl()), {
+    const response = await fetch(new URL(path, getApiInternalUrl()), {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
       headers: { Accept: "application/json", Cookie: cookieHeader },
     });
-    return response.ok ? ((await response.json()) as AdChannelList) : null;
+    return response.ok ? ((await response.json()) as T) : null;
   } catch {
     return null;
   }
@@ -26,15 +26,16 @@ async function fetchChannels(cookieHeader: string): Promise<AdChannelList | null
 export default async function AdSearchPage() {
   const t = await getTranslations("adSearch");
   const cookieHeader = (await cookies()).toString();
-  const [session, list] = await Promise.all([
+  const [session, list, search] = await Promise.all([
     fetchCurrentSession(cookieHeader),
-    fetchChannels(cookieHeader),
+    fetchJson<AdChannelList>(API_PATHS.adSearchChannels, cookieHeader),
+    fetchJson<AdSearch>(API_PATHS.adSearch, cookieHeader),
   ]);
   if (session.state === "anonymous") {
     redirect("/login");
   }
   // The API decides who uses the section; without the right the page does not exist.
-  if (session.state !== "authenticated" || list === null) {
+  if (session.state !== "authenticated" || list === null || search === null) {
     notFound();
   }
 
@@ -45,7 +46,7 @@ export default async function AdSearchPage() {
           <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">{t("intro")}</p>
         </div>
-        <AdSearchPanel initial={list.results} />
+        <AdSearchPanel initial={list.results} search={search} />
       </main>
     </AppShell>
   );

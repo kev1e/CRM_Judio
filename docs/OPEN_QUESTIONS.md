@@ -90,6 +90,9 @@ These are technical parameters or choices that the approved decisions leave open
 | D045: whose bonuses an employee sees | Only their own; a manager — those of the managed departments; the administrator — all | Owner's confirmation |
 | First deployment: backups | Hourly `pg_dump` and a copy of attachments on the same server, 30 days. Off-host copies, their place (Q25) and PITR for RPO ≤ 1 h (Q15) are not set up | **Before real data** |
 | First deployment: how releases reach the server | By hand: `git pull` and `docker compose up -d --build` on the server. No staging, no CI deployment with approval (Q26), no monitoring | Production |
+| D069: where the account's session is visible | The three `ADSEARCH_TELEGRAM_*` values are given to every backend container (one shared environment block), though only the worker connects. Narrowing them to the worker alone is possible | Owner's decision |
+| D069: after a restart | A search goes on by itself from the saved place (the Mini App waited for «Продолжить») | Owner's confirmation |
+| D069: how long results are kept | Not limited yet; the Mini App had a retention period | Owner's decision |
 | D069: private channels | In the Mini App a private channel was read only for the owner of the Telegram account. With a shared list and a working account: to be decided before the search is switched on; until then only what the account can read publicly | Owner's decision |
 | D069: the old Mini App's data | Not moved: the CRM list starts empty | Owner's decision |
 | D069: who may remove a channel | Anybody who has the section (the list is shared); every removal is in the audit log | Owner's confirmation |

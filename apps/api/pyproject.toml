@@ -20,6 +20,8 @@ dependencies = [
   "psycopg[binary]==3.3.9",
   "redis==8.1.0",
   "requests==2.34.2",
+  # «Поиск рекламы» (D069): reading Telegram channels as a working user account.
+  "Telethon==1.46.0",
 ]
 
 [build-system]
