@@ -228,6 +228,86 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/ad-search/results/{result_id}:
+    get:
+      operationId: ad_search_result
+      parameters:
+      - in: path
+        name: result_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ad-search
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdResultDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    patch:
+      operationId: ad_search_result_classify
+      parameters:
+      - in: path
+        name: result_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ad-search
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAdVerdictRequest'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdResultDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/ad-search/search:
     get:
       operationId: ad_search_state
@@ -316,6 +396,191 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdJob'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/ad-search/search/{job_id}/date-outcomes:
+    get:
+      operationId: ad_search_date_outcomes
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ad-search
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdDateOutcomeList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/ad-search/search/{job_id}/results:
+    get:
+      operationId: ad_search_results
+      parameters:
+      - in: query
+        name: channel_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+      - in: query
+        name: has_image
+        schema:
+          type: boolean
+          nullable: true
+      - in: query
+        name: has_video
+        schema:
+          type: boolean
+          nullable: true
+      - in: query
+        name: include_rejected
+        schema:
+          type: boolean
+          default: false
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: known_day
+        schema:
+          type: string
+          format: date
+          nullable: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 30
+      - in: query
+        name: min_score
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 0
+          nullable: true
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - in: query
+        name: order
+        schema:
+          enum:
+          - asc
+          - desc
+          type: string
+          default: desc
+          minLength: 1
+        description: |-
+          * `asc` - asc
+          * `desc` - desc
+      - in: query
+        name: published_from
+        schema:
+          type: string
+          format: date
+          nullable: true
+      - in: query
+        name: published_to
+        schema:
+          type: string
+          format: date
+          nullable: true
+      - in: query
+        name: q
+        schema:
+          type: string
+          default: ''
+          maxLength: 200
+      - in: query
+        name: sort
+        schema:
+          enum:
+          - published_at
+          - ad_score
+          - views
+          - channel
+          type: string
+          default: published_at
+          minLength: 1
+        description: |-
+          * `published_at` - published_at
+          * `ad_score` - ad_score
+          * `views` - views
+          * `channel` - channel
+      - in: query
+        name: tab
+        schema:
+          enum:
+          - ads
+          - possible
+          - all
+          type: string
+          default: ads
+          minLength: 1
+        description: |-
+          * `ads` - ads
+          * `possible` - possible
+          * `all` - all
+      tags:
+      - ad-search
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdResultList'
           description: ''
         '400':
           content:
@@ -3963,6 +4228,41 @@ components:
       - added
       - duplicates
       - invalid
+    AdDateOutcome:
+      type: object
+      properties:
+        id:
+          type: integer
+        channel:
+          type: string
+        day:
+          type: string
+          format: date
+        status:
+          type: string
+        messages_checked:
+          type: integer
+        ads_found:
+          type: integer
+        possible_ads_found:
+          type: integer
+      required:
+      - ads_found
+      - channel
+      - day
+      - id
+      - messages_checked
+      - possible_ads_found
+      - status
+    AdDateOutcomeList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdDateOutcome'
+      required:
+      - results
     AdDatesAddRequest:
       type: object
       properties:
@@ -4097,6 +4397,164 @@ components:
           default: false
       required:
       - mode
+    AdKnownMatch:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        diff:
+          type: integer
+      required:
+      - day
+      - diff
+    AdResult:
+      type: object
+      properties:
+        id:
+          type: integer
+        channel_id:
+          type: string
+          format: uuid
+        channel:
+          type: string
+        published_at:
+          type: string
+          format: date-time
+        short_description:
+          type: string
+        media_type:
+          type: string
+        has_image:
+          type: boolean
+        has_video:
+          type: boolean
+        views:
+          type: integer
+          nullable: true
+        post_url:
+          type: string
+        ad_score:
+          type: integer
+        automatic_classification:
+          type: string
+        manual_classification:
+          type: string
+        manual_by:
+          type: string
+        checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        known_dates:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdKnownMatch'
+      required:
+      - ad_score
+      - automatic_classification
+      - channel
+      - channel_id
+      - checked_at
+      - has_image
+      - has_video
+      - id
+      - known_dates
+      - manual_by
+      - manual_classification
+      - media_type
+      - post_url
+      - published_at
+      - short_description
+      - views
+    AdResultDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        channel_id:
+          type: string
+          format: uuid
+        channel:
+          type: string
+        published_at:
+          type: string
+          format: date-time
+        short_description:
+          type: string
+        media_type:
+          type: string
+        has_image:
+          type: boolean
+        has_video:
+          type: boolean
+        views:
+          type: integer
+          nullable: true
+        post_url:
+          type: string
+        ad_score:
+          type: integer
+        automatic_classification:
+          type: string
+        manual_classification:
+          type: string
+        manual_by:
+          type: string
+        checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        known_dates:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdKnownMatch'
+        text:
+          type: string
+        signals:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdSignal'
+      required:
+      - ad_score
+      - automatic_classification
+      - channel
+      - channel_id
+      - checked_at
+      - has_image
+      - has_video
+      - id
+      - known_dates
+      - manual_by
+      - manual_classification
+      - media_type
+      - post_url
+      - published_at
+      - short_description
+      - signals
+      - text
+      - views
+    AdResultList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdResult'
+        total:
+          type: integer
+        ads:
+          type: integer
+        possible:
+          type: integer
+        rejected:
+          type: integer
+      required:
+      - ads
+      - possible
+      - rejected
+      - results
+      - total
     AdSearch:
       type: object
       properties:
@@ -4109,6 +4567,22 @@ components:
       required:
       - account
       - job
+    AdSignal:
+      type: object
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        weight:
+          type: integer
+        evidence:
+          type: string
+      required:
+      - code
+      - evidence
+      - title
+      - weight
     Attachment:
       type: object
       properties:
@@ -4931,6 +5405,14 @@ components:
           default: false
       required:
       - user_id
+    ManualClassificationEnum:
+      enum:
+      - manual_ad
+      - manual_rejected
+      type: string
+      description: |-
+        * `manual_ad` - manual_ad
+        * `manual_rejected` - manual_rejected
     Me:
       type: object
       properties:
@@ -5109,6 +5591,14 @@ components:
       properties:
         is_selected:
           type: boolean
+    PatchedAdVerdictRequest:
+      type: object
+      properties:
+        manual_classification:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ManualClassificationEnum'
+          - $ref: '#/components/schemas/NullEnum'
     PatchedBonusViewerUpdateRequest:
       type: object
       properties:

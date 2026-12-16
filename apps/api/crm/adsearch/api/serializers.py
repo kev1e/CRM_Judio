@@ -104,3 +104,97 @@ class AdJobCreateSerializer(serializers.Serializer[Any]):
         min_value=1, max_value=1_000_000, required=False, allow_null=True, default=None
     )
     confirm_unlimited = serializers.BooleanField(required=False, default=False)
+
+
+class AdKnownMatchSerializer(serializers.Serializer[Any]):
+    day = serializers.DateField()
+    # Days between the known day and the publication: 0 is the same day.
+    diff = serializers.IntegerField()
+
+
+class AdSignalSerializer(serializers.Serializer[Any]):
+    code = serializers.CharField()
+    title = serializers.CharField()
+    weight = serializers.IntegerField()
+    evidence = serializers.CharField()
+
+
+class AdResultSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()
+    channel_id = serializers.UUIDField()
+    channel = serializers.CharField()
+    published_at = serializers.DateTimeField()
+    short_description = serializers.CharField(allow_blank=True)
+    media_type = serializers.CharField(allow_blank=True)
+    has_image = serializers.BooleanField()
+    has_video = serializers.BooleanField()
+    views = serializers.IntegerField(allow_null=True)
+    # Built by the CRM: https://t.me/<channel>/<message>.
+    post_url = serializers.CharField()
+    ad_score = serializers.IntegerField()
+    # ad, possible_ad or not_ad.
+    automatic_classification = serializers.CharField()
+    # manual_ad, manual_rejected or "".
+    manual_classification = serializers.CharField(allow_blank=True)
+    manual_by = serializers.CharField(allow_blank=True)
+    checked_at = serializers.DateTimeField(allow_null=True)
+    known_dates = AdKnownMatchSerializer(many=True)
+
+
+class AdResultDetailSerializer(AdResultSerializer):
+    text = serializers.CharField(allow_blank=True)
+    signals = AdSignalSerializer(many=True)
+
+
+class AdResultListSerializer(serializers.Serializer[Any]):
+    results = AdResultSerializer(many=True)
+    total = serializers.IntegerField()
+    # Counts of the whole search, whatever the filters.
+    ads = serializers.IntegerField()
+    possible = serializers.IntegerField()
+    rejected = serializers.IntegerField()
+
+
+class AdResultQuerySerializer(serializers.Serializer[Any]):
+    tab = serializers.ChoiceField(choices=["ads", "possible", "all"], required=False, default="ads")
+    q = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+    channel_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    published_from = serializers.DateField(required=False, allow_null=True, default=None)
+    published_to = serializers.DateField(required=False, allow_null=True, default=None)
+    known_day = serializers.DateField(required=False, allow_null=True, default=None)
+    min_score = serializers.IntegerField(
+        min_value=0, max_value=100, required=False, allow_null=True, default=None
+    )
+    has_image = serializers.BooleanField(required=False, allow_null=True, default=None)
+    has_video = serializers.BooleanField(required=False, allow_null=True, default=None)
+    include_rejected = serializers.BooleanField(required=False, default=False)
+    sort = serializers.ChoiceField(
+        choices=["published_at", "ad_score", "views", "channel"],
+        required=False,
+        default="published_at",
+    )
+    order = serializers.ChoiceField(choices=["asc", "desc"], required=False, default="desc")
+    offset = serializers.IntegerField(min_value=0, required=False, default=0)
+    limit = serializers.IntegerField(min_value=1, max_value=100, required=False, default=30)
+
+
+class AdVerdictSerializer(serializers.Serializer[Any]):
+    # manual_ad, manual_rejected, or null to take the verdict back.
+    manual_classification = serializers.ChoiceField(
+        choices=["manual_ad", "manual_rejected"], allow_null=True
+    )
+
+
+class AdDateOutcomeSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()
+    channel = serializers.CharField()
+    day = serializers.DateField()
+    # found, possible_match, not_found, access_error, check_error or not_checked.
+    status = serializers.CharField()
+    messages_checked = serializers.IntegerField()
+    ads_found = serializers.IntegerField()
+    possible_ads_found = serializers.IntegerField()
+
+
+class AdDateOutcomeListSerializer(serializers.Serializer[Any]):
+    results = AdDateOutcomeSerializer(many=True)

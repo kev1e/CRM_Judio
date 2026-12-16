@@ -66,7 +66,13 @@ function oneOf<T extends string>(list: readonly T[], value: string, fallback: T)
 export function AdSearchRun({
   initial,
   onError,
+  onJob,
+  refresh = 0,
 }: {
+  /** Changes when something outside changed the search's numbers: read them again. */
+  refresh?: number;
+  /** Told about the job whenever the server reports it. */
+  onJob?: (job: AdJob | null) => void;
   initial: AdSearch;
   /** A refusal of the server, by its stable code; null clears it. */
   onError: (code: string | null) => void;
@@ -78,6 +84,9 @@ export function AdSearchRun({
   const [extra, setExtra] = useState<Mode>("last_30_days");
   const [busy, setBusy] = useState(false);
   const job = state.job;
+  useEffect(() => {
+    onJob?.(job);
+  }, [job, onJob]);
   const active = job !== null && (ACTIVE as readonly string[]).includes(job.status);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -95,6 +104,17 @@ export function AdSearchRun({
     }, POLL_MS);
     return () => window.clearInterval(timer);
   }, [active]);
+
+  useEffect(() => {
+    if (refresh === 0) {
+      return;
+    }
+    void callApi<AdSearch>(API_PATHS.adSearch, { method: "GET" }).then((result) => {
+      if (result.ok) {
+        setState(result.data);
+      }
+    });
+  }, [refresh]);
 
   async function send(path: string, body?: unknown): Promise<AdJob | null> {
     setBusy(true);
@@ -364,9 +384,7 @@ export function AdSearchRun({
                 {t("cancel")}
               </button>
             </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">{t("resultsSoon")}</p>
-          )}
+          ) : null}
         </div>
       ) : null}
     </section>
