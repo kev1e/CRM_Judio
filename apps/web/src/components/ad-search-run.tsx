@@ -68,7 +68,21 @@ export function AdSearchRun({
   onError,
   onJob,
   refresh = 0,
+  phone,
 }: {
+  /**
+   * How the block behaves on a phone (D070): the form is a sheet that comes up
+   * from the bottom, and the block itself shows only what the search is doing.
+   */
+  phone?: {
+    open: boolean;
+    onClose: () => void;
+    /** The block belongs to a tab that is not on screen. */
+    hidden: boolean;
+    selected: number;
+    total: number;
+    onChannels: () => void;
+  };
   /** Changes when something outside changed the search's numbers: read them again. */
   refresh?: number;
   /** Told about the job whenever the server reports it. */
@@ -162,7 +176,10 @@ export function AdSearchRun({
     : null;
 
   return (
-    <section className={card} aria-labelledby="ad-run-title">
+    <section
+      className={`${card} ${phone?.hidden ? "max-md:hidden" : ""}`}
+      aria-labelledby="ad-run-title"
+    >
       <h2 id="ad-run-title" className="text-base font-semibold">
         {t("title")}
       </h2>
@@ -176,15 +193,66 @@ export function AdSearchRun({
         </p>
       ) : null}
 
+      {phone && !job ? (
+        <p className="text-sm text-muted-foreground md:hidden">{t("phoneEmpty")}</p>
+      ) : null}
+      {phone?.open && !active ? (
+        <button
+          type="button"
+          aria-label={t("closeSheet")}
+          onClick={phone.onClose}
+          className="fixed inset-0 z-30 bg-black/55 md:hidden"
+        />
+      ) : null}
       {active ? null : (
-        <form onSubmit={start} className="flex flex-col gap-3">
+        <form
+          onSubmit={start}
+          className={`flex flex-col gap-3 ${
+            phone
+              ? `max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(3.5rem+max(1rem,env(safe-area-inset-bottom)))] max-md:z-30 max-md:max-h-[78dvh] max-md:overflow-y-auto max-md:rounded-t-2xl max-md:border-t max-md:border-border max-md:bg-background max-md:p-4 max-md:shadow-2xl ${phone.open ? "" : "max-md:hidden"}`
+              : ""
+          }`}
+        >
+          {phone ? (
+            <div className="flex items-center justify-between md:hidden">
+              <h3 className="text-base font-semibold">{t("sheetTitle")}</h3>
+              <button type="button" onClick={phone.onClose} className={buttonClass}>
+                {t("close")}
+              </button>
+            </div>
+          ) : null}
+          {phone ? (
+            <fieldset className="grid grid-cols-2 gap-2 md:hidden">
+              <legend className="mb-1.5 text-xs text-muted-foreground">{t("where")}</legend>
+              {MODES.map((one) => (
+                <label
+                  key={one}
+                  className={`flex min-h-14 cursor-pointer flex-col justify-center rounded-xl border px-3 py-2 text-sm has-focus-visible:outline-2 has-focus-visible:outline-ring ${
+                    mode === one ? "border-primary bg-primary/15" : "border-border"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="phone_mode"
+                    className="sr-only"
+                    checked={mode === one}
+                    onChange={() => setMode(one)}
+                  />
+                  <span className="font-medium">{t(`modeShort.${one}`)}</span>
+                  <span className="text-xs text-muted-foreground">{t(`modeHint.${one}`)}</span>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            <label
+              className={`flex max-w-full min-w-0 flex-col gap-1 text-xs text-muted-foreground ${phone ? "max-md:hidden" : ""}`}
+            >
               {t("mode")}
               <select
                 value={mode}
                 onChange={(event) => setMode(oneOf(MODES, event.target.value, "exact_date"))}
-                className={fieldClass}
+                className={`${fieldClass} max-w-full`}
               >
                 {MODES.map((one) => (
                   <option key={one} value={one}>
@@ -220,12 +288,12 @@ export function AdSearchRun({
               </>
             ) : null}
             {mode === "combined" ? (
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              <label className="flex max-w-full min-w-0 flex-col gap-1 text-xs text-muted-foreground">
                 {t("extraPeriod")}
                 <select
                   value={extra}
                   onChange={(event) => setExtra(oneOf(EXTRA, event.target.value, "last_30_days"))}
-                  className={fieldClass}
+                  className={`${fieldClass} max-w-full`}
                 >
                   {EXTRA.map((one) => (
                     <option key={one} value={one}>
@@ -269,10 +337,18 @@ export function AdSearchRun({
             />
             {t("nativeAds")}
           </label>
+          {phone ? (
+            <p className="text-xs text-muted-foreground md:hidden">
+              {t("phoneChannels", { selected: phone.selected, total: phone.total })}{" "}
+              <button type="button" onClick={phone.onChannels} className="underline">
+                {t("phoneChange")}
+              </button>
+            </p>
+          ) : null}
           <button
             type="submit"
             disabled={busy || !state.account.configured}
-            className={primaryClass}
+            className={`${primaryClass} max-md:h-12 max-md:w-full max-md:justify-center`}
           >
             {t(busy ? "starting" : "start")}
           </button>
@@ -280,7 +356,9 @@ export function AdSearchRun({
       )}
 
       {job ? (
-        <div className="flex flex-col gap-2 border-t border-border pt-3">
+        <div
+          className={`flex flex-col gap-2 border-border ${active ? "" : phone ? "md:border-t md:pt-3" : "border-t pt-3"}`}
+        >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span role="status" className="font-medium">
               {t(`status.${oneOf(STATUSES, job.status, "running" as Status)}`)}
