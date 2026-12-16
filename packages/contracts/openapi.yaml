@@ -228,6 +228,47 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/ad-search/import:
+    post:
+      operationId: ad_search_import
+      description: |-
+        Channels and their known days from an .xlsx or .csv file, or from a pasted
+        table. Without `confirm` nothing is changed: the answer says what would be
+        imported. The file is not kept: the browser sends it again to confirm.
+      tags:
+      - ad-search
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdImportRequestRequest'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdImport'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/ad-search/results/{result_id}:
     get:
       operationId: ad_search_result
@@ -4275,6 +4316,173 @@ components:
           minItems: 1
       required:
       - days
+    AdImport:
+      type: object
+      properties:
+        kind:
+          type: string
+        sheets:
+          type: array
+          items:
+            type: string
+        mapping:
+          $ref: '#/components/schemas/AdImportMapping'
+        headers:
+          type: array
+          items:
+            type: string
+        total_rows:
+          type: integer
+        valid_rows:
+          type: integer
+        duplicate_rows:
+          type: integer
+        invalid_rows:
+          type: integer
+        unique_channels:
+          type: integer
+        unique_dates:
+          type: integer
+        needs_date_order:
+          type: boolean
+        preview:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdImportRow'
+        row_errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdImportError'
+        imported:
+          allOf:
+          - $ref: '#/components/schemas/AdImported'
+          nullable: true
+      required:
+      - duplicate_rows
+      - headers
+      - imported
+      - invalid_rows
+      - kind
+      - mapping
+      - needs_date_order
+      - preview
+      - row_errors
+      - sheets
+      - total_rows
+      - unique_channels
+      - unique_dates
+      - valid_rows
+    AdImportError:
+      type: object
+      properties:
+        row:
+          type: integer
+        channel:
+          type: string
+        date:
+          type: string
+        error:
+          type: string
+      required:
+      - channel
+      - date
+      - error
+      - row
+    AdImportMapping:
+      type: object
+      properties:
+        sheet:
+          type: string
+          nullable: true
+        has_header:
+          type: boolean
+        channel_col:
+          type: integer
+          nullable: true
+        date_col:
+          type: integer
+          nullable: true
+        date_order:
+          type: string
+          nullable: true
+      required:
+      - channel_col
+      - date_col
+      - date_order
+      - has_header
+      - sheet
+    AdImportRequestRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        text:
+          type: string
+          maxLength: 2000000
+        sheet:
+          type: string
+          maxLength: 255
+        has_header:
+          type: boolean
+          nullable: true
+        channel_col:
+          type: integer
+          maximum: 49
+          minimum: 0
+        date_col:
+          type: integer
+          maximum: 49
+          minimum: -1
+        date_order:
+          $ref: '#/components/schemas/DateOrderEnum'
+        confirm:
+          type: boolean
+          default: false
+    AdImportRow:
+      type: object
+      properties:
+        row:
+          type: integer
+        channel:
+          type: string
+        date:
+          type: string
+        parsed_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+        error:
+          type: string
+          nullable: true
+      required:
+      - channel
+      - date
+      - error
+      - parsed_date
+      - row
+      - status
+    AdImported:
+      type: object
+      properties:
+        channels_added:
+          type: integer
+        channels_existing:
+          type: integer
+        dates_added:
+          type: integer
+        dates_duplicates:
+          type: integer
+        invalid_rows:
+          type: integer
+      required:
+      - channels_added
+      - channels_existing
+      - dates_added
+      - dates_duplicates
+      - invalid_rows
     AdJob:
       type: object
       properties:
@@ -4950,6 +5158,14 @@ components:
       - crm_login
       - display_name
       - id
+    DateOrderEnum:
+      enum:
+      - dmy
+      - mdy
+      type: string
+      description: |-
+        * `dmy` - dmy
+        * `mdy` - mdy
     DayOffGroup:
       type: object
       properties:

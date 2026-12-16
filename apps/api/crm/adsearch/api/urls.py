@@ -3,6 +3,7 @@ from django.urls import path
 from crm.adsearch.api import views
 
 urlpatterns = [
+    path("ad-search/import", views.AdImportView.as_view(), name="ad-search-import"),
     path("ad-search/search", views.AdSearchView.as_view(), name="ad-search"),
     path(
         "ad-search/search/<uuid:job_id>/results",

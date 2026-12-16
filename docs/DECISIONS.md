@@ -462,6 +462,14 @@ Built in parts, each a reviewable change:
 - «Известные даты без найденной рекламы»: the days of the search with nothing found, not read to the end, or failed.
 - Not carried over yet: the Mini App's manual review of every post of such a day (it reads Telegram outside a search) — it comes with the last part.
 
+**Part 4 — channels and days from a file (built 2026-12-16).**
+
+- `POST /api/v1/ad-search/import` (multipart): an `.xlsx` or `.csv`/`.tsv` file, or a pasted table in `text`. Without `confirm` the answer only says what was understood (columns, sheets, the first 20 rows, up to 200 rows that cannot be read); with `confirm=true` the channels and their known days are added. **The server keeps no file and no preview**: the browser sends the same file again to confirm (the Mini App kept a stored preview; a stateless import needs no table and no clean-up).
+- The reading and its guards are the Mini App's, with its tests: only `.xlsx`/`.csv` (macro and old formats are refused by name and by content), 10 MB, 50 000 rows, 50 columns; the archive is checked before it is opened (entries, unpacked size, compression ratio, `vbaProject.bin`); the workbook is opened read-only and **formulas are never worked out** — a cell with a formula is an unread row; only the channel and the day columns are read, other columns (contacts, prices) are neither kept nor returned.
+- Days written `05/06/2026` that read two ways are not guessed: the person chooses day/month or month/day, and nothing is imported before that. A day in the future or before 2013 is left out; its channel is still added.
+- A bad row never stops the others. Audited as `adsearch.imported` (counts only). New dependency: `openpyxl` 3.1.5 (released 2024, long past the quarantine).
+- Still not carried over: the manual review of every post of a known day.
+
 The real Telegram was **not** exercised: there is no account in the development environment. The search is tested on an in-memory Telegram; the Telethon reader — only as far as it goes without a connection.
 
 PROVISIONAL (in `OPEN_QUESTIONS.md`): private channels; how long results are kept; whether the old Mini App's data is moved.
