@@ -20,6 +20,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D014 | Admin-only automation configuration; reminders, overdue escalation, reassign on deactivation, scheduled digests | APPROVED |
 | D015 | All checkpoints completed do NOT change status automatically; supersedes earlier optional checkpoint-triggered status automation | APPROVED |
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
+| D069 | **«Поиск рекламы»**: the company's Ads Parser Mini App moves into the CRM as a section for department managers, the head(s) of the company and the administrator; one shared list of channels; Telegram is read by a separate working account | APPROVED (2026-12-16, owner); built in parts |
 | D068 | **«Продажи и долги»: the months as a table whose figures are copied** — one month as text, all months as a table for a spreadsheet | APPROVED (2026-12-14, owner); the layout of the copied text PROVISIONAL |
 | D067 | **Several accounts may stand at the top of the company**; each holds the `company_head` role | APPROVED (2026-12-14, owner) |
 | D066 | **A screen opened in the last 15 seconds is shown again from the browser's memory**; two API processes; the employees list reads departments in bulk | APPROVED (2026-12-11, owner: "варианты 2 и 3, 15 секунд") |
@@ -425,6 +426,23 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-16 — D069: «Поиск рекламы» — the Ads Parser Mini App inside the CRM (owner's request)
+
+The owner asked to add "Поиск рекламы в телеграм каналах" to the side menu for managers, the administrator and those who stand at the top of the company, and to rewrite the company's separate Mini App (`kev1e/Judio_Ads_Parser_Bot`: FastAPI, its own SQLite, Telethon worker, React) so that everything works inside the CRM without a second Mini App.
+
+Owner's answers (2026-12-16): the data is **shared** — one list of channels, known days and results for everybody who has the section, one search at a time; Telegram is read by **a separate working Telegram account**, not anybody's personal one.
+
+What the Mini App had and the CRM already gives, so it is **not** carried over: its own sign-in by launch data, its own sessions, CSRF tokens and access list (`ADMIN_TELEGRAM_IDS`) — the CRM's session and the right `adsearch.use` replace them; its bot, Nginx, certificates and backup scripts.
+
+Built in parts, each a reviewable change:
+
+1. **The section, the right, channels and known days** (this entry). `adsearch.use` for `department_manager` (managed departments), `company_head` and the administrator (company). A channel is written as a username, a t.me link or a numeric id; invitation links are refused — the CRM never joins a channel. A channel is in the list once (by username or id). Days cannot be in the future. Until Telegram is connected a channel stays "not looked up yet".
+2. The search: the Telegram reader (Telethon, the working account's session on the worker only), the rule-based classifier, the job with real progress, pause, resume and cancel.
+3. The results: filters, manual confirmation and rejection, the days without an advertisement.
+4. Import of channels and days from XLSX / CSV.
+
+PROVISIONAL (in `OPEN_QUESTIONS.md`): private channels; how long results are kept; whether the old Mini App's data is moved.
 
 ### 2026-12-14 — D067: several accounts at the top of the company (owner's request)
 

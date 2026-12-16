@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     "crm.daysoff",
     "crm.sheets",
     "crm.sales",
+    "crm.adsearch",
 ]
 
 AUTH_USER_MODEL = "identity.User"

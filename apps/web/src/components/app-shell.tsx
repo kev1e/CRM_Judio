@@ -26,6 +26,7 @@ export type NavKey =
   | "daysOff"
   | "sheets"
   | "sales"
+  | "adSearch"
   | "users"
   | "departments"
   | "structure"
@@ -99,6 +100,7 @@ export async function AppShell({
     { key: "daysOff", href: "/days-off", show: Boolean(permissions["dayoff.read"]) },
     { key: "sheets", href: "/sheets", show: Boolean(permissions["sheet.read"]) },
     { key: "sales", href: "/sales", show: Boolean(permissions["sales.read"]) },
+    { key: "adSearch", href: "/ad-search", show: Boolean(permissions["adsearch.use"]) },
     { key: "users", href: "/users", show: Boolean(permissions["user.read"]) },
     { key: "departments", href: "/departments", show: Boolean(permissions["department.read"]) },
     { key: "structure", href: "/structure", show: Boolean(permissions["structure.read"]) },

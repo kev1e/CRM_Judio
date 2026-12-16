@@ -155,11 +155,12 @@ Permission catalogue so far (codes are added together with the feature that chec
 | `bonus.award` | managed departments, company | Yes. Also decides who may delete a bonus (D046) |
 | `sheet.read` | managed departments, company | `department_manager`, `company_head`, administrator: the «Таблицы» section (D060) |
 | `sheet.manage` | managed departments, company | The same roles: adding a table; removing one's own (the administrator — any) |
+| `adsearch.use` | managed departments, company | `department_manager`, `company_head`, administrator: «Поиск рекламы» — the shared list of Telegram channels, known days and the search (D069) |
 | `sales.read` | managed departments, company | `department_manager`, `company_head`, administrator: the «Продажи и долги» dashboard and asking for a fresh copy of the sheet (D062). The figures are of the whole company |
 | `dayoff.read` | own, managed departments, company | Baseline in `own` for every employee: the table of days off of one's departments and projects, and ticking one's own days (D052). `company` — `company_head` and the administrator |
 | `dayoff.manage` | managed departments, company | `department_manager` in managed departments, the administrator company-wide: ticking days off and naming who covers for the people of those departments (D053) |
 | `project.read` | company | See every project and its participants without running any (D048) |
-| — built-in role `company_head` | `task.read`, `user.read`, `department.read`, `project.read`, `bonus.read`, `dayoff.read`, `sheet.read`, `sheet.manage`, `sales.read`, company | Held by every account at the top of the company structure — the first one and the additional ones (D067) — given and taken with that place (D048). Read-only |
+| — built-in role `company_head` | `task.read`, `user.read`, `department.read`, `project.read`, `bonus.read`, `dayoff.read`, `sheet.read`, `sheet.manage`, `sales.read`, `adsearch.use`, company | Held by every account at the top of the company structure — the first one and the additional ones (D067) — given and taken with that place (D048). Read-only |
 | — built-in role `bonus_viewer` | `bonus.read` company | Given to managers by the administrator on the «Премии» screen (D046) |
 | `structure.read` | company | Baseline: every active employee, without a role (D044). Read-only tree of all open departments and their people |
 | `department.read` | managed departments, company | Yes |
