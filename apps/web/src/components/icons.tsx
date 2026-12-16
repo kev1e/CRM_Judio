@@ -54,6 +54,12 @@ const PATHS = {
       <path d="M15 3.9A8.5 8.5 0 0 1 20.1 9H15z" />
     </>
   ),
+  adSearch: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="m15 15 5 5M8 10.5h5M10.5 8v5" />
+    </>
+  ),
   statistics: <path d="M4.5 19.5h15M7.5 16.5v-5M12 16.5v-9M16.5 16.5v-3" strokeWidth="2.2" />,
   users: (
     <>

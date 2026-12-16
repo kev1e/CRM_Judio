@@ -4,6 +4,38 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AdChannel = {
+    id: string;
+    name: string;
+    title: string;
+    access_status: string;
+    is_selected: boolean;
+    known_dates: Array<string>;
+};
+
+export type AdChannelInvalid = {
+    input: string;
+    code: string;
+};
+
+export type AdChannelList = {
+    results: Array<AdChannel>;
+};
+
+export type AdChannelsAddRequest = {
+    text: string;
+};
+
+export type AdChannelsAdded = {
+    added: Array<AdChannel>;
+    duplicates: number;
+    invalid: Array<AdChannelInvalid>;
+};
+
+export type AdDatesAddRequest = {
+    days: Array<string>;
+};
+
 export type Attachment = {
     id: string;
     name: string;
@@ -445,6 +477,10 @@ export type PasswordChangeRequest = {
 
 export type PasswordSetupRequestRequest = {
     token: string;
+};
+
+export type PatchedAdChannelUpdateRequest = {
+    is_selected?: boolean;
 };
 
 export type PatchedBonusViewerUpdateRequest = {
@@ -1044,6 +1080,142 @@ export type PatchedProfileUpdateRequestWritable = {
     crm_login?: string;
     current_password?: string;
 };
+
+export type AdSearchChannelsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ad-search/channels';
+};
+
+export type AdSearchChannelsErrors = {
+    403: Error;
+};
+
+export type AdSearchChannelsError = AdSearchChannelsErrors[keyof AdSearchChannelsErrors];
+
+export type AdSearchChannelsResponses = {
+    200: AdChannelList;
+};
+
+export type AdSearchChannelsResponse = AdSearchChannelsResponses[keyof AdSearchChannelsResponses];
+
+export type AdSearchChannelsAddData = {
+    body: AdChannelsAddRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ad-search/channels';
+};
+
+export type AdSearchChannelsAddErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchChannelsAddError = AdSearchChannelsAddErrors[keyof AdSearchChannelsAddErrors];
+
+export type AdSearchChannelsAddResponses = {
+    200: AdChannelsAdded;
+};
+
+export type AdSearchChannelsAddResponse = AdSearchChannelsAddResponses[keyof AdSearchChannelsAddResponses];
+
+export type AdSearchChannelRemoveData = {
+    body?: never;
+    path: {
+        channel_id: string;
+    };
+    query?: never;
+    url: '/api/v1/ad-search/channels/{channel_id}';
+};
+
+export type AdSearchChannelRemoveErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchChannelRemoveError = AdSearchChannelRemoveErrors[keyof AdSearchChannelRemoveErrors];
+
+export type AdSearchChannelRemoveResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type AdSearchChannelRemoveResponse = AdSearchChannelRemoveResponses[keyof AdSearchChannelRemoveResponses];
+
+export type AdSearchChannelUpdateData = {
+    body?: PatchedAdChannelUpdateRequest;
+    path: {
+        channel_id: string;
+    };
+    query?: never;
+    url: '/api/v1/ad-search/channels/{channel_id}';
+};
+
+export type AdSearchChannelUpdateErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchChannelUpdateError = AdSearchChannelUpdateErrors[keyof AdSearchChannelUpdateErrors];
+
+export type AdSearchChannelUpdateResponses = {
+    200: AdChannel;
+};
+
+export type AdSearchChannelUpdateResponse = AdSearchChannelUpdateResponses[keyof AdSearchChannelUpdateResponses];
+
+export type AdSearchDatesAddData = {
+    body: AdDatesAddRequest;
+    path: {
+        channel_id: string;
+    };
+    query?: never;
+    url: '/api/v1/ad-search/channels/{channel_id}/dates';
+};
+
+export type AdSearchDatesAddErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchDatesAddError = AdSearchDatesAddErrors[keyof AdSearchDatesAddErrors];
+
+export type AdSearchDatesAddResponses = {
+    200: AdChannel;
+};
+
+export type AdSearchDatesAddResponse = AdSearchDatesAddResponses[keyof AdSearchDatesAddResponses];
+
+export type AdSearchDateRemoveData = {
+    body?: never;
+    path: {
+        channel_id: string;
+        day: string;
+    };
+    query?: never;
+    url: '/api/v1/ad-search/channels/{channel_id}/dates/{day}';
+};
+
+export type AdSearchDateRemoveErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchDateRemoveError = AdSearchDateRemoveErrors[keyof AdSearchDateRemoveErrors];
+
+export type AdSearchDateRemoveResponses = {
+    200: AdChannel;
+};
+
+export type AdSearchDateRemoveResponse = AdSearchDateRemoveResponses[keyof AdSearchDateRemoveResponses];
 
 export type AuthLoginData = {
     body: LoginRequestRequestWritable;

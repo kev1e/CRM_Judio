@@ -4,6 +4,230 @@ info:
   version: 0.0.0
   description: Internal corporate CRM — HTTP API.
 paths:
+  /api/v1/ad-search/channels:
+    get:
+      operationId: ad_search_channels
+      tags:
+      - ad-search
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdChannelList'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: ad_search_channels_add
+      tags:
+      - ad-search
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdChannelsAddRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdChannelsAdded'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/ad-search/channels/{channel_id}:
+    patch:
+      operationId: ad_search_channel_update
+      parameters:
+      - in: path
+        name: channel_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ad-search
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAdChannelUpdateRequest'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdChannel'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    delete:
+      operationId: ad_search_channel_remove
+      parameters:
+      - in: path
+        name: channel_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ad-search
+      security:
+      - sessionCookie: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/ad-search/channels/{channel_id}/dates:
+    post:
+      operationId: ad_search_dates_add
+      parameters:
+      - in: path
+        name: channel_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ad-search
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdDatesAddRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdChannel'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/ad-search/channels/{channel_id}/dates/{day}:
+    delete:
+      operationId: ad_search_date_remove
+      parameters:
+      - in: path
+        name: channel_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: day
+        schema:
+          type: string
+        required: true
+      tags:
+      - ad-search
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdChannel'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/auth/login:
     post:
       operationId: auth_login
@@ -3546,6 +3770,89 @@ paths:
           description: ''
 components:
   schemas:
+    AdChannel:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        title:
+          type: string
+        access_status:
+          type: string
+        is_selected:
+          type: boolean
+        known_dates:
+          type: array
+          items:
+            type: string
+            format: date
+      required:
+      - access_status
+      - id
+      - is_selected
+      - known_dates
+      - name
+      - title
+    AdChannelInvalid:
+      type: object
+      properties:
+        input:
+          type: string
+        code:
+          type: string
+      required:
+      - code
+      - input
+    AdChannelList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdChannel'
+      required:
+      - results
+    AdChannelsAddRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200000
+      required:
+      - text
+    AdChannelsAdded:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdChannel'
+        duplicates:
+          type: integer
+        invalid:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdChannelInvalid'
+      required:
+      - added
+      - duplicates
+      - invalid
+    AdDatesAddRequest:
+      type: object
+      properties:
+        days:
+          type: array
+          items:
+            type: string
+            format: date
+          maxItems: 366
+          minItems: 1
+      required:
+      - days
     Attachment:
       type: object
       properties:
@@ -4541,6 +4848,11 @@ components:
       required:
       - password
       - token
+    PatchedAdChannelUpdateRequest:
+      type: object
+      properties:
+        is_selected:
+          type: boolean
     PatchedBonusViewerUpdateRequest:
       type: object
       properties:

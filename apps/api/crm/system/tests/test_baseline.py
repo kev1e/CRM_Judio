@@ -21,6 +21,8 @@ def test_schema_contains_only_own_tables() -> None:
         "access_role",
         "access_role_grant",
         "access_user_role",
+        "adsearch_channel",
+        "adsearch_known_date",
         "audit_event",
         "bonuses_bonus",
         "daysoff_day_off",

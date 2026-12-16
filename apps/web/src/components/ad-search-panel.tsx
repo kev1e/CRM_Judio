@@ -1,0 +1,279 @@
+"use client";
+
+import { API_PATHS, type AdChannel, type AdChannelsAdded } from "@crm/contracts";
+import { useFormatter, useTranslations } from "next-intl";
+import { type FormEvent, useState } from "react";
+
+import { Icon } from "@/components/icons";
+import { callApi } from "@/lib/api-client";
+
+const ERROR_KEYS = [
+  "permission_denied",
+  "invalid_ad_dates",
+  "ad_channel_not_found",
+  "ad_date_not_found",
+  "validation_error",
+  "unavailable",
+] as const;
+type ErrorKey = (typeof ERROR_KEYS)[number];
+const INVALID_CODES = ["empty", "invalid_format", "invite_link"] as const;
+type InvalidCode = (typeof INVALID_CODES)[number];
+const STATUSES = ["pending", "ok", "not_found", "unavailable", "forbidden", "temp_error"] as const;
+type Status = (typeof STATUSES)[number];
+
+function toErrorKey(code: string): ErrorKey {
+  return (ERROR_KEYS as readonly string[]).includes(code) ? (code as ErrorKey) : "unavailable";
+}
+
+const card = "theme flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background p-4";
+const fieldClass =
+  "rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const buttonClass =
+  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
+const primaryClass =
+  "inline-flex h-10 w-fit items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
+
+/**
+ * «Поиск рекламы» (D069), the first part: the shared list of Telegram channels
+ * and the days on which an advertisement is known to have been published.
+ */
+export function AdSearchPanel({ initial }: { initial: AdChannel[] }) {
+  const t = useTranslations("adSearch");
+  const format = useFormatter();
+  const [channels, setChannels] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ErrorKey | null>(null);
+  const [outcome, setOutcome] = useState<AdChannelsAdded | null>(null);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const base = (id: string) => `${API_PATHS.adSearchChannels}/${id}`;
+  const showDay = (day: string) =>
+    format.dateTime(new Date(`${day}T00:00:00Z`), { dateStyle: "short", timeZone: "UTC" });
+
+  function replace(updated: AdChannel) {
+    setChannels((current) => current.map((one) => (one.id === updated.id ? updated : one)));
+  }
+
+  async function act<T>(run: () => ReturnType<typeof callApi<T>>): Promise<T | null> {
+    setBusy(true);
+    setError(null);
+    const result = await run();
+    setBusy(false);
+    if (!result.ok) {
+      setError(toErrorKey(result.code));
+      return null;
+    }
+    return result.data ?? (true as T);
+  }
+
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const text = String(new FormData(form).get("text") ?? "");
+    if (!text.trim()) {
+      return;
+    }
+    setOutcome(null);
+    const result = await act(() =>
+      callApi<AdChannelsAdded>(API_PATHS.adSearchChannels, { method: "POST", body: { text } }),
+    );
+    if (result) {
+      setOutcome(result);
+      setChannels((current) => [...current, ...result.added]);
+      if (result.invalid.length === 0) {
+        form.reset();
+      }
+    }
+  }
+
+  async function addDate(event: FormEvent<HTMLFormElement>, channel: AdChannel) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const day = String(new FormData(form).get("day") ?? "");
+    if (!day) {
+      return;
+    }
+    const updated = await act(() =>
+      callApi<AdChannel>(`${base(channel.id)}/dates`, { method: "POST", body: { days: [day] } }),
+    );
+    if (updated) {
+      replace(updated);
+      form.reset();
+    }
+  }
+
+  const selected = channels.filter((one) => one.is_selected).length;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">
+        {t("scanSoon")}
+      </p>
+
+      <form onSubmit={(event) => void add(event)} className={card}>
+        <h2 className="text-base font-semibold">{t("addTitle")}</h2>
+        <textarea
+          name="text"
+          rows={3}
+          aria-label={t("addLabel")}
+          placeholder={t("addPlaceholder")}
+          className={`${fieldClass} py-2`}
+        />
+        <p className="text-xs text-muted-foreground">{t("addHint")}</p>
+        <button type="submit" disabled={busy} className={primaryClass}>
+          {t(busy ? "adding" : "add")}
+        </button>
+        {outcome ? (
+          <div role="status" className="flex flex-col gap-1 text-sm">
+            <p>
+              {t("added", { count: outcome.added.length })}
+              {outcome.duplicates > 0 ? ` ${t("duplicates", { count: outcome.duplicates })}` : ""}
+            </p>
+            {outcome.invalid.length > 0 ? (
+              <>
+                <p className="text-danger">{t("invalidTitle")}</p>
+                <ul className="list-inside list-disc text-danger">
+                  {outcome.invalid.map((one, index) => (
+                    <li key={`${one.input}:${index}`} className="break-all">
+                      {one.input} —{" "}
+                      {t(
+                        `invalid.${(INVALID_CODES as readonly string[]).includes(one.code) ? (one.code as InvalidCode) : "invalid_format"}`,
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </form>
+
+      {error ? (
+        <p
+          role="alert"
+          className="theme rounded-lg border border-danger bg-background px-3 py-2 text-sm text-danger"
+        >
+          {t(`errors.${error}`)}
+        </p>
+      ) : null}
+
+      <section className={card} aria-labelledby="ad-channels-title">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="ad-channels-title" className="text-base font-semibold">
+            {t("channels")}
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            {t("channelsCount", { count: channels.length, selected })}
+          </span>
+        </div>
+        {channels.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("empty")}</p>
+        ) : (
+          <ul className="flex flex-col">
+            {channels.map((channel) => (
+              <li
+                key={channel.id}
+                className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0 first:pt-0"
+              >
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <input
+                    type="checkbox"
+                    checked={channel.is_selected}
+                    disabled={busy}
+                    aria-label={t("select", { name: channel.name })}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      void act(() =>
+                        callApi<AdChannel>(base(channel.id), {
+                          method: "PATCH",
+                          body: { is_selected: checked },
+                        }),
+                      ).then((updated) => updated && replace(updated));
+                    }}
+                    className="size-5 accent-primary"
+                  />
+                  <span className="min-w-0 font-medium break-all">{channel.name}</span>
+                  {channel.title ? (
+                    <span className="min-w-0 text-sm break-words text-muted-foreground">
+                      {channel.title}
+                    </span>
+                  ) : null}
+                  <span
+                    className="chip"
+                    data-tone={channel.access_status === "ok" ? "green" : undefined}
+                  >
+                    {t(
+                      `status.${(STATUSES as readonly string[]).includes(channel.access_status) ? (channel.access_status as Status) : "pending"}`,
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={t("removeLabel", { name: channel.name })}
+                    onClick={() => {
+                      if (window.confirm(t("confirmRemove", { name: channel.name }))) {
+                        void act(() => callApi<null>(base(channel.id), { method: "DELETE" })).then(
+                          (done) =>
+                            done !== null &&
+                            setChannels((current) =>
+                              current.filter((one) => one.id !== channel.id),
+                            ),
+                        );
+                      }
+                    }}
+                    className={`${buttonClass} ml-auto`}
+                  >
+                    {t("remove")}
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pl-8">
+                  <span className="text-xs text-muted-foreground">{t("dates")}:</span>
+                  {channel.known_dates.length === 0 ? (
+                    <span className="text-xs text-muted-foreground">{t("noDates")}</span>
+                  ) : (
+                    channel.known_dates.map((day) => (
+                      <span key={day} className="chip">
+                        {showDay(day)}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={t("removeDate", { date: showDay(day), name: channel.name })}
+                          onClick={() =>
+                            void act(() =>
+                              callApi<AdChannel>(`${base(channel.id)}/dates/${day}`, {
+                                method: "DELETE",
+                              }),
+                            ).then((updated) => updated && replace(updated))
+                          }
+                          className="-mr-1 rounded p-0.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          <Icon name="close" className="size-3.5" />
+                        </button>
+                      </span>
+                    ))
+                  )}
+                  <form
+                    onSubmit={(event) => void addDate(event, channel)}
+                    className="flex items-center gap-1.5"
+                  >
+                    <input
+                      type="date"
+                      name="day"
+                      max={today}
+                      min="2013-08-01"
+                      aria-label={t("dateLabel", { name: channel.name })}
+                      className={`${fieldClass} h-9`}
+                    />
+                    <button type="submit" disabled={busy} className={buttonClass}>
+                      {t("addDate")}
+                    </button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

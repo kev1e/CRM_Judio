@@ -141,6 +141,11 @@ _ALL = (
         _DEPARTMENT_OR_COMPANY,
     ),
     PermissionDef(
+        "adsearch.use",
+        "Use «Поиск рекламы»: the shared list of Telegram channels and the search in them (D069).",
+        _DEPARTMENT_OR_COMPANY,
+    ),
+    PermissionDef(
         "structure.read",
         "See the company structure: every open department with its managers and employees.",
         _COMPANY_ONLY,
@@ -233,6 +238,7 @@ DEPARTMENT_MANAGER_GRANTS: dict[str, Scope] = dict.fromkeys(
         "sheet.read",
         "sheet.manage",
         "sales.read",
+        "adsearch.use",
         *(p.code for p in _TASK),
     ),
     Scope.MANAGED_DEPARTMENTS,
@@ -295,6 +301,8 @@ COMPANY_HEAD_GRANTS: dict[str, Scope] = dict.fromkeys(
         "sheet.manage",
         # D062: the sales and debts dashboard.
         "sales.read",
+        # D069: the search for advertisements in Telegram channels.
+        "adsearch.use",
         # D050: sets a task for any department and to anybody. Still changes
         # nothing in the tasks of others.
         "task.create",
