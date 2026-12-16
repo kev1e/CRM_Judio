@@ -228,7 +228,7 @@ class AdImportRowSerializer(serializers.Serializer[Any]):
     channel = serializers.CharField(allow_blank=True)
     date = serializers.CharField(allow_blank=True)
     parsed_date = serializers.DateField(allow_null=True)
-    # valid, duplicate or invalid.
+    # ok, duplicate or error.
     status = serializers.CharField()
     error = serializers.CharField(allow_null=True)
 

@@ -31,7 +31,7 @@ function answer(overrides: Partial<AdImport> = {}): AdImport {
         status: "valid",
         error: null,
       },
-      { row: 3, channel: "=A2", date: "", parsed_date: null, status: "invalid", error: "formula" },
+      { row: 3, channel: "=A2", date: "", parsed_date: null, status: "error", error: "formula" },
     ],
     row_errors: [{ row: 3, channel: "=A2", date: "", error: "formula" }],
     imported: null,

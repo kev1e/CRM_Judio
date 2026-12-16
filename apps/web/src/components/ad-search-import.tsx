@@ -275,10 +275,8 @@ export function AdSearchImport({ onImported }: { onImported: (channels: AdChanne
                       <td className="px-2 py-1.5 tabular-nums text-muted-foreground">{one.row}</td>
                       <td className="max-w-48 truncate px-2 py-1.5">{one.channel}</td>
                       <td className="px-2 py-1.5 whitespace-nowrap">{one.date}</td>
-                      <td
-                        className={`px-2 py-1.5 ${one.status === "invalid" ? "text-danger" : ""}`}
-                      >
-                        {one.status === "invalid"
+                      <td className={`px-2 py-1.5 ${one.status === "error" ? "text-danger" : ""}`}>
+                        {one.status === "error"
                           ? rowError(one.error)
                           : t(one.status === "duplicate" ? "rowRepeat" : "rowOk")}
                       </td>

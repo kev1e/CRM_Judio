@@ -284,6 +284,8 @@ def test_api(world: World) -> None:  # noqa: F811
     assert body["headers"] == ["channel", "publication_date", "contact"]
     assert (body["mapping"]["channel_col"], body["mapping"]["date_col"]) == (0, 1)
     assert body["preview"][0]["parsed_date"] == "2025-12-10"
+    assert [row["status"] for row in body["preview"]] == ["ok", "ok", "ok", "error"]
+    assert body["row_errors"][0]["error"] == "invalid_format"
     assert not AdChannel.objects.exists()
 
     done = send(olga, file=csv_file(), confirm="true")
