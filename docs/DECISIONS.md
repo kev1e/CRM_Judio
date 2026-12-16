@@ -453,6 +453,15 @@ Built in parts, each a reviewable change:
 - **Not carried over:** recognising text in pictures and video (it was switched off in the Mini App too); the standalone "look this channel up" queue — a channel is looked up when it is searched.
 - **A difference found while porting:** in the current Telethon the address of an inline button sits on `button.type.url`, not `button.url`; the reader takes both. The Mini App's own reader would have missed such buttons.
 
+**Part 3 — what was found (built 2026-12-16).**
+
+- The list shows only publications that still existed when they were last checked; a deleted post is never shown as an advertisement that is out there.
+- Tabs «Реклама / Возможная / Все» with counts; search in the text and the channel; a channel filter; sorting by date, score, views or channel; pages. The API also filters by the publication period, a known day, a minimal score, pictures and video.
+- **A person's verdict** («Это реклама» / «Не реклама») stands beside the automatic one, which is kept; it can be taken back. It names who decided, changes the numbers of the search and of the known days, and is audited (`adsearch.result_classified`). Anybody who has the section may decide — the list is shared.
+- A publication opens with its text **as plain text** and the reasons of the classifier. «Открыть в Telegram» is offered only for a link the CRM itself built (`https://t.me/<channel>/<number>`).
+- «Известные даты без найденной рекламы»: the days of the search with nothing found, not read to the end, or failed.
+- Not carried over yet: the Mini App's manual review of every post of such a day (it reads Telegram outside a search) — it comes with the last part.
+
 The real Telegram was **not** exercised: there is no account in the development environment. The search is tested on an in-memory Telegram; the Telethon reader — only as far as it goes without a connection.
 
 PROVISIONAL (in `OPEN_QUESTIONS.md`): private channels; how long results are kept; whether the old Mini App's data is moved.

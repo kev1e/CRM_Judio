@@ -5,6 +5,19 @@ from crm.adsearch.api import views
 urlpatterns = [
     path("ad-search/search", views.AdSearchView.as_view(), name="ad-search"),
     path(
+        "ad-search/search/<uuid:job_id>/results",
+        views.AdResultListView.as_view(),
+        name="ad-search-results",
+    ),
+    path(
+        "ad-search/search/<uuid:job_id>/date-outcomes",
+        views.AdDateOutcomeListView.as_view(),
+        name="ad-search-date-outcomes",
+    ),
+    path(
+        "ad-search/results/<int:result_id>", views.AdResultView.as_view(), name="ad-search-result"
+    ),
+    path(
         "ad-search/search/<uuid:job_id>/<str:action>",
         views.AdSearchActionView.as_view(),
         name="ad-search-action",

@@ -8,20 +8,31 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from crm.adsearch import jobs, services
+from crm.adsearch import jobs, results, services
 from crm.adsearch.api.serializers import (
     AdChannelListSerializer,
     AdChannelsAddedSerializer,
     AdChannelsAddSerializer,
     AdChannelSerializer,
     AdChannelUpdateSerializer,
+    AdDateOutcomeListSerializer,
     AdDatesAddSerializer,
     AdJobCreateSerializer,
     AdJobSerializer,
+    AdResultDetailSerializer,
+    AdResultListSerializer,
+    AdResultQuerySerializer,
     AdSearchSerializer,
+    AdVerdictSerializer,
 )
 from crm.adsearch.jobs import JobRequest
-from crm.adsearch.models import AdChannel, AdScanJob, AdScanJobChannel, JobChannelStatus
+from crm.adsearch.models import (
+    AdChannel,
+    AdScanJob,
+    AdScanJobChannel,
+    AdScanResult,
+    JobChannelStatus,
+)
 from crm.common.actors import Actor
 from crm.identity.api.serializers import ErrorSerializer
 from crm.identity.models import User
@@ -255,3 +266,134 @@ class AdSearchActionView(APIView):
         job = jobs.transition(actor=_actor(request), job_id=job_id, action=action)
         job = AdScanJob.objects.select_related("created_by").get(pk=job.pk)
         return _no_store(Response(_job_body(job)))
+
+
+def _shown(channel: AdChannel) -> str:
+    return (
+        f"@{channel.username}" if channel.username else (channel.title or channel.input_identifier)
+    )
+
+
+def _result_body(result: AdScanResult, *, full: bool = False) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "id": result.pk,
+        "channel_id": result.channel_id,
+        "channel": _shown(result.channel),
+        "published_at": result.published_at,
+        "short_description": result.short_description,
+        "media_type": result.media_type,
+        "has_image": result.has_image,
+        "has_video": result.has_video,
+        "views": result.views,
+        "post_url": result.post_url,
+        "ad_score": result.ad_score,
+        "automatic_classification": result.automatic_classification,
+        "manual_classification": result.manual_classification,
+        "manual_by": result.manual_by.display_name if result.manual_by else "",
+        "checked_at": result.checked_at,
+        "known_dates": result.date_matches,
+    }
+    if full:
+        body["text"] = result.text
+        body["signals"] = result.signals
+    return body
+
+
+class AdResultListView(APIView):
+    @extend_schema(
+        operation_id="ad_search_results",
+        parameters=[AdResultQuerySerializer],
+        responses={200: AdResultListSerializer, **_ERRORS},
+        tags=["ad-search"],
+    )
+    def get(self, request: Request, job_id: UUID) -> Response:
+        query = AdResultQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        data = query.validated_data
+        page = results.listing(
+            actor=_actor(request),
+            job_id=job_id,
+            filters=results.Filters(
+                tab=data["tab"],
+                query=data["q"],
+                channel_id=data["channel_id"],
+                published_from=data["published_from"],
+                published_to=data["published_to"],
+                known_day=data["known_day"],
+                min_score=data["min_score"],
+                has_image=data["has_image"],
+                has_video=data["has_video"],
+                include_rejected=data["include_rejected"],
+                sort=data["sort"],
+                descending=data["order"] == "desc",
+                offset=data["offset"],
+                limit=data["limit"],
+            ),
+        )
+        return _no_store(
+            Response(
+                {
+                    "results": [_result_body(one) for one in page.items],
+                    "total": page.total,
+                    "ads": page.ads,
+                    "possible": page.possible,
+                    "rejected": page.rejected,
+                }
+            )
+        )
+
+
+class AdResultView(APIView):
+    @extend_schema(
+        operation_id="ad_search_result",
+        responses={200: AdResultDetailSerializer, **_ERRORS},
+        tags=["ad-search"],
+    )
+    def get(self, request: Request, result_id: int) -> Response:
+        found = results.detail(actor=_actor(request), result_id=result_id)
+        return _no_store(Response(_result_body(found, full=True)))
+
+    @extend_schema(
+        operation_id="ad_search_result_classify",
+        request=AdVerdictSerializer,
+        responses={200: AdResultDetailSerializer, **_ERRORS},
+        tags=["ad-search"],
+    )
+    def patch(self, request: Request, result_id: int) -> Response:
+        serializer = AdVerdictSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        found = results.classify_manually(
+            actor=_actor(request),
+            result_id=result_id,
+            verdict=serializer.validated_data["manual_classification"],
+        )
+        return _no_store(Response(_result_body(found, full=True)))
+
+
+class AdDateOutcomeListView(APIView):
+    @extend_schema(
+        operation_id="ad_search_date_outcomes",
+        responses={200: AdDateOutcomeListSerializer, **_ERRORS},
+        tags=["ad-search"],
+    )
+    def get(self, request: Request, job_id: UUID) -> Response:
+        wanted = [one for one in request.query_params.get("status", "").split(",") if one]
+        found = results.date_outcomes(actor=_actor(request), job_id=job_id, statuses=wanted)[:500]
+        return _no_store(
+            Response(
+                {
+                    "results": [
+                        {
+                            "id": one.pk,
+                            "channel": _shown(one.channel),
+                            "day": one.day,
+                            "status": one.status,
+                            "messages_checked": one.messages_checked,
+                            "ads_found": one.ads_found,
+                            "possible_ads_found": one.possible_ads_found,
+                        }
+                        for one in found
+                    ]
+                }
+            )
+        )

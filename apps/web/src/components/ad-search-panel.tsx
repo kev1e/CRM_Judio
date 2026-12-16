@@ -1,9 +1,16 @@
 "use client";
 
-import { API_PATHS, type AdChannel, type AdChannelsAdded, type AdSearch } from "@crm/contracts";
+import {
+  API_PATHS,
+  type AdChannel,
+  type AdChannelsAdded,
+  type AdJob,
+  type AdSearch,
+} from "@crm/contracts";
 import { useFormatter, useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useCallback, useState } from "react";
 
+import { AdSearchResults } from "@/components/ad-search-results";
 import { AdSearchRun } from "@/components/ad-search-run";
 import { Icon } from "@/components/icons";
 import { callApi } from "@/lib/api-client";
@@ -21,6 +28,9 @@ const ERROR_KEYS = [
   "no_known_dates",
   "invalid_job_state",
   "ad_job_not_found",
+  "ad_result_not_found",
+  "invalid_ad_verdict",
+  "invalid_ad_filter",
   "validation_error",
   "unavailable",
 ] as const;
@@ -53,6 +63,10 @@ export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; searc
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [outcome, setOutcome] = useState<AdChannelsAdded | null>(null);
+  const [job, setJob] = useState<AdJob | null>(search.job);
+  // Counts a person's verdicts, so that the search block reads its numbers again.
+  const [changes, setChanges] = useState(0);
+  const report = useCallback((code: string | null) => setError(code ? toErrorKey(code) : null), []);
   const today = new Date().toISOString().slice(0, 10);
 
   const base = (id: string) => `${API_PATHS.adSearchChannels}/${id}`;
@@ -115,7 +129,17 @@ export function AdSearchPanel({ initial, search }: { initial: AdChannel[]; searc
 
   return (
     <div className="flex flex-col gap-4">
-      <AdSearchRun initial={search} onError={(code) => setError(code ? toErrorKey(code) : null)} />
+      <AdSearchRun initial={search} onError={report} onJob={setJob} refresh={changes} />
+      {job ? (
+        <AdSearchResults
+          jobId={job.id}
+          channels={channels}
+          // The list follows the search: every new count asks for it again.
+          refreshKey={`${job.status}:${job.ads_found}:${job.possible_ads_found}`}
+          onError={report}
+          onChanged={() => setChanges((count) => count + 1)}
+        />
+      ) : null}
 
       <form onSubmit={(event) => void add(event)} className={card}>
         <h2 className="text-base font-semibold">{t("addTitle")}</h2>

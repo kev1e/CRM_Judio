@@ -38,6 +38,20 @@ export type AdChannelsAdded = {
     invalid: Array<AdChannelInvalid>;
 };
 
+export type AdDateOutcome = {
+    id: number;
+    channel: string;
+    day: string;
+    status: string;
+    messages_checked: number;
+    ads_found: number;
+    possible_ads_found: number;
+};
+
+export type AdDateOutcomeList = {
+    results: Array<AdDateOutcome>;
+};
+
 export type AdDatesAddRequest = {
     days: Array<string>;
 };
@@ -81,9 +95,69 @@ export type AdJobCreateRequest = {
     confirm_unlimited?: boolean;
 };
 
+export type AdKnownMatch = {
+    day: string;
+    diff: number;
+};
+
+export type AdResult = {
+    id: number;
+    channel_id: string;
+    channel: string;
+    published_at: string;
+    short_description: string;
+    media_type: string;
+    has_image: boolean;
+    has_video: boolean;
+    views: number | null;
+    post_url: string;
+    ad_score: number;
+    automatic_classification: string;
+    manual_classification: string;
+    manual_by: string;
+    checked_at: string | null;
+    known_dates: Array<AdKnownMatch>;
+};
+
+export type AdResultDetail = {
+    id: number;
+    channel_id: string;
+    channel: string;
+    published_at: string;
+    short_description: string;
+    media_type: string;
+    has_image: boolean;
+    has_video: boolean;
+    views: number | null;
+    post_url: string;
+    ad_score: number;
+    automatic_classification: string;
+    manual_classification: string;
+    manual_by: string;
+    checked_at: string | null;
+    known_dates: Array<AdKnownMatch>;
+    text: string;
+    signals: Array<AdSignal>;
+};
+
+export type AdResultList = {
+    results: Array<AdResult>;
+    total: number;
+    ads: number;
+    possible: number;
+    rejected: number;
+};
+
 export type AdSearch = {
     account: AdAccount;
     job: AdJob | null;
+};
+
+export type AdSignal = {
+    code: string;
+    title: string;
+    weight: number;
+    evidence: string;
 };
 
 export type Attachment = {
@@ -452,6 +526,12 @@ export type ManagerAddRequest = {
     is_designated?: boolean;
 };
 
+/**
+ * * `manual_ad` - manual_ad
+ * * `manual_rejected` - manual_rejected
+ */
+export type ManualClassificationEnum = 'manual_ad' | 'manual_rejected';
+
 export type Me = {
     user: CurrentUser;
     session: SessionInfo;
@@ -531,6 +611,10 @@ export type PasswordSetupRequestRequest = {
 
 export type PatchedAdChannelUpdateRequest = {
     is_selected?: boolean;
+};
+
+export type PatchedAdVerdictRequest = {
+    manual_classification?: ManualClassificationEnum | NullEnum | null;
 };
 
 export type PatchedBonusViewerUpdateRequest = {
@@ -1267,6 +1351,52 @@ export type AdSearchDateRemoveResponses = {
 
 export type AdSearchDateRemoveResponse = AdSearchDateRemoveResponses[keyof AdSearchDateRemoveResponses];
 
+export type AdSearchResultData = {
+    body?: never;
+    path: {
+        result_id: number;
+    };
+    query?: never;
+    url: '/api/v1/ad-search/results/{result_id}';
+};
+
+export type AdSearchResultErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchResultError = AdSearchResultErrors[keyof AdSearchResultErrors];
+
+export type AdSearchResultResponses = {
+    200: AdResultDetail;
+};
+
+export type AdSearchResultResponse = AdSearchResultResponses[keyof AdSearchResultResponses];
+
+export type AdSearchResultClassifyData = {
+    body?: PatchedAdVerdictRequest;
+    path: {
+        result_id: number;
+    };
+    query?: never;
+    url: '/api/v1/ad-search/results/{result_id}';
+};
+
+export type AdSearchResultClassifyErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchResultClassifyError = AdSearchResultClassifyErrors[keyof AdSearchResultClassifyErrors];
+
+export type AdSearchResultClassifyResponses = {
+    200: AdResultDetail;
+};
+
+export type AdSearchResultClassifyResponse = AdSearchResultClassifyResponses[keyof AdSearchResultClassifyResponses];
+
 export type AdSearchStateData = {
     body?: never;
     path?: never;
@@ -1330,6 +1460,82 @@ export type AdSearchSteerResponses = {
 };
 
 export type AdSearchSteerResponse = AdSearchSteerResponses[keyof AdSearchSteerResponses];
+
+export type AdSearchDateOutcomesData = {
+    body?: never;
+    path: {
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/v1/ad-search/search/{job_id}/date-outcomes';
+};
+
+export type AdSearchDateOutcomesErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchDateOutcomesError = AdSearchDateOutcomesErrors[keyof AdSearchDateOutcomesErrors];
+
+export type AdSearchDateOutcomesResponses = {
+    200: AdDateOutcomeList;
+};
+
+export type AdSearchDateOutcomesResponse = AdSearchDateOutcomesResponses[keyof AdSearchDateOutcomesResponses];
+
+export type AdSearchResultsData = {
+    body?: never;
+    path: {
+        job_id: string;
+    };
+    query?: {
+        channel_id?: string | null;
+        has_image?: boolean | null;
+        has_video?: boolean | null;
+        include_rejected?: boolean;
+        known_day?: string | null;
+        limit?: number;
+        min_score?: number | null;
+        offset?: number;
+        /**
+         * * `asc` - asc
+         * * `desc` - desc
+         */
+        order?: 'asc' | 'desc';
+        published_from?: string | null;
+        published_to?: string | null;
+        q?: string;
+        /**
+         * * `published_at` - published_at
+         * * `ad_score` - ad_score
+         * * `views` - views
+         * * `channel` - channel
+         */
+        sort?: 'published_at' | 'ad_score' | 'views' | 'channel';
+        /**
+         * * `ads` - ads
+         * * `possible` - possible
+         * * `all` - all
+         */
+        tab?: 'ads' | 'possible' | 'all';
+    };
+    url: '/api/v1/ad-search/search/{job_id}/results';
+};
+
+export type AdSearchResultsErrors = {
+    400: Error;
+    403: Error;
+    404: Error;
+};
+
+export type AdSearchResultsError = AdSearchResultsErrors[keyof AdSearchResultsErrors];
+
+export type AdSearchResultsResponses = {
+    200: AdResultList;
+};
+
+export type AdSearchResultsResponse = AdSearchResultsResponses[keyof AdSearchResultsResponses];
 
 export type AuthLoginData = {
     body: LoginRequestRequestWritable;
