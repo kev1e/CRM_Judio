@@ -22,6 +22,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D051 | **Whoever set a task reads it** — the task, its comments, files and form — **and is told when it is done; nothing on it can be changed by that.** Replaces the "creator gets no access" part of Q02 | APPROVED (2026-12-02, owner) |
 | D069 | **«Поиск рекламы»**: the company's Ads Parser Mini App moves into the CRM as a section for department managers, the head(s) of the company and the administrator; one shared list of channels; Telegram is read by a separate working account | APPROVED (2026-12-16, owner); built in parts |
 | D070 | «Поиск рекламы» on a phone: two tabs («Результаты», «Каналы») and a bottom sheet to start a search | Owner chose it from three drawn variants (2026-12-16) |
+| D071 | «Поиск рекламы» on a wide screen: two columns — channels on the left, the search and what it found on the right | Owner chose it from three drawn variants (2026-12-16) |
 | D068 | **«Продажи и долги»: the months as a table whose figures are copied** — one month as text, all months as a table for a spreadsheet | APPROVED (2026-12-14, owner); the layout of the copied text PROVISIONAL |
 | D067 | **Several accounts may stand at the top of the company**; each holds the `company_head` role | APPROVED (2026-12-14, owner) |
 | D066 | **A screen opened in the last 15 seconds is shown again from the browser's memory**; two API processes; the employees list reads departments in bulk | APPROVED (2026-12-11, owner: "варианты 2 и 3, 15 секунд") |
@@ -427,6 +428,17 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Changing who is in which department and who manages it stays on the «Отделы» screen (`department.manage`); the tree links there.
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
+
+### 2026-12-16 — D071: «Поиск рекламы» on a wide screen (owner's choice)
+
+The owner asked for everything «in one menu» on the web, was shown three drawn variants (two columns; a side panel; tabs in one card) and chose **two columns**.
+
+- From 64rem: the channels are a column on the left (22rem), the search and the found publications are on the right; the page is wider (`max-w-7xl`). Between 48rem and 64rem the blocks stay one under another, the search first.
+- «Добавить каналы» and «Импорт из файла» no longer take the screen all the time: they are two buttons above the list, on every width, and each opens its form.
+- The search form is one line on a wide screen (the mode, the limit, the native-ads mark, «Начать поиск» on the right).
+- A refusal of the server is shown at the top, across both columns. The phone layout (D070) is unchanged.
+
+Checked in a browser at 1440, 900 and 390 px against an in-memory Telegram.
 
 ### 2026-12-16 — D070: «Поиск рекламы» on a phone (owner's choice)
 

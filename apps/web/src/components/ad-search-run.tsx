@@ -207,7 +207,7 @@ export function AdSearchRun({
       {active ? null : (
         <form
           onSubmit={start}
-          className={`flex flex-col gap-3 ${
+          className={`flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end ${
             phone
               ? `max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(3.5rem+max(1rem,env(safe-area-inset-bottom)))] max-md:z-30 max-md:max-h-[78dvh] max-md:overflow-y-auto max-md:rounded-t-2xl max-md:border-t max-md:border-border max-md:bg-background max-md:p-4 max-md:shadow-2xl ${phone.open ? "" : "max-md:hidden"}`
               : ""
@@ -328,7 +328,7 @@ export function AdSearchRun({
               />
             </label>
           </div>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm md:min-h-10">
             <input
               type="checkbox"
               name="native_ads"
@@ -348,7 +348,7 @@ export function AdSearchRun({
           <button
             type="submit"
             disabled={busy || !state.account.configured}
-            className={`${primaryClass} max-md:h-12 max-md:w-full max-md:justify-center`}
+            className={`${primaryClass} max-md:h-12 max-md:w-full max-md:justify-center md:ml-auto`}
           >
             {t(busy ? "starting" : "start")}
           </button>
