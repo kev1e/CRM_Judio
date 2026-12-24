@@ -604,6 +604,7 @@ paths:
           enum:
           - ads
           - possible
+          - native
           - all
           type: string
           default: ads
@@ -611,6 +612,7 @@ paths:
         description: |-
           * `ads` - ads
           * `possible` - possible
+          * `native` - native
           * `all` - all
       tags:
       - ad-search
@@ -4194,7 +4196,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        ai:
+          type: boolean
       required:
+      - ai
       - configured
       - error
       - flood_until
@@ -4516,6 +4521,10 @@ components:
           type: integer
         possible_ads_found:
           type: integer
+        ai_checked:
+          type: integer
+        ai_failed:
+          type: integer
         errors_count:
           type: integer
         current_channel:
@@ -4535,6 +4544,8 @@ components:
       required:
       - active_seconds
       - ads_found
+      - ai_checked
+      - ai_failed
       - channel_errors
       - channels_processed
       - channels_total
@@ -4658,8 +4669,21 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdKnownMatch'
+        ai_verdict:
+          type: string
+        ai_confidence:
+          type: integer
+          nullable: true
+        ai_advertiser:
+          type: string
+        ai_reason:
+          type: string
       required:
       - ad_score
+      - ai_advertiser
+      - ai_confidence
+      - ai_reason
+      - ai_verdict
       - automatic_classification
       - channel
       - channel_id
@@ -4717,6 +4741,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdKnownMatch'
+        ai_verdict:
+          type: string
+        ai_confidence:
+          type: integer
+          nullable: true
+        ai_advertiser:
+          type: string
+        ai_reason:
+          type: string
         text:
           type: string
         signals:
@@ -4725,6 +4758,10 @@ components:
             $ref: '#/components/schemas/AdSignal'
       required:
       - ad_score
+      - ai_advertiser
+      - ai_confidence
+      - ai_reason
+      - ai_verdict
       - automatic_classification
       - channel
       - channel_id
@@ -4755,10 +4792,13 @@ components:
           type: integer
         possible:
           type: integer
+        native:
+          type: integer
         rejected:
           type: integer
       required:
       - ads
+      - native
       - possible
       - rejected
       - results

@@ -95,6 +95,9 @@ These are technical parameters or choices that the approved decisions leave open
 | D069: how long results are kept | Not limited yet; the Mini App had a retention period | Owner's decision |
 | D069: private channels | In the Mini App a private channel was read only for the owner of the Telegram account. With a shared list and a working account: to be decided before the search is switched on; until then only what the account can read publicly | Owner's decision |
 | D069: the old Mini App's data | Not moved: the CRM list starts empty | Owner's decision |
+| D072: a native integration found by the model | Shown under «Возможная» with the mark «Нативная (ИИ)» and its own tab; not counted as «Реклама» until a person confirms | Owner's confirmation |
+| D072: the model's confidence | Shown, but nothing is hidden or sorted by it | Owner's decision after trying it on real channels |
+| D072: who may spend on the model | Everybody with the section; one search is capped at 20000 posts | Owner's decision |
 | D069: who may remove a channel | Anybody who has the section (the list is shared); every removal is in the audit log | Owner's confirmation |
 | D068: what is copied for a month | Month, the chosen channel/buyer, sales, paid, in debt, number of sales, a year before; debtors by name are not included | Owner's confirmation |
 | D068: which months | Only the 12 months shown on the screen | Owner's confirmation |

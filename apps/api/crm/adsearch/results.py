@@ -31,7 +31,7 @@ from crm.common.exceptions import DomainError
 
 PAGE_SIZE = 30
 MAX_PAGE_SIZE = 100
-TABS = ("ads", "possible", "all")
+TABS = ("ads", "possible", "native", "all")
 SORTS = ("published_at", "ad_score", "views", "channel")
 MANUAL_VERDICTS = (Classification.MANUAL_AD.value, Classification.MANUAL_REJECTED.value)
 
@@ -43,6 +43,8 @@ _EFFECTIVE = Case(
 _ADS = Q(effective__in=[Classification.AD, Classification.MANUAL_AD])
 _POSSIBLE = Q(effective=Classification.POSSIBLE_AD)
 _REJECTED = Q(manual_classification=Classification.MANUAL_REJECTED)
+# What the language model called a native integration (D072) and nobody rejected.
+_NATIVE = Q(ai_verdict="native") & (_ADS | _POSSIBLE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +72,7 @@ class Page:
     ads: int
     possible: int
     rejected: int
+    native: int
 
 
 def _job(job_id: UUID) -> AdScanJob:
@@ -92,13 +95,16 @@ def listing(*, actor: Actor, job_id: UUID, filters: Filters) -> Page:
         raise DomainError("invalid_ad_filter", "Unknown tab or sorting.")
     job = _job(job_id)
     base = _available(job)
-    ads, possible, rejected = (
+    ads, possible, rejected, native = (
         base.filter(_ADS).count(),
         base.filter(_POSSIBLE).count(),
         base.filter(_REJECTED).count(),
+        base.filter(_NATIVE).count(),
     )
 
-    tab = {"ads": _ADS, "possible": _POSSIBLE, "all": _ADS | _POSSIBLE}[filters.tab]
+    tab = {"ads": _ADS, "possible": _POSSIBLE, "native": _NATIVE, "all": _ADS | _POSSIBLE}[
+        filters.tab
+    ]
     found = base.filter(tab | _REJECTED if filters.include_rejected else tab)
     text = filters.query.strip().lstrip("@")
     if text:
@@ -145,6 +151,7 @@ def listing(*, actor: Actor, job_id: UUID, filters: Filters) -> Page:
         ads=ads,
         possible=possible,
         rejected=rejected,
+        native=native,
     )
 
 

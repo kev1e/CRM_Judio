@@ -25,6 +25,8 @@ function job(overrides: Partial<AdJob> = {}): AdJob {
     messages_processed: 120,
     ads_found: 3,
     possible_ads_found: 5,
+    ai_checked: 0,
+    ai_failed: 0,
     errors_count: 0,
     current_channel: "@first_channel",
     rate_limit_until: null,
@@ -36,7 +38,7 @@ function job(overrides: Partial<AdJob> = {}): AdJob {
 }
 
 function state(one: AdJob | null, configured = true): AdSearch {
-  return { account: { configured, error: "", flood_until: null }, job: one };
+  return { account: { configured, error: "", flood_until: null, ai: false }, job: one };
 }
 
 function sent(index: number) {

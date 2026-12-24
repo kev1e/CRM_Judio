@@ -14,7 +14,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { callApi } from "@/lib/api-client";
 
-const TABS = ["ads", "possible", "all"] as const;
+const TABS = ["ads", "possible", "native", "all"] as const;
 type Tab = (typeof TABS)[number];
 const SORTS = ["published_at", "ad_score", "views", "channel"] as const;
 type Sort = (typeof SORTS)[number];
@@ -132,7 +132,11 @@ export function AdSearchResults({
     await load();
   }
 
-  const counts = { ads: page?.ads ?? 0, possible: page?.possible ?? 0 };
+  const counts = {
+    ads: page?.ads ?? 0,
+    possible: page?.possible ?? 0,
+    native: page?.native ?? 0,
+  };
   const total = page?.total ?? 0;
 
   return (
@@ -253,6 +257,11 @@ export function AdSearchResults({
                             ? t("verdict.ad")
                             : t("verdict.possible_ad")}
                     </span>
+                    {result.ai_verdict === "native" ? (
+                      <span className="chip" data-tone="orange">
+                        {t("ai.native")}
+                      </span>
+                    ) : null}
                     <span className="text-xs text-muted-foreground tabular-nums">
                       {t("score", { score: result.ad_score })}
                     </span>
@@ -263,6 +272,16 @@ export function AdSearchResults({
                     ) : null}
                   </div>
                   <p className="text-sm break-words">{result.short_description}</p>
+                  {result.ai_verdict ? (
+                    // The model's words are shown as text, like the post itself.
+                    <p className="text-xs break-words text-muted-foreground">
+                      {t("ai.says", { confidence: result.ai_confidence ?? 0 })}
+                      {result.ai_reason ? ` ${result.ai_reason}` : ""}
+                      {result.ai_advertiser
+                        ? ` ${t("ai.advertiser", { name: result.ai_advertiser })}`
+                        : ""}
+                    </p>
+                  ) : null}
                   {result.known_dates.length > 0 ? (
                     <p className="text-xs text-muted-foreground">
                       {t("knownDates")}:{" "}

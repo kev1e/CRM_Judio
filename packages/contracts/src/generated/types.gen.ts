@@ -8,6 +8,7 @@ export type AdAccount = {
     configured: boolean;
     error: string;
     flood_until: string | null;
+    ai: boolean;
 };
 
 export type AdChannel = {
@@ -130,6 +131,8 @@ export type AdJob = {
     messages_processed: number;
     ads_found: number;
     possible_ads_found: number;
+    ai_checked: number;
+    ai_failed: number;
     errors_count: number;
     current_channel: string;
     rate_limit_until: string | null;
@@ -177,6 +180,10 @@ export type AdResult = {
     manual_by: string;
     checked_at: string | null;
     known_dates: Array<AdKnownMatch>;
+    ai_verdict: string;
+    ai_confidence: number | null;
+    ai_advertiser: string;
+    ai_reason: string;
 };
 
 export type AdResultDetail = {
@@ -196,6 +203,10 @@ export type AdResultDetail = {
     manual_by: string;
     checked_at: string | null;
     known_dates: Array<AdKnownMatch>;
+    ai_verdict: string;
+    ai_confidence: number | null;
+    ai_advertiser: string;
+    ai_reason: string;
     text: string;
     signals: Array<AdSignal>;
 };
@@ -205,6 +216,7 @@ export type AdResultList = {
     total: number;
     ads: number;
     possible: number;
+    native: number;
     rejected: number;
 };
 
@@ -1603,9 +1615,10 @@ export type AdSearchResultsData = {
         /**
          * * `ads` - ads
          * * `possible` - possible
+         * * `native` - native
          * * `all` - all
          */
-        tab?: 'ads' | 'possible' | 'all';
+        tab?: 'ads' | 'possible' | 'native' | 'all';
     };
     url: '/api/v1/ad-search/search/{job_id}/results';
 };

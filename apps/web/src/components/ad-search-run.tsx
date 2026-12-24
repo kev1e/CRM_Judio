@@ -193,6 +193,7 @@ export function AdSearchRun({
         </p>
       ) : null}
 
+      <p className="text-xs text-muted-foreground">{t(state.account.ai ? "aiOn" : "aiOff")}</p>
       {phone && !job ? (
         <p className="text-sm text-muted-foreground md:hidden">{t("phoneEmpty")}</p>
       ) : null}
@@ -413,6 +414,10 @@ export function AdSearchRun({
             <li>{t("posts", { count: job.messages_processed })}</li>
             <li className="font-medium">{t("ads", { count: job.ads_found })}</li>
             <li>{t("possible", { count: job.possible_ads_found })}</li>
+            {job.ai_checked > 0 ? <li>{t("aiChecked", { count: job.ai_checked })}</li> : null}
+            {job.ai_failed > 0 ? (
+              <li className="text-danger">{t("aiFailed", { count: job.ai_failed })}</li>
+            ) : null}
             {job.errors_count > 0 ? (
               <li className="text-danger">{t("errorsCount", { count: job.errors_count })}</li>
             ) : null}

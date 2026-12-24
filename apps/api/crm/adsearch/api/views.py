@@ -207,6 +207,8 @@ def _job_body(job: AdScanJob) -> dict[str, Any]:
         "messages_processed": job.messages_processed,
         "ads_found": job.ads_found,
         "possible_ads_found": job.possible_ads_found,
+        "ai_checked": job.ai_checked,
+        "ai_failed": job.ai_failed,
         "errors_count": job.errors_count,
         "current_channel": job.current_channel,
         "rate_limit_until": job.rate_limit_until,
@@ -238,6 +240,7 @@ class AdSearchView(APIView):
                         "configured": account.configured,
                         "error": account.error,
                         "flood_until": account.flood_until,
+                        "ai": account.ai,
                     },
                     "job": _job_body(job) if job is not None else None,
                 }
@@ -296,6 +299,10 @@ def _result_body(result: AdScanResult, *, full: bool = False) -> dict[str, Any]:
         "manual_by": result.manual_by.display_name if result.manual_by else "",
         "checked_at": result.checked_at,
         "known_dates": result.date_matches,
+        "ai_verdict": result.ai_verdict,
+        "ai_confidence": result.ai_confidence,
+        "ai_advertiser": result.ai_advertiser,
+        "ai_reason": result.ai_reason,
     }
     if full:
         body["text"] = result.text
@@ -342,6 +349,7 @@ class AdResultListView(APIView):
                     "ads": page.ads,
                     "possible": page.possible,
                     "rejected": page.rejected,
+                    "native": page.native,
                 }
             )
         )
