@@ -23,6 +23,7 @@ Status: **APPROVED** unless marked `PROPOSED` / `OPEN`.
 | D069 | **«Поиск рекламы»**: the company's Ads Parser Mini App moves into the CRM as a section for department managers, the head(s) of the company and the administrator; one shared list of channels; Telegram is read by a separate working account | APPROVED (2026-12-16, owner); built in parts |
 | D070 | «Поиск рекламы» on a phone: two tabs («Результаты», «Каналы») and a bottom sheet to start a search | Owner chose it from three drawn variants (2026-12-16) |
 | D071 | «Поиск рекламы» on a wide screen: two columns — channels on the left, the search and what it found on the right | Owner chose it from three drawn variants (2026-12-16) |
+| D072 | «Поиск рекламы»: a language model (an external service) judges every post, to find native integrations too; replaces «no external AI for channel texts» | APPROVED (2026-12-24, owner) |
 | D068 | **«Продажи и долги»: the months as a table whose figures are copied** — one month as text, all months as a table for a spreadsheet | APPROVED (2026-12-14, owner); the layout of the copied text PROVISIONAL |
 | D067 | **Several accounts may stand at the top of the company**; each holds the `company_head` role | APPROVED (2026-12-14, owner) |
 | D066 | **A screen opened in the last 15 seconds is shown again from the browser's memory**; two API processes; the employees list reads departments in bulk | APPROVED (2026-12-11, owner: "варианты 2 и 3, 15 секунд") |
@@ -429,6 +430,20 @@ The owner asked for "a hierarchy tree: who is a manager, who is that manager's e
 - Visibility follows the existing `department.read`: the administrator sees the whole company (and the list of people in no department), a manager sees the managed departments, an ordinary employee does not see the screen. No new permission was invented.
 - Interpretations to be confirmed by the owner: see `OPEN_QUESTIONS.md` ("Company structure").
 
+### 2026-12-24 — D072: a language model judges the posts of a search (owner's decision)
+
+The owner asked for native integrations to be found, was told that this needs a language model and that it lifts the rule carried over from the Mini App («no external AI service for channel texts»), and decided: **a model for every post, GPT, as cheap as possible**. A local model was considered and dropped: the server (2 slow cores, 4 GB) cannot run one.
+
+- `crm.adsearch.ai`: the judge is spoken to in the chat-completions format most providers accept, by plain HTTP (`requests`, already a dependency; no new one). The address, the model and the key are settings (`ADSEARCH_AI_BASE_URL`, `ADSEARCH_AI_MODEL`, `ADSEARCH_AI_API_KEY`), so the provider or the model changes without code. No model name is written into the code: the owner sets the one they pay for.
+- Ten posts of one channel go in a request, with a strict answer schema: for each post `ad` / `native` / `none`, a confidence, the advertiser, one sentence of reason. Neighbouring posts show what the channel usually writes about.
+- What the verdict does: an explicit mark found by the rules (erid, «реклама») stays an advertisement whatever the model says. Otherwise the model decides: `ad` → «Реклама», `native` → «Возможная» with the mark «Нативная (ИИ)» and its own tab, `none` → not stored (as before, the text of a post that is not an advertisement is never kept).
+- The model failing never fails a search: such posts are judged by the rules and counted (`ai_failed`); after two refusals in a row a page stops asking. `ADSEARCH_AI_MAX_POSTS_PER_JOB` (20000) caps one search. An edited post is not re-sent to the model, and the rules do not undo what the model decided.
+- The screen says whether the model is on, how many posts it judged, and under a found post — the model's reason, confidence and advertiser. A person's verdict stays above the model's.
+
+PROVISIONAL (in `OPEN_QUESTIONS.md`): the mapping of `native` to «Возможная»; the confidence is shown but nothing is filtered by it; whether everybody may start a search that spends money or only some.
+
+Not verified: no request was made to a real model — there is no key in the development environment, and the provider's site is not reachable from it. The request format is written from the widely used chat-completions convention and is tested only against a stand-in. How well a model finds native integrations is unknown until it is tried on the owner's channels.
+
 ### 2026-12-16 — D071: «Поиск рекламы» on a wide screen (owner's choice)
 
 The owner asked for everything «in one menu» on the web, was shown three drawn variants (two columns; a side panel; tabs in one card) and chose **two columns**.
@@ -468,7 +483,7 @@ Built in parts, each a reviewable change:
 
 **Part 2 — the search (built 2026-12-16).**
 
-- **Engine.** The Mini App's runner, classifier, date intervals and album grouping are carried over with their tests (`crm.adsearch.scan`, `classifier`, `rules`, `intervals`, `posts`). The classifier is rule-based and local: no AI service, no ML model, no link is followed. Only posts taken for an advertisement or a possible one are stored; the text of other posts never is.
+- **Engine.** The Mini App's runner, classifier, date intervals and album grouping are carried over with their tests (`crm.adsearch.scan`, `classifier`, `rules`, `intervals`, `posts`). The classifier is rule-based and local: no ML model on the server, no link is followed (an outside language model was added later by D072). Only posts taken for an advertisement or a possible one are stored; the text of other posts never is.
 - **How it runs in the CRM.** A Celery task does the search in pieces of at most ten minutes and queues the next piece, so the queue never holds a task for hours; every page saves its results, counters and position in one transaction. A search dropped by a restart is picked up by a watchdog (every minute) and goes on from the saved place — automatically, unlike the Mini App's "press Continue".
 - **One search at a time** for the whole section (a database constraint): the Telegram account is one.
 - **Telegram's wait (FloodWait)** is kept in the database (`adsearch_state`) and obeyed in full: a pause, a restart or a new search cannot get around it. No rotation of accounts or proxies.

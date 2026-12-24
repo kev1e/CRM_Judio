@@ -16,11 +16,12 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from crm.adsearch import flood
+from crm.adsearch import ai, flood
 from crm.adsearch.classifier import ClassifierConfig, classify, short_description
 from crm.adsearch.gateway import (
     AccessDeniedError,
@@ -117,6 +118,8 @@ _PROGRESS_FIELDS = [
     "messages_processed",
     "ads_found",
     "possible_ads_found",
+    "ai_checked",
+    "ai_failed",
     "errors_count",
     "current_channel",
     "active_seconds",
@@ -131,8 +134,16 @@ def _save_progress(job: AdScanJob) -> None:
 
 
 class Runner:
-    def __init__(self, gateway: AdGateway, *, budget_seconds: float = DEFAULT_BUDGET_SECONDS):
+    def __init__(
+        self,
+        gateway: AdGateway,
+        *,
+        budget_seconds: float = DEFAULT_BUDGET_SECONDS,
+        judge: ai.AiJudge | None = None,
+    ):
         self.gateway = gateway
+        # The language model that judges posts (D072); None: the rules alone.
+        self.judge = judge
         self._deadline = time.monotonic() + budget_seconds
         self._last_beat = time.monotonic()
 
@@ -478,6 +489,40 @@ class Runner:
         link.checkpoint = dict(checkpoint)
         link.save(update_fields=["checkpoint"])
 
+    def _ask(self, context: _Context, posts: list[LogicalPost]) -> dict[int, ai.AiVerdict]:
+        """What the language model says about these posts, by message id. A post
+        it was not asked about or did not answer is absent, and is then judged
+        by the rules: the model failing never fails the search."""
+        if self.judge is None:
+            return {}
+        job = context.job
+        room = settings.ADSEARCH_AI_MAX_POSTS_PER_JOB - job.ai_checked - job.ai_failed
+        asked = [post for post in posts if post.text.strip()][: max(0, room)]
+        name = context.snapshot.get("username") or context.snapshot.get("title") or ""
+        found: dict[int, ai.AiVerdict] = {}
+        failures = 0
+        for start in range(0, len(asked), ai.BATCH):
+            chunk = asked[start : start + ai.BATCH]
+            if failures >= 2:
+                # The service is down: do not wait for it post after post.
+                job.ai_failed += len(chunk)
+                continue
+            try:
+                answered = self.judge.judge(
+                    str(name), [ai.AiPost(post.primary_id, post.text) for post in chunk]
+                )
+            except ai.AiUnavailableError:
+                failures += 1
+                job.ai_failed += len(chunk)
+            else:
+                found.update(answered)
+                job.ai_checked += len(answered)
+                job.ai_failed += len(chunk) - len(answered)
+            # A request to the model takes time: show that the search is alive.
+            self._account_time(job)
+            _save_progress(job)
+        return found
+
     def _save_posts(self, context: _Context, posts: list[LogicalPost]) -> None:
         if not posts:
             return
@@ -492,6 +537,7 @@ class Runner:
         now = timezone.now()
         counts: dict[str, int] = context.checkpoint["date_counts"]
         new: list[AdScanResult] = []
+        said = self._ask(context, [post for post in posts if post.primary_id not in existing])
         for post in posts:
             if post.primary_id in existing:
                 continue
@@ -508,8 +554,19 @@ class Runner:
             )
             link.messages_processed += 1
             job.messages_processed += 1
-            if verdict.classification == Classification.NOT_AD:
+            classification = verdict.classification
+            model = said.get(post.primary_id)
+            if model is not None and classification != Classification.AD:
+                # An explicit mark found by the rules (erid, «реклама») stands
+                # whatever the model says; everything else is the model's call.
+                classification = {
+                    ai.AD: Classification.AD,
+                    ai.NATIVE: Classification.POSSIBLE_AD,
+                    ai.NONE: Classification.NOT_AD,
+                }[model.kind]
+            if classification == Classification.NOT_AD:
                 continue  # the text of a post that is not an advertisement is never stored
+            judged = model is not None and model.kind != ai.NONE
             new.append(
                 AdScanResult(
                     job=job,
@@ -532,12 +589,16 @@ class Runner:
                     ad_score=verdict.score,
                     signals=verdict.signals,
                     date_matches=[{"day": day.isoformat(), "diff": diff} for day, diff in matches],
-                    automatic_classification=verdict.classification,
+                    automatic_classification=classification,
+                    ai_verdict=model.kind if model and judged else "",
+                    ai_confidence=model.confidence if model and judged else None,
+                    ai_advertiser=model.advertiser if model and judged else "",
+                    ai_reason=model.reason if model and judged else "",
                     availability=Availability.AVAILABLE,  # just received from Telegram
                     checked_at=now,
                 )
             )
-            if verdict.classification == Classification.AD:
+            if classification == Classification.AD:
                 job.ads_found += 1
             else:
                 job.possible_ads_found += 1
@@ -607,7 +668,9 @@ class Runner:
                         row.text = post.text[:MAX_TEXT]
                         row.short_description = short_description(post.text, post.media_type)
                         row.ad_score, row.signals = verdict.score, verdict.signals
-                        row.automatic_classification = verdict.classification
+                        if not row.ai_verdict:
+                            # What the model decided is not undone by the rules.
+                            row.automatic_classification = verdict.classification
                         row.has_image, row.has_video = post.has_image, post.has_video
                         if len(alive) != len(members):
                             row.album_message_ids = post.message_ids if len(alive) > 1 else []
@@ -709,7 +772,7 @@ def update_date_outcomes(
 
 def run_piece(job_id: UUID, *, budget_seconds: float = DEFAULT_BUDGET_SECONDS) -> str:
     """Do one piece of a search with the configured gateway."""
-    return Runner(get_gateway(), budget_seconds=budget_seconds).run(job_id)
+    return Runner(get_gateway(), budget_seconds=budget_seconds, judge=ai.get_judge()).run(job_id)
 
 
 def stale_jobs(older_than: timedelta) -> list[AdScanJob]:

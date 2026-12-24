@@ -28,12 +28,16 @@ function result(overrides: Partial<AdResult> = {}): AdResult {
     manual_by: "",
     checked_at: "2026-12-16T09:00:00Z",
     known_dates: [{ day: "2026-12-11", diff: 0 }],
+    ai_verdict: "",
+    ai_confidence: null,
+    ai_advertiser: "",
+    ai_reason: "",
     ...overrides,
   };
 }
 
 function list(results: AdResult[], more: Partial<AdResultList> = {}): AdResultList {
-  return { results, total: results.length, ads: 1, possible: 2, rejected: 0, ...more };
+  return { results, total: results.length, ads: 1, possible: 2, rejected: 0, native: 0, ...more };
 }
 
 /** Answers by address: the list of results, the days, one publication. */
@@ -156,6 +160,8 @@ describe("AdSearchResults", () => {
           messages_checked: 14,
           ads_found: 0,
           possible_ads_found: 0,
+          ai_checked: 0,
+          ai_failed: 0,
         },
       ],
     );
@@ -165,5 +171,36 @@ describe("AdSearchResults", () => {
     );
     expect(days.getByText("реклама не найдена")).toBeInTheDocument();
     expect(days.getByText("просмотрено постов: 14")).toBeInTheDocument();
+  });
+
+  it("shows what the language model said about a native integration", async () => {
+    serve([
+      list(
+        [
+          result({
+            automatic_classification: "possible_ad",
+            ai_verdict: "native",
+            ai_confidence: 80,
+            ai_advertiser: "Ромашка",
+            ai_reason: "Хвалит чужой сервис.",
+          }),
+        ],
+        { native: 1 },
+      ),
+    ]);
+    renderWithIntl(
+      <AdSearchResults
+        jobId="j-1"
+        channels={[]}
+        refreshKey="a"
+        onError={onError}
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText("Нативная (ИИ)")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Нативная: 1" })).toBeInTheDocument();
+    expect(
+      screen.getByText("ИИ, уверенность 80 %: Хвалит чужой сервис. Продвигают: Ромашка."),
+    ).toBeInTheDocument();
   });
 });

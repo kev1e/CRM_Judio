@@ -204,6 +204,9 @@ class AdScanJob(models.Model):
     messages_processed = models.PositiveIntegerField(default=0)
     ads_found = models.PositiveIntegerField(default=0)
     possible_ads_found = models.PositiveIntegerField(default=0)
+    # Posts the language model judged, and posts it could not judge (D072).
+    ai_checked = models.PositiveIntegerField(default=0)
+    ai_failed = models.PositiveIntegerField(default=0)
     errors_count = models.PositiveIntegerField(default=0)
     current_channel = models.CharField(max_length=255, blank=True)
     rate_limit_until = models.DateTimeField(null=True, blank=True)
@@ -291,6 +294,12 @@ class AdScanResult(models.Model):
     manual_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
+    # What the language model said (D072); empty when it was not asked or did
+    # not answer. "ad" or "native".
+    ai_verdict = models.CharField(max_length=8, blank=True)
+    ai_confidence = models.PositiveSmallIntegerField(null=True, blank=True)
+    ai_advertiser = models.CharField(max_length=200, blank=True)
+    ai_reason = models.CharField(max_length=500, blank=True)
     availability = models.CharField(
         max_length=16, choices=Availability.choices, default=Availability.AVAILABLE
     )

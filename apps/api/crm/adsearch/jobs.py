@@ -14,6 +14,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from crm.adsearch import ai as ai_judge
 from crm.adsearch import flood, gateway
 from crm.adsearch.models import (
     ACTIVE_JOB_STATUSES,
@@ -258,11 +259,16 @@ class Account:
     error: str
     # Telegram asked to wait until this moment.
     flood_until: datetime | None
+    # Whether a language model judges the posts.
+    ai: bool = False
 
 
 def account(actor: Actor) -> Account:
     _require(actor)
     state = flood.state()
     return Account(
-        configured=gateway.is_configured(), error=state.account_error, flood_until=flood.until()
+        configured=gateway.is_configured(),
+        error=state.account_error,
+        flood_until=flood.until(),
+        ai=ai_judge.is_configured(),
     )

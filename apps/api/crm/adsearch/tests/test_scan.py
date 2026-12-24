@@ -504,7 +504,7 @@ def test_api(world: World) -> None:  # noqa: F811
     before = call(olga, "get", "/api/v1/ad-search/search")
     assert before["Cache-Control"] == "no-store"
     assert before.json() == {
-        "account": {"configured": True, "error": "", "flood_until": None},
+        "account": {"configured": True, "error": "", "flood_until": None, "ai": False},
         "job": None,
     }
     assert (

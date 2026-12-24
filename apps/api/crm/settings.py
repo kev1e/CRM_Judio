@@ -322,3 +322,14 @@ ADSEARCH_REQUEST_INTERVAL_SECONDS: float = env.float(
 )
 if ADSEARCH_REQUEST_INTERVAL_SECONDS < 0:
     raise ImproperlyConfigured("ADSEARCH_REQUEST_INTERVAL_SECONDS must not be negative.")
+# A language model that judges the posts of a search (D072). Unset: the search
+# works by its rules alone. The key is a secret.
+ADSEARCH_AI_API_KEY: str = env.str("ADSEARCH_AI_API_KEY", default="")
+ADSEARCH_AI_MODEL: str = env.str("ADSEARCH_AI_MODEL", default="")
+ADSEARCH_AI_BASE_URL: str = env.str("ADSEARCH_AI_BASE_URL", default="https://api.openai.com/v1")
+ADSEARCH_AI_JUDGE: str = env.str(
+    "ADSEARCH_AI_JUDGE", default="crm.adsearch.ai.ChatCompletionsJudge"
+)
+# No more than this many posts of one search are sent to the model; the rest are
+# judged by the rules. A ceiling on what one search can cost.
+ADSEARCH_AI_MAX_POSTS_PER_JOB: int = env.int("ADSEARCH_AI_MAX_POSTS_PER_JOB", default=20000)

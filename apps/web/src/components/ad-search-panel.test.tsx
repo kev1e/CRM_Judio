@@ -9,7 +9,7 @@ import { AdSearchPanel } from "./ad-search-panel";
 
 const fetchMock = vi.fn<typeof fetch>();
 const IDLE: AdSearch = {
-  account: { configured: false, error: "", flood_until: null },
+  account: { configured: false, error: "", flood_until: null, ai: false },
   job: null,
 };
 

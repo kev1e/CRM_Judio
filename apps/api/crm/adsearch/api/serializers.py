@@ -50,6 +50,8 @@ class AdAccountSerializer(serializers.Serializer[Any]):
     error = serializers.CharField(allow_blank=True)
     # Telegram asked to wait until this moment; null when it did not.
     flood_until = serializers.DateTimeField(allow_null=True)
+    # Whether a language model judges the posts (D072).
+    ai = serializers.BooleanField()
 
 
 class AdJobChannelErrorSerializer(serializers.Serializer[Any]):
@@ -74,6 +76,8 @@ class AdJobSerializer(serializers.Serializer[Any]):
     messages_processed = serializers.IntegerField()
     ads_found = serializers.IntegerField()
     possible_ads_found = serializers.IntegerField()
+    ai_checked = serializers.IntegerField()
+    ai_failed = serializers.IntegerField()
     errors_count = serializers.IntegerField()
     current_channel = serializers.CharField(allow_blank=True)
     rate_limit_until = serializers.DateTimeField(allow_null=True)
@@ -139,6 +143,11 @@ class AdResultSerializer(serializers.Serializer[Any]):
     manual_by = serializers.CharField(allow_blank=True)
     checked_at = serializers.DateTimeField(allow_null=True)
     known_dates = AdKnownMatchSerializer(many=True)
+    # What the language model said: "ad", "native" or "" (not asked, or nothing).
+    ai_verdict = serializers.CharField(allow_blank=True)
+    ai_confidence = serializers.IntegerField(allow_null=True)
+    ai_advertiser = serializers.CharField(allow_blank=True)
+    ai_reason = serializers.CharField(allow_blank=True)
 
 
 class AdResultDetailSerializer(AdResultSerializer):
@@ -152,11 +161,14 @@ class AdResultListSerializer(serializers.Serializer[Any]):
     # Counts of the whole search, whatever the filters.
     ads = serializers.IntegerField()
     possible = serializers.IntegerField()
+    native = serializers.IntegerField()
     rejected = serializers.IntegerField()
 
 
 class AdResultQuerySerializer(serializers.Serializer[Any]):
-    tab = serializers.ChoiceField(choices=["ads", "possible", "all"], required=False, default="ads")
+    tab = serializers.ChoiceField(
+        choices=["ads", "possible", "native", "all"], required=False, default="ads"
+    )
     q = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     channel_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     published_from = serializers.DateField(required=False, allow_null=True, default=None)
